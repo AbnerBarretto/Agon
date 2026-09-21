@@ -1,0 +1,26 @@
+{
+  "short_name": "Agon",
+  "name": "Agon - Gym & Workout Tracker",
+  "icons": [
+    {
+      "src": "/app-icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/app-icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    },
+    {
+      "src": "/app-icon.png",
+      "type": "image/png",
+      "sizes": "352x352"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#0A0C10",
+  "theme_color": "#11141D",
+  "display": "standalone",
+  "orientation": "portrait"
+}
