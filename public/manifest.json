@@ -1,26 +1,33 @@
 {
+  "id": "/",
   "short_name": "Agon",
   "name": "Agon - Gym & Workout Tracker",
+  "description": "Aplicativo de Academia e Rastreador de Treinos de Alta Performance com mapa anatômico 2D, tonelagem e rotinas.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0A0C10",
+  "background_color": "#0A0C10",
+  "categories": ["fitness", "health", "sports"],
   "icons": [
     {
       "src": "/app-icon-192.png",
       "type": "image/png",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any maskable"
     },
     {
       "src": "/app-icon-512.png",
       "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any maskable"
     },
     {
       "src": "/app-icon.png",
       "type": "image/png",
-      "sizes": "352x352"
+      "sizes": "352x352",
+      "purpose": "any"
     }
-  ],
-  "start_url": "/",
-  "background_color": "#0A0C10",
-  "theme_color": "#11141D",
-  "display": "standalone",
-  "orientation": "portrait"
+  ]
 }
