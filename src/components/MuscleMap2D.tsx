@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BodyChart, ViewSide, type BodyState, type MuscleId } from 'body-muscles';
+import { BodyChart, ViewSide, FRONT_MUSCLES, BACK_MUSCLES, type BodyState, type MuscleId } from 'body-muscles';
 import type { MuscleGroup, MuscleFatigueVolume } from '../types';
-import { Activity, Dumbbell, Calendar, Info, Layers, Eye, Zap } from 'lucide-react';
+import { Info, Layers, Eye, Zap } from 'lucide-react';
 
 interface MuscleMap2DProps {
   fatigueData: Record<MuscleGroup, MuscleFatigueVolume>;
@@ -56,70 +56,91 @@ for (const [group, ids] of Object.entries(AGON_TO_BODY_MUSCLES)) {
   }
 }
 
-// 10 Membros com as ilustrações anatômicas transparentes fornecidas pelo usuário
-interface AnatomicalMember {
+// Definição de membros anatômicos baseados nos músculos isolados do modelo corporal em SVG
+export interface AnatomicalMember {
   id: string;
   name: string;
   muscleGroups: MuscleGroup[];
-  imageSrc: string;
   view: 'anterior' | 'posterior';
   region: string;
+  imageSrc?: string;
 }
 
-const ANATOMICAL_MEMBERS: AnatomicalMember[] = [
+export const ANATOMICAL_MEMBERS: AnatomicalMember[] = [
   {
     id: 'chest',
     name: 'Peitoral',
     muscleGroups: ['chest'],
-    imageSrc: '/anatomy/figure_chest.png',
     view: 'anterior',
     region: 'Membros Superiores'
   },
   {
-    id: 'shoulders',
-    name: 'Ombros / Deltoides',
-    muscleGroups: ['front_delts', 'side_delts', 'rear_delts'],
-    imageSrc: '/anatomy/figure_shoulders.png',
+    id: 'front_delts',
+    name: 'Deltoide Anterior',
+    muscleGroups: ['front_delts'],
+    view: 'anterior',
+    region: 'Ombros'
+  },
+  {
+    id: 'side_delts',
+    name: 'Deltoide Lateral',
+    muscleGroups: ['side_delts'],
     view: 'anterior',
     region: 'Ombros'
   },
   {
     id: 'biceps',
-    name: 'Bíceps e Antebraços',
-    muscleGroups: ['biceps', 'forearms'],
-    imageSrc: '/anatomy/figure_biceps.png',
+    name: 'Bíceps Braquial',
+    muscleGroups: ['biceps'],
+    view: 'anterior',
+    region: 'Braços'
+  },
+  {
+    id: 'forearms',
+    name: 'Antebraços',
+    muscleGroups: ['forearms'],
     view: 'anterior',
     region: 'Braços'
   },
   {
     id: 'abs',
-    name: 'Abdômen e Core',
-    muscleGroups: ['abs', 'obliques'],
-    imageSrc: '/anatomy/figure_abs.png',
+    name: 'Abdômen',
+    muscleGroups: ['abs'],
+    view: 'anterior',
+    region: 'Core'
+  },
+  {
+    id: 'obliques',
+    name: 'Oblíquos',
+    muscleGroups: ['obliques'],
     view: 'anterior',
     region: 'Core'
   },
   {
     id: 'quads',
-    name: 'Quadríceps / Coxas',
+    name: 'Quadríceps',
     muscleGroups: ['quads'],
-    imageSrc: '/anatomy/figure_quads.png',
     view: 'anterior',
     region: 'Membros Inferiores'
   },
   {
-    id: 'back_upper',
-    name: 'Costas Superior e Dorsais',
-    muscleGroups: ['traps', 'lats', 'rear_delts'],
-    imageSrc: '/anatomy/figure_back_upper.png',
+    id: 'traps',
+    name: 'Trapézio',
+    muscleGroups: ['traps'],
     view: 'posterior',
-    region: 'Costas'
+    region: 'Costas / Ombros'
   },
   {
-    id: 'back_lower',
-    name: 'Lombar',
-    muscleGroups: ['lower_back'],
-    imageSrc: '/anatomy/figure_back_lower.png',
+    id: 'rear_delts',
+    name: 'Deltoide Posterior',
+    muscleGroups: ['rear_delts'],
+    view: 'posterior',
+    region: 'Ombros'
+  },
+  {
+    id: 'lats',
+    name: 'Dorsais (Costas)',
+    muscleGroups: ['lats'],
     view: 'posterior',
     region: 'Costas'
   },
@@ -127,27 +148,138 @@ const ANATOMICAL_MEMBERS: AnatomicalMember[] = [
     id: 'triceps',
     name: 'Tríceps Braquial',
     muscleGroups: ['triceps'],
-    imageSrc: '/anatomy/figure_triceps.png',
     view: 'posterior',
     region: 'Braços'
+  },
+  {
+    id: 'lower_back',
+    name: 'Lombar',
+    muscleGroups: ['lower_back'],
+    view: 'posterior',
+    region: 'Costas'
   },
   {
     id: 'glutes',
     name: 'Glúteos',
     muscleGroups: ['glutes'],
-    imageSrc: '/anatomy/figure_glutes.png',
+    view: 'posterior',
+    region: 'Membros Inferiores'
+  },
+  {
+    id: 'hamstrings',
+    name: 'Isquiotibiais',
+    muscleGroups: ['hamstrings'],
     view: 'posterior',
     region: 'Membros Inferiores'
   },
   {
     id: 'calves',
-    name: 'Panturrilhas e Posterior',
-    muscleGroups: ['calves', 'hamstrings'],
-    imageSrc: '/anatomy/figure_calves.png',
+    name: 'Panturrilhas',
+    muscleGroups: ['calves'],
     view: 'posterior',
     region: 'Membros Inferiores'
   }
 ];
+
+export interface IsolatedMuscleSVGProps {
+  muscleGroups: MuscleGroup[];
+  view: 'anterior' | 'posterior';
+  isTrained?: boolean;
+  intensityScore?: number;
+  isSelected?: boolean;
+  color?: string;
+  width?: number | string;
+  height?: number | string;
+  style?: React.CSSProperties;
+}
+
+// Componente SVG que renderiza o músculo isolado do corpo inteiro vetorial
+export const IsolatedMuscleSVG: React.FC<IsolatedMuscleSVGProps> = ({
+  muscleGroups,
+  view,
+  isTrained = false,
+  intensityScore = 0,
+  isSelected = false,
+  color,
+  width = 'auto',
+  height = '100%',
+  style
+}) => {
+  const muscles = view === 'anterior' ? FRONT_MUSCLES : BACK_MUSCLES;
+  const viewBox = view === 'anterior' ? '0 0 35 93' : '37 0 35 93';
+
+  const targetIds = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const group of muscleGroups) {
+      const ids = AGON_TO_BODY_MUSCLES[group] || [];
+      for (const id of ids) {
+        set.add(id);
+      }
+    }
+    return set;
+  }, [muscleGroups]);
+
+  const highlightFill = React.useMemo(() => {
+    if (color) return color;
+    if (isTrained) {
+      if (intensityScore > 0.6) return '#EF4444'; // Intenso
+      if (intensityScore > 0.3) return '#F59E0B'; // Médio
+      return '#10B981'; // Leve
+    }
+    if (isSelected) return '#3B82F6';
+    return '#4F86F7'; // Azul elétrico padrão
+  }, [color, isTrained, intensityScore, isSelected]);
+
+  return (
+    <svg
+      viewBox={viewBox}
+      style={{
+        width,
+        height,
+        display: 'block',
+        overflow: 'visible',
+        filter: isTrained
+          ? `drop-shadow(0 0 5px ${highlightFill}80)`
+          : isSelected
+          ? 'drop-shadow(0 0 5px rgba(79, 134, 247, 0.75))'
+          : 'none',
+        transition: 'all 0.2s ease',
+        ...style
+      }}
+      aria-hidden="true"
+    >
+      {/* Silhueta Completa do Corpo Inteiro (Anatomia do Modelo) */}
+      <g opacity="0.18">
+        {muscles.map((m) => (
+          <path
+            key={`bg-${m.id}`}
+            d={m.path}
+            fill="#CBD5E1"
+            stroke="rgba(255, 255, 255, 0.05)"
+            strokeWidth="0.1"
+          />
+        ))}
+      </g>
+
+      {/* Músculos Isolados com Destaque Nítido e Cores Vibrantes */}
+      <g>
+        {muscles.map((m) => {
+          if (!targetIds.has(m.id)) return null;
+          return (
+            <path
+              key={`target-${m.id}`}
+              d={m.path}
+              fill={highlightFill}
+              stroke="#FFFFFF"
+              strokeWidth="0.22"
+              strokeOpacity="0.45"
+            />
+          );
+        })}
+      </g>
+    </svg>
+  );
+};
 
 export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData, period, onPeriodChange }) => {
   const [displayMode, setDisplayMode] = useState<'svg' | 'cards'>('svg');
@@ -361,13 +493,12 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData, period, o
       {displayMode === 'svg' ? (
         /* Modo 1: SVG Anatômico Interativo com 70+ Regiões (Estilo wger / Body-Muscles) */
         <div 
-          className="workout-routine-card" 
           style={{ 
+            display: 'flex',
             flexDirection: 'column',
             alignItems: 'center', 
             justifyContent: 'center', 
-            padding: '20px 10px', 
-            backgroundColor: '#101217',
+            padding: '16px 4px', 
             minHeight: '380px',
             position: 'relative'
           }}
@@ -380,7 +511,7 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData, period, o
           </div>
         </div>
       ) : (
-        /* Modo 2: Músculos Isolados com as Imagens Anatômicas do Usuário */
+        /* Modo 2: Músculos Isolados do Corpo Inteiro em SVG */
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
           {ANATOMICAL_MEMBERS.map((member) => {
             // Volume e séries consolidados para este membro
@@ -388,6 +519,7 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData, period, o
             const totalVolume = member.muscleGroups.reduce((acc, m) => acc + (fatigueData[m]?.totalVolumeKg || 0), 0);
             const isTrained = totalSets > 0;
             const isSelected = member.muscleGroups.includes(selectedMuscle || 'chest');
+            const intensityScore = member.muscleGroups.reduce((max, m) => Math.max(max, fatigueData[m]?.intensityScore || 0), 0);
 
             return (
               <div
@@ -424,17 +556,15 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData, period, o
                   )}
                 </div>
 
-                {/* Ilustração Anatômica Transparente */}
-                <div style={{ height: '140px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <img
-                    src={member.imageSrc}
-                    alt={member.name}
-                    style={{
-                      maxHeight: '100%',
-                      maxWidth: '100%',
-                      objectFit: 'contain',
-                      filter: isTrained ? 'drop-shadow(0 0 8px rgba(255, 51, 75, 0.45))' : 'none'
-                    }}
+                {/* Ilustração Anatômica Vetorial em SVG Isolada do Corpo Inteiro */}
+                <div style={{ height: '140px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <IsolatedMuscleSVG
+                    muscleGroups={member.muscleGroups}
+                    view={member.view}
+                    isTrained={isTrained}
+                    intensityScore={intensityScore}
+                    isSelected={isSelected}
+                    height="135px"
                   />
                 </div>
 
@@ -453,41 +583,38 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData, period, o
         </div>
       )}
 
-      {/* 3. Card de Detalhes do Músculo Selecionado */}
+      {/* 3. Detalhes do Músculo Selecionado (Sem cards internos, apenas letras e números) */}
       {selectedInfo && (
-        <div className="workout-routine-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '10px', padding: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 4px', borderTop: '1px solid rgba(255, 255, 255, 0.07)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>
                 {selectedInfo.region}
               </span>
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: 800, color: '#FFFFFF' }}>
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 800, color: '#FFFFFF', margin: 0 }}>
                 {selectedInfo.name}
               </h3>
             </div>
-            <div className="badge badge-blue">
-              <Activity size={12} />
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-blue)' }}>
               {selectedData?.totalSets ? `${selectedData.totalSets} séries completas` : '0 séries'}
-            </div>
+            </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '4px' }}>
-            <div style={{ backgroundColor: '#101217', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
-                <Dumbbell size={14} color="var(--accent-blue)" />
-                <span>Volume Levantado</span>
-              </div>
-              <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 800, color: '#FFFFFF', marginTop: '4px', display: 'block' }}>
+          <div style={{ display: 'flex', gap: '28px', marginTop: '2px' }}>
+            <div>
+              <span style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', display: 'block', fontWeight: 600 }}>
+                Volume Levantado
+              </span>
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 800, color: '#FFFFFF', marginTop: '2px', display: 'block' }}>
                 {selectedData?.totalVolumeKg ? `${selectedData.totalVolumeKg.toLocaleString('pt-BR')} kg` : '0 kg'}
               </span>
             </div>
 
-            <div style={{ backgroundColor: '#101217', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
-                <Calendar size={14} color="var(--accent-lime)" />
-                <span>Último Treino</span>
-              </div>
-              <span style={{ fontFamily: 'var(--font-display)', fontSize: '0.88rem', fontWeight: 700, color: '#FFFFFF', marginTop: '6px', display: 'block' }}>
+            <div>
+              <span style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', display: 'block', fontWeight: 600 }}>
+                Último Treino
+              </span>
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: '1rem', fontWeight: 700, color: '#FFFFFF', marginTop: '2px', display: 'block' }}>
                 {selectedData?.lastTrainedDate ? selectedData.lastTrainedDate.split('-').reverse().join('/') : 'Sem registro'}
               </span>
             </div>
@@ -502,7 +629,7 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData, period, o
                   {Math.round(selectedData.intensityScore * 100)}%
                 </span>
               </div>
-              <div style={{ width: '100%', height: '6px', backgroundColor: '#1C1F28', borderRadius: '4px', overflow: 'hidden' }}>
+              <div style={{ width: '100%', height: '5px', backgroundColor: '#1C1F28', borderRadius: '4px', overflow: 'hidden' }}>
                 <div
                   style={{
                     width: `${Math.min(100, Math.round(selectedData.intensityScore * 100))}%`,
@@ -515,8 +642,8 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData, period, o
             </div>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            <Info size={13} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+            <Info size={12} />
             <span>Volume calculado a partir dos treinos finalizados em: {period === 'today' ? 'Hoje' : period === 'week' ? 'Esta Semana' : 'Mês'}.</span>
           </div>
         </div>
