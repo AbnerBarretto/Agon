@@ -12,6 +12,17 @@ import {
   PRELOADED_CARDIOS, 
   PRELOADED_ROUTINE_TEMPLATES 
 } from '../data/exerciseCatalog';
+import { hashPassword } from '../utils/cryptoUtils';
+
+export type StorageChangeEvent =
+  | { type: 'ROUTINE_SAVED'; routine: Routine }
+  | { type: 'ROUTINE_DELETED'; routineId: string }
+  | { type: 'WORKOUT_SAVED'; session: WorkoutSession }
+  | { type: 'BODYWEIGHT_LOGGED'; weightKg: number; date: string }
+  | { type: 'CUSTOM_EXERCISE_ADDED'; exercise: ExerciseDefinition }
+  | { type: 'CUSTOM_CARDIO_ADDED'; cardio: CardioDefinition };
+
+export type StorageChangeListener = (event: StorageChangeEvent) => void;
 
 const STORAGE_KEYS = {
   CURRENT_USER: 'agon_current_user',
@@ -54,6 +65,26 @@ export function formatDateKey(d: Date = new Date()): string {
 }
 
 export class AgonStorageService {
+  // --- GERENCIAMENTO DE EVENTOS REATIVOS (AUTOSAVE) ---
+  private static listeners: Set<StorageChangeListener> = new Set();
+
+  static subscribe(listener: StorageChangeListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private static notify(event: StorageChangeEvent) {
+    this.listeners.forEach(fn => {
+      try {
+        fn(event);
+      } catch (err) {
+        console.error('Storage listener error:', err);
+      }
+    });
+  }
+
   // --- INICIALIZAÇÃO ---
   static initializeDefaults() {
     if (!localStorage.getItem(STORAGE_KEYS.ROUTINES)) {
@@ -90,11 +121,12 @@ export class AgonStorageService {
     localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(user));
   }
 
-  static registerUser(name: string, email: string, passwordHash: string, autoLogin: boolean = false): UserProfile {
+  static async registerUser(name: string, email: string, passwordPlainOrHash: string, autoLogin: boolean = false): Promise<UserProfile> {
     const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
     const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
 
-    const existing = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    const cleanEmail = email.trim().toLowerCase();
+    const existing = users.find(u => u.email.toLowerCase() === cleanEmail);
     if (existing) {
       throw new Error('Já existe uma conta cadastrada com este e-mail.');
     }
@@ -102,8 +134,8 @@ export class AgonStorageService {
     const { week, year } = getISOWeekNumber(new Date());
     const newUser: UserProfile = {
       id: 'usr_' + Date.now(),
-      email: email.toLowerCase(),
-      name,
+      email: cleanEmail,
+      name: name.trim(),
       currentStreakDays: 0,
       highestStreakDays: 0,
       missesThisWeek: 0,
@@ -111,6 +143,11 @@ export class AgonStorageService {
       currentYear: year,
       createdAt: new Date().toISOString()
     };
+
+    // Aplica hash criptográfico seguro (SHA-256 com salt) se ainda não for um hash
+    const passwordHash = passwordPlainOrHash.startsWith('agon_') || passwordPlainOrHash.length === 64
+      ? passwordPlainOrHash
+      : await hashPassword(passwordPlainOrHash);
 
     users.push({ ...newUser, passwordHash });
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
@@ -120,13 +157,27 @@ export class AgonStorageService {
     return newUser;
   }
 
-  static loginUser(email: string, passwordHash: string): UserProfile {
+  static async loginUser(email: string, passwordPlain: string): Promise<UserProfile> {
     const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
     const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
 
-    const found = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash);
+    const cleanEmail = email.trim().toLowerCase();
+    const hashed = await hashPassword(passwordPlain);
+
+    // Permite login com senha criptografada (e compatibilidade retroativa temporária)
+    const found = users.find(u => 
+      u.email.toLowerCase() === cleanEmail && 
+      (u.passwordHash === hashed || u.passwordHash === passwordPlain)
+    );
+
     if (!found) {
       throw new Error('E-mail ou senha incorretos.');
+    }
+
+    // Se a senha estiver em texto claro herdada, atualiza para o hash criptografado
+    if (found.passwordHash === passwordPlain) {
+      found.passwordHash = hashed;
+      localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
     }
 
     const { passwordHash: _, ...profile } = found;
@@ -161,6 +212,7 @@ export class AgonStorageService {
       routines.push(routine);
     }
     localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
+    this.notify({ type: 'ROUTINE_SAVED', routine });
     return routines;
   }
 
@@ -170,6 +222,10 @@ export class AgonStorageService {
       isActive: r.id === routineId
     }));
     localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
+    const active = routines.find(r => r.id === routineId);
+    if (active) {
+      this.notify({ type: 'ROUTINE_SAVED', routine: active });
+    }
   }
 
   static getActiveRoutine(): Routine | undefined {
@@ -183,6 +239,7 @@ export class AgonStorageService {
       routines[0].isActive = true;
     }
     localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
+    this.notify({ type: 'ROUTINE_DELETED', routineId });
     return routines;
   }
 
@@ -203,6 +260,7 @@ export class AgonStorageService {
     };
     custom.push(newEx);
     localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(custom));
+    this.notify({ type: 'CUSTOM_EXERCISE_ADDED', exercise: newEx });
     return newEx;
   }
 
@@ -222,6 +280,7 @@ export class AgonStorageService {
     };
     custom.push(newCardio);
     localStorage.setItem(STORAGE_KEYS.CUSTOM_CARDIOS, JSON.stringify(custom));
+    this.notify({ type: 'CUSTOM_CARDIO_ADDED', cardio: newCardio });
     return newCardio;
   }
 
@@ -275,6 +334,7 @@ export class AgonStorageService {
       });
     }
 
+    this.notify({ type: 'WORKOUT_SAVED', session });
     return session;
   }
 
@@ -496,6 +556,7 @@ export class AgonStorageService {
 
     logs.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(logs));
+    this.notify({ type: 'BODYWEIGHT_LOGGED', weightKg, date: dateKey });
   }
 
   static getBodyweightLogs(): { date: string; weightKg: number }[] {
