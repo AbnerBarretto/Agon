@@ -90,19 +90,17 @@ export class AgonStorageService {
     if (!localStorage.getItem(STORAGE_KEYS.ROUTINES)) {
       localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(PRELOADED_ROUTINE_TEMPLATES));
     }
-    if (!localStorage.getItem(STORAGE_KEYS.CURRENT_USER)) {
-      const defaultUser: UserProfile = {
-        id: 'local-athlete',
-        name: 'Atleta Agon',
-        email: 'atleta@agon.app',
-        currentStreakDays: 3,
-        highestStreakDays: 7,
-        missesThisWeek: 0,
-        currentWeekNumber: 38,
-        currentYear: 2026,
-        createdAt: new Date().toISOString()
-      };
-      localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(defaultUser));
+    // Remove qualquer mock antigo de demonstração ('local-athlete') para obrigar login real
+    const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+    if (raw) {
+      try {
+        const user = JSON.parse(raw);
+        if (user?.id === 'local-athlete') {
+          localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+        }
+      } catch {
+        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+      }
     }
   }
 
@@ -111,7 +109,12 @@ export class AgonStorageService {
     const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
     if (!raw) return null;
     try {
-      return JSON.parse(raw);
+      const user = JSON.parse(raw);
+      if (!user || user.id === 'local-athlete') {
+        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+        return null;
+      }
+      return user;
     } catch {
       return null;
     }

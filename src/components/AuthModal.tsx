@@ -49,13 +49,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
         }
 
         // Realiza o cadastro na nuvem (Supabase Auth) e salva metadados
-        await SupabaseSyncService.registerUser(name.trim(), cleanEmail, password);
+        const newUser = await SupabaseSyncService.registerUser(name.trim(), cleanEmail, password);
 
-        // Limpa senhas e redireciona para a tela de Login
-        setPassword('');
-        setConfirmPassword('');
-        setSuccessMessage('Cadastro realizado com sucesso na nuvem! Insira sua senha para fazer login.');
-        setIsRegister(false);
+        // Login automático imediato: grava no aplicativo e inicia a sessão
+        onSuccess(newUser);
       } else {
         // Realiza a autenticação com as credenciais informadas no Supabase
         const user = await SupabaseSyncService.loginUser(cleanEmail, password);
@@ -63,7 +60,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
       }
     } catch (err: unknown) {
       if (err instanceof Error) {
-        setError(err.message);
+        const msg = err.message.toLowerCase();
+        if (msg.includes('rate limit') || msg.includes('over_email_send_rate_limit')) {
+          setError('Limite de envio de e-mails atingido pelo Supabase. Desmarque a opção "Confirm email" em Authentication -> Providers -> Email no painel do Supabase para cadastros ilimitados instantâneos.');
+        } else {
+          setError(err.message);
+        }
       } else {
         setError('Ocorreu um erro ao processar sua solicitação.');
       }
