@@ -1,8 +1,133 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
-import { AgonStorageService, getISOWeekNumber } from './storage';
-import type { UserProfile, Routine, WorkoutSession, RoutineDay } from '../types';
+import { AgonStorageService, getISOWeekNumber, type StorageChangeEvent } from './storage';
+import type { 
+  UserProfile, 
+  Routine, 
+  WorkoutSession, 
+  RoutineDay, 
+  ExerciseDefinition, 
+  CardioDefinition 
+} from '../types';
+
+export type SyncStatus = 'idle' | 'saving' | 'synced' | 'error' | 'offline';
+
+type SyncStatusListener = (status: SyncStatus) => void;
 
 export class SupabaseSyncService {
+  private static status: SyncStatus = 'idle';
+  private static statusListeners: Set<SyncStatusListener> = new Set();
+  private static routineDebounceTimers: Map<string, number> = new Map();
+  private static isAutoSyncInitialized = false;
+
+  /**
+   * Obtém o status atual da sincronização
+   */
+  static getSyncStatus(): SyncStatus {
+    return this.status;
+  }
+
+  /**
+   * Inscreve um componente para receber atualizações de status de sincronização
+   */
+  static onSyncStatusChange(callback: SyncStatusListener): () => void {
+    this.statusListeners.add(callback);
+    callback(this.status);
+    return () => {
+      this.statusListeners.delete(callback);
+    };
+  }
+
+  private static setStatus(newStatus: SyncStatus) {
+    this.status = newStatus;
+    this.statusListeners.forEach(listener => {
+      try {
+        listener(newStatus);
+      } catch (err) {
+        console.error('Erro no listener de status de sincronização:', err);
+      }
+    });
+  }
+
+  /**
+   * Inicializa o observador reativo de autosave.
+   * Conecta as alterações locais do AgonStorageService diretamente ao Supabase.
+   */
+  static initAutoSync() {
+    if (this.isAutoSyncInitialized) return;
+    this.isAutoSyncInitialized = true;
+
+    // Monitora conectividade de rede
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        const user = AgonStorageService.getCurrentUser();
+        if (user && isSupabaseConfigured) {
+          this.pullFromCloud(user.id);
+        }
+      });
+      window.addEventListener('offline', () => {
+        this.setStatus('offline');
+      });
+    }
+
+    // Subscreve aos eventos reativos emitidos pelo AgonStorageService
+    AgonStorageService.subscribe((event: StorageChangeEvent) => {
+      if (!isSupabaseConfigured || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        return;
+      }
+
+      const user = AgonStorageService.getCurrentUser();
+      // Não sincroniza se for apenas usuário default local de demonstração
+      if (!user || user.id === 'local-athlete') {
+        return;
+      }
+
+      switch (event.type) {
+        case 'ROUTINE_SAVED':
+          this.debouncePushRoutine(event.routine);
+          break;
+        case 'ROUTINE_DELETED':
+          this.deleteRoutine(event.routineId);
+          break;
+        case 'WORKOUT_SAVED':
+          this.pushWorkoutSession(event.session);
+          break;
+        case 'BODYWEIGHT_LOGGED':
+          this.pushBodyweight(event.weightKg, event.date);
+          break;
+        case 'CUSTOM_EXERCISE_ADDED':
+          this.pushCustomExercise(event.exercise);
+          break;
+        case 'CUSTOM_CARDIO_ADDED':
+          this.pushCustomCardio(event.cardio);
+          break;
+      }
+    });
+
+    // Se já houver um usuário autenticado ativo no boot, puxar seus dados
+    const currentUser = AgonStorageService.getCurrentUser();
+    if (currentUser && currentUser.id !== 'local-athlete' && isSupabaseConfigured) {
+      this.pullFromCloud(currentUser.id).catch(() => {});
+    }
+  }
+
+  /**
+   * Debounce inteligente para salvar rotinas sem sobrecarregar a rede durante a edição
+   */
+  private static debouncePushRoutine(routine: Routine) {
+    if (this.routineDebounceTimers.has(routine.id)) {
+      clearTimeout(this.routineDebounceTimers.get(routine.id));
+    }
+
+    this.setStatus('saving');
+
+    const timer = window.setTimeout(async () => {
+      this.routineDebounceTimers.delete(routine.id);
+      await this.pushRoutine(routine);
+    }, 800);
+
+    this.routineDebounceTimers.set(routine.id, timer);
+  }
+
   /**
    * Realiza cadastro no Supabase Auth
    * Salva metadados como nome do guerreiro
@@ -41,8 +166,11 @@ export class SupabaseSyncService {
           createdAt: new Date().toISOString()
         };
 
-        // Salva cópia localmente no storage também
-        AgonStorageService.registerUser(name.trim(), cleanEmail, password, false);
+        // Salva perfil localmente sem expor a senha em texto claro
+        await AgonStorageService.registerUser(name.trim(), cleanEmail, password, true);
+
+        // Inicia sincronização reativa
+        this.initAutoSync();
 
         return newUser;
       } catch (err: any) {
@@ -52,11 +180,13 @@ export class SupabaseSyncService {
     }
 
     // Fallback local se não configurado
-    return AgonStorageService.registerUser(name.trim(), cleanEmail, password, false);
+    const localUser = await AgonStorageService.registerUser(name.trim(), cleanEmail, password, true);
+    this.initAutoSync();
+    return localUser;
   }
 
   /**
-   * Realiza login no Supabase Auth e inicia sincronização
+   * Realiza login no Supabase Auth e inicia sincronização automática
    */
   static async loginUser(email: string, password: string): Promise<UserProfile> {
     const cleanEmail = email.trim().toLowerCase();
@@ -120,14 +250,18 @@ export class SupabaseSyncService {
 
         AgonStorageService.setCurrentUser(profile);
 
-        // Dispara sincronização em segundo plano
+        // Ativa listeners de salvamento automático
+        this.initAutoSync();
+
+        // Dispara sincronização em segundo plano da nuvem
         this.pullFromCloud(userId).catch(e => console.warn('Erro ao puxar dados da nuvem:', e));
 
         return profile;
       } catch (err: any) {
         // Se falhar a conexão remota, tenta autenticar localmente se existir registro local
         try {
-          const localUser = AgonStorageService.loginUser(cleanEmail, password);
+          const localUser = await AgonStorageService.loginUser(cleanEmail, password);
+          this.initAutoSync();
           return localUser;
         } catch {
           throw err;
@@ -136,7 +270,9 @@ export class SupabaseSyncService {
     }
 
     // Fallback local
-    return AgonStorageService.loginUser(cleanEmail, password);
+    const user = await AgonStorageService.loginUser(cleanEmail, password);
+    this.initAutoSync();
+    return user;
   }
 
   /**
@@ -150,6 +286,7 @@ export class SupabaseSyncService {
     } catch (e) {
       console.warn('Erro ao sair do Supabase:', e);
     }
+    this.setStatus('idle');
     AgonStorageService.logoutUser();
   }
 
@@ -158,6 +295,8 @@ export class SupabaseSyncService {
    */
   static async pullFromCloud(userId: string): Promise<void> {
     if (!isSupabaseConfigured) return;
+
+    this.setStatus('saving');
 
     try {
       // 1. Puxar Rotinas
@@ -232,8 +371,11 @@ export class SupabaseSyncService {
           AgonStorageService.logBodyweight(Number(l.weight_kg), l.date);
         });
       }
+
+      this.setStatus('synced');
     } catch (err) {
-      console.warn('Falha na sincronização cloud -> local (as tabelas podem ainda não ter sido criadas):', err);
+      console.warn('Falha na sincronização cloud -> local:', err);
+      this.setStatus('error');
     }
   }
 
@@ -243,10 +385,12 @@ export class SupabaseSyncService {
   static async pushRoutine(routine: Routine): Promise<void> {
     if (!isSupabaseConfigured) return;
     const user = AgonStorageService.getCurrentUser();
-    if (!user) return;
+    if (!user || user.id === 'local-athlete') return;
+
+    this.setStatus('saving');
 
     try {
-      await supabase.from('routines').upsert({
+      const { error } = await supabase.from('routines').upsert({
         id: routine.id,
         user_id: user.id,
         name: routine.name,
@@ -255,8 +399,12 @@ export class SupabaseSyncService {
         is_active: routine.isActive,
         updated_at: new Date().toISOString()
       });
+
+      if (error) throw error;
+      this.setStatus('synced');
     } catch (e) {
       console.warn('Erro ao sincronizar rotina com Supabase:', e);
+      this.setStatus('error');
     }
   }
 
@@ -266,9 +414,13 @@ export class SupabaseSyncService {
   static async deleteRoutine(routineId: string): Promise<void> {
     if (!isSupabaseConfigured) return;
     try {
-      await supabase.from('routines').delete().eq('id', routineId);
+      this.setStatus('saving');
+      const { error } = await supabase.from('routines').delete().eq('id', routineId);
+      if (error) throw error;
+      this.setStatus('synced');
     } catch (e) {
       console.warn('Erro ao remover rotina do Supabase:', e);
+      this.setStatus('error');
     }
   }
 
@@ -278,10 +430,12 @@ export class SupabaseSyncService {
   static async pushWorkoutSession(session: WorkoutSession): Promise<void> {
     if (!isSupabaseConfigured) return;
     const user = AgonStorageService.getCurrentUser();
-    if (!user) return;
+    if (!user || user.id === 'local-athlete') return;
+
+    this.setStatus('saving');
 
     try {
-      await supabase.from('workout_sessions').upsert({
+      const { error } = await supabase.from('workout_sessions').upsert({
         id: session.id,
         user_id: user.id,
         routine_id: session.routineId,
@@ -297,8 +451,21 @@ export class SupabaseSyncService {
         total_volume_kg: session.totalVolumeKg,
         user_bodyweight_kg: session.userBodyweightKg
       });
+
+      if (error) throw error;
+
+      // Também atualiza o streak do perfil na nuvem
+      await supabase.from('profiles').update({
+        current_streak_days: user.currentStreakDays,
+        highest_streak_days: user.highestStreakDays,
+        last_workout_date: session.date,
+        updated_at: new Date().toISOString()
+      }).eq('id', user.id);
+
+      this.setStatus('synced');
     } catch (e) {
       console.warn('Erro ao sincronizar sessão de treino com Supabase:', e);
+      this.setStatus('error');
     }
   }
 
@@ -308,16 +475,83 @@ export class SupabaseSyncService {
   static async pushBodyweight(weightKg: number, dateKey: string): Promise<void> {
     if (!isSupabaseConfigured) return;
     const user = AgonStorageService.getCurrentUser();
-    if (!user) return;
+    if (!user || user.id === 'local-athlete') return;
+
+    this.setStatus('saving');
 
     try {
-      await supabase.from('bodyweight_logs').upsert({
+      const { error } = await supabase.from('bodyweight_logs').upsert({
         user_id: user.id,
         date: dateKey,
         weight_kg: weightKg
       }, { onConflict: 'user_id,date' });
+
+      if (error) throw error;
+      this.setStatus('synced');
     } catch (e) {
       console.warn('Erro ao sincronizar peso corporal com Supabase:', e);
+      this.setStatus('error');
+    }
+  }
+
+  /**
+   * Salva exercício customizado na nuvem
+   */
+  static async pushCustomExercise(exercise: ExerciseDefinition): Promise<void> {
+    if (!isSupabaseConfigured) return;
+    const user = AgonStorageService.getCurrentUser();
+    if (!user || user.id === 'local-athlete') return;
+
+    try {
+      this.setStatus('saving');
+      const { error } = await supabase.from('custom_exercises').upsert({
+        id: exercise.id,
+        user_id: user.id,
+        name: exercise.name,
+        primary_muscles: exercise.primaryMuscles,
+        secondary_muscles: exercise.secondaryMuscles || [],
+        category: exercise.category,
+        equipment: exercise.equipment,
+        default_sets: exercise.defaultSets,
+        default_reps: exercise.defaultReps
+      });
+
+      if (error) throw error;
+      this.setStatus('synced');
+    } catch (e) {
+      console.warn('Erro ao sincronizar exercício customizado com Supabase:', e);
+      this.setStatus('error');
+    }
+  }
+
+  /**
+   * Salva cardio customizado na nuvem
+   */
+  static async pushCustomCardio(cardio: CardioDefinition): Promise<void> {
+    if (!isSupabaseConfigured) return;
+    const user = AgonStorageService.getCurrentUser();
+    if (!user || user.id === 'local-athlete') return;
+
+    try {
+      this.setStatus('saving');
+      const { error } = await supabase.from('custom_cardios').upsert({
+        id: cardio.id,
+        user_id: user.id,
+        name: cardio.name,
+        type: cardio.type,
+        default_duration_minutes: cardio.defaultDurationMinutes,
+        default_distance_km: cardio.defaultDistanceKm,
+        default_intensity: cardio.defaultIntensity
+      });
+
+      if (error) throw error;
+      this.setStatus('synced');
+    } catch (e) {
+      console.warn('Erro ao sincronizar cardio customizado com Supabase:', e);
+      this.setStatus('error');
     }
   }
 }
+
+// Inicia automaticamente o autosave reativo ao carregar o módulo
+SupabaseSyncService.initAutoSync();
