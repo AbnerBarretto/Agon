@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { AgonStorageService } from './services/storage';
-import { SupabaseSyncService } from './services/supabaseSyncService';
+import { SupabaseSyncService, type SyncStatus } from './services/supabaseSyncService';
 import type { UserProfile } from './types';
+import { maskEmail } from './utils/maskUtils';
 import { AuthModal } from './components/AuthModal';
 import { WorkoutTab } from './tabs/WorkoutTab';
 import { RoutinesTab } from './tabs/RoutinesTab';
@@ -14,7 +15,8 @@ import {
   TrendingUp, 
   Bell,
   Plus,
-  LogOut
+  LogOut,
+  Cloud
 } from 'lucide-react';
 
 import { PwaInstallBanner } from './components/PwaInstallBanner';
@@ -46,10 +48,12 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<'treino' | 'rotinas' | 'mapa' | 'progresso'>('treino');
   const [, setRefreshKey] = useState<number>(0);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => SupabaseSyncService.getSyncStatus());
 
-  // Inicializar defaults
+  // Inicializar defaults e listener de sincronização na nuvem
   useEffect(() => {
     AgonStorageService.initializeDefaults();
+    return SupabaseSyncService.onSyncStatusChange(setSyncStatus);
   }, []);
 
   const triggerRefresh = () => {
@@ -88,7 +92,19 @@ export function App() {
           </div>
           <div className="sidebar-user-info">
             <span className="sidebar-user-name">{currentUser.name}</span>
-            <span className="sidebar-user-email">{currentUser.email}</span>
+            <span className="sidebar-user-email" title="E-mail protegido contra exposição">{maskEmail(currentUser.email, { style: 'ellipsis' })}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '4px', fontSize: '0.72rem' }}>
+              <Cloud 
+                size={12} 
+                style={{ 
+                  color: syncStatus === 'synced' ? '#10B981' : syncStatus === 'saving' ? '#F59E0B' : syncStatus === 'error' ? '#EF4444' : '#94A3B8',
+                  animation: syncStatus === 'saving' ? 'pulse 1.2s infinite' : 'none'
+                }} 
+              />
+              <span style={{ color: syncStatus === 'synced' ? '#10B981' : syncStatus === 'saving' ? '#F59E0B' : syncStatus === 'error' ? '#EF4444' : '#94A3B8' }}>
+                {syncStatus === 'synced' ? 'Nuvem sincronizada' : syncStatus === 'saving' ? 'Salvando...' : syncStatus === 'offline' ? 'Offline' : syncStatus === 'error' ? 'Erro na nuvem' : 'Autosave ativo'}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -154,6 +170,25 @@ export function App() {
           </div>
 
           <div className="gymtrack-actions">
+            <div 
+              style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '4px', 
+                padding: '4px 8px', 
+                background: 'rgba(255,255,255,0.05)', 
+                borderRadius: '8px', 
+                fontSize: '0.7rem' 
+              }}
+              title="Status do salvamento automático"
+            >
+              <Cloud 
+                size={14} 
+                style={{ 
+                  color: syncStatus === 'synced' ? '#10B981' : syncStatus === 'saving' ? '#F59E0B' : syncStatus === 'error' ? '#EF4444' : '#94A3B8' 
+                }} 
+              />
+            </div>
             <button className="gymtrack-bell" onClick={() => setActiveTab('progresso')} title="Notificações">
               <Bell size={20} />
               <span style={{
@@ -177,6 +212,25 @@ export function App() {
           </div>
 
           <div className="desktop-topbar-actions">
+            <div 
+              style={{ 
+                display: 'inline-flex', 
+                alignItems: 'center', 
+                gap: '6px', 
+                padding: '6px 12px', 
+                background: 'rgba(255,255,255,0.04)', 
+                border: '1px solid rgba(255,255,255,0.08)', 
+                borderRadius: '20px', 
+                fontSize: '0.75rem', 
+                fontWeight: 600,
+                color: syncStatus === 'synced' ? '#10B981' : syncStatus === 'saving' ? '#F59E0B' : syncStatus === 'error' ? '#EF4444' : '#94A3B8' 
+              }}
+            >
+              <Cloud size={14} />
+              <span>
+                {syncStatus === 'synced' ? 'Nuvem Conectada' : syncStatus === 'saving' ? 'Salvando na Nuvem...' : syncStatus === 'offline' ? 'Modo Offline' : syncStatus === 'error' ? 'Falha de Sincronia' : 'Autosave Pronto'}
+              </span>
+            </div>
             <PwaInstallBanner />
             <button 
               className="gymtrack-bell" 

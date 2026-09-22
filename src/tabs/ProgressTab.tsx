@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AgonStorageService, formatDateKey } from '../services/storage';
+import { SupabaseSyncService, type SyncStatus } from '../services/supabaseSyncService';
 import type { UserProfile } from '../types';
+import { maskEmail } from '../utils/maskUtils';
 import { 
   TrendingUp, 
   Flame,
@@ -11,7 +13,9 @@ import {
   Upload, 
   LogOut, 
   ChevronDown, 
-  ChevronUp 
+  ChevronUp,
+  Cloud,
+  ShieldCheck
 } from 'lucide-react';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
 
@@ -29,6 +33,12 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
 
   // Comutador de gráfico (diário, semanal, mensal)
   const [chartView, setChartView] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+
+  // Status de sincronização na nuvem
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => SupabaseSyncService.getSyncStatus());
+  useEffect(() => {
+    return SupabaseSyncService.onSyncStatusChange(setSyncStatus);
+  }, []);
 
   // Registro de peso corporal
   const [quickWeightInput, setQuickWeightInput] = useState('');
@@ -335,12 +345,46 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
       <div className="workout-routine-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '14px', padding: '16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '1rem', fontWeight: 800, color: '#FFFFFF' }}>
-              {currentUser.name}
-            </h4>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-              {currentUser.email}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '1rem', fontWeight: 800, color: '#FFFFFF', margin: 0 }}>
+                {currentUser.name}
+              </h4>
+              <span 
+                style={{ 
+                  display: 'inline-flex', 
+                  alignItems: 'center', 
+                  gap: '4px', 
+                  background: 'rgba(79, 134, 247, 0.12)', 
+                  border: '1px solid rgba(79, 134, 247, 0.3)', 
+                  color: '#4F86F7', 
+                  fontSize: '0.68rem', 
+                  fontWeight: 700, 
+                  padding: '2px 6px', 
+                  borderRadius: '6px' 
+                }}
+                title="Proteção de privacidade ativa"
+              >
+                <ShieldCheck size={11} />
+                DTO Seguro
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }} title="E-mail protegido com máscara de privacidade">
+                {maskEmail(currentUser.email, { style: 'ellipsis' })}
+              </span>
+
+              <span style={{ 
+                display: 'inline-flex', 
+                alignItems: 'center', 
+                gap: '4px', 
+                fontSize: '0.72rem', 
+                color: syncStatus === 'synced' ? '#10B981' : syncStatus === 'saving' ? '#F59E0B' : syncStatus === 'error' ? '#EF4444' : '#94A3B8' 
+              }}>
+                <Cloud size={12} />
+                {syncStatus === 'synced' ? 'Nuvem sincronizada' : syncStatus === 'saving' ? 'Salvando...' : syncStatus === 'offline' ? 'Offline' : syncStatus === 'error' ? 'Falha na nuvem' : 'Autosave ativo'}
+              </span>
+            </div>
           </div>
 
           <button
