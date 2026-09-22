@@ -1,24 +1,55 @@
 import React, { useState, useEffect } from 'react';
 import type { RoutineDay, WorkoutSession, WorkoutExerciseLog, WorkoutCardioLog, CardioIntensity } from '../types';
 import { AgonStorageService, formatDateKey } from '../services/storage';
-import { RestTimerModal } from './RestTimerModal';
+import { SupabaseSyncService } from '../services/supabaseSyncService';
+import { FloatingRestTimer } from './FloatingRestTimer';
+import { ManualRestTimerModal } from './ManualRestTimerModal';
+import SoundService from '../utils/audio';
 import { 
   Timer, 
   Check, 
   Plus, 
-  Dumbbell, 
   HeartPulse, 
-  Bell, 
   Award, 
   Scale, 
-  ChevronRight,
-  ArrowLeft,
-  Activity
+  ArrowLeft, 
+  Trash2, 
+  Info 
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
 import { AgonConfirmModal, type AgonModalState } from './AgonConfirmModal';
-import type { ExerciseDefinition } from '../types';
+import type { ExerciseDefinition, MuscleGroup } from '../types';
+import { CardioIcon } from './CardioIcon';
+
+interface ActiveWorkoutSet {
+  setNumber: number;
+  weightKg: number | null;
+  reps: number | null;
+  placeholderWeight: number;
+  placeholderReps: number;
+  completed: boolean;
+  rpe?: number;
+}
+
+interface ActiveWorkoutExercise {
+  exerciseId: string;
+  exerciseName: string;
+  primaryMuscles?: MuscleGroup[];
+  restSeconds?: number;
+  sets: ActiveWorkoutSet[];
+}
+
+interface ActiveWorkoutCardio {
+  cardioId: string;
+  name: string;
+  durationMinutes: number | null;
+  distanceKm: number | null;
+  placeholderMinutes: number;
+  placeholderDistanceKm: number;
+  intensity: CardioIntensity;
+  completed: boolean;
+}
 
 interface ActiveWorkoutViewProps {
   routineDay: RoutineDay;
@@ -35,7 +66,14 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
 }) => {
   // Timer geral do treino
   const [secondsElapsed, setSecondsElapsed] = useState(0);
-  const [isRestTimerOpen, setIsRestTimerOpen] = useState(false);
+
+  // Temporizador de descanso manual flutuante acima do menu inferior
+  const [restSecondsRemaining, setRestSecondsRemaining] = useState<number>(0);
+  const [restTotalSeconds, setRestTotalSeconds] = useState<number>(0);
+  const [restExerciseName, setRestExerciseName] = useState<string>('');
+  const [isManualTimerModalOpen, setIsManualTimerModalOpen] = useState<boolean>(false);
+  const [manualTimerExercise, setManualTimerExercise] = useState<string>('');
+  const [manualTimerDefaultSeconds, setManualTimerDefaultSeconds] = useState<number>(60);
 
   // Modal customizado para confirmações elegantes
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
@@ -44,36 +82,73 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     message: ''
   });
 
-  // Inicializar exercícios
+  // Inicializar exercícios com placeholders (0 se nunca feito, ou última realização registrada)
   const catalog = AgonStorageService.getAllExercises();
-  const [exercises, setExercises] = useState<WorkoutExerciseLog[]>(() => {
+  const [exercises, setExercises] = useState<ActiveWorkoutExercise[]>(() => {
     return routineDay.exercises.map(cfg => {
       const def = catalog.find(e => e.id === cfg.exerciseId);
-      const sets = Array.from({ length: cfg.targetSets || 3 }, (_, i) => ({
-        setNumber: i + 1,
-        reps: cfg.targetReps || 10,
-        weightKg: cfg.targetWeightKg || 20,
-        completed: false
-      }));
+      const exName = cfg.customName || def?.name || 'Exercício';
+      const history = AgonStorageService.getExerciseHistory(cfg.exerciseId, exName);
+      const numSets = cfg.sets && cfg.sets.length > 0 ? cfg.sets.length : (cfg.targetSets || 3);
+
+      const sets: ActiveWorkoutSet[] = Array.from({ length: numSets }, (_, i) => {
+        let placeholderWeight = 0;
+        let placeholderReps = 0;
+
+        if (cfg.sets && cfg.sets[i] && (cfg.sets[i].weightKg !== undefined || cfg.sets[i].reps !== undefined)) {
+          placeholderWeight = cfg.sets[i].weightKg ?? 0;
+          placeholderReps = cfg.sets[i].reps ?? 10;
+        } else if (history) {
+          if (history.sets && history.sets[i]) {
+            placeholderWeight = history.sets[i].weightKg ?? 0;
+            placeholderReps = history.sets[i].reps ?? 0;
+          } else {
+            placeholderWeight = history.lastWeightKg ?? 0;
+            placeholderReps = history.lastReps ?? 0;
+          }
+        } else {
+          placeholderWeight = cfg.targetWeightKg ?? 0;
+          placeholderReps = cfg.targetReps ?? 10;
+        }
+
+        return {
+          setNumber: i + 1,
+          weightKg: null, // null exibe o placeholder cinza até o usuário digitar ou concluir
+          reps: null,
+          placeholderWeight,
+          placeholderReps,
+          completed: false
+        };
+      });
 
       return {
         exerciseId: cfg.exerciseId,
-        exerciseName: cfg.customName || def?.name || 'Exercício',
+        exerciseName: exName,
         primaryMuscles: def?.primaryMuscles || ['chest'],
+        restSeconds: cfg.restSeconds || 60,
         sets
       };
     });
   });
 
-  // Inicializar cardios
-  const [cardios, setCardios] = useState<WorkoutCardioLog[]>(() => {
-    return routineDay.cardios.map(c => ({
-      cardioId: c.cardioId,
-      name: c.name,
-      durationMinutes: c.durationMinutes || 15,
-      intensity: c.intensity || 'moderado',
-      completed: false
-    }));
+  // Inicializar cardios com placeholders (0 se nunca feito, ou histórico)
+  const [cardios, setCardios] = useState<ActiveWorkoutCardio[]>(() => {
+    return (routineDay.cardios || []).map(c => {
+      const history = AgonStorageService.getCardioHistory(c.cardioId, c.name);
+      const placeholderMinutes = history ? history.lastMinutes : (c.durationMinutes || 0);
+      const placeholderDistanceKm = history ? history.lastDistanceKm : (c.distanceKm || 0);
+
+      return {
+        cardioId: c.cardioId,
+        name: c.name,
+        durationMinutes: null,
+        distanceKm: null,
+        placeholderMinutes,
+        placeholderDistanceKm,
+        intensity: c.intensity || 'moderado',
+        completed: false
+      };
+    });
   });
 
   // Modal de celebração e finalização
@@ -107,6 +182,60 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     return () => clearInterval(interval);
   }, []);
 
+  // Efeito de contagem decrescente do descanso temporário
+  useEffect(() => {
+    if (restSecondsRemaining <= 0) return;
+
+    const interval = setInterval(() => {
+      setRestSecondsRemaining(prev => {
+        if (prev <= 1) {
+          SoundService.playFinishAlert();
+          return 0;
+        }
+        if (prev <= 4 && prev > 1) {
+          SoundService.playTick();
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [restSecondsRemaining]);
+
+  const handleOpenManualTimer = (exerciseName?: string, defaultSec?: number) => {
+    setManualTimerExercise(exerciseName || '');
+    setManualTimerDefaultSeconds(defaultSec || 60);
+    setIsManualTimerModalOpen(true);
+  };
+
+  const handleStartRestTimer = (seconds: number, exerciseName?: string) => {
+    const duration = Math.max(5, seconds);
+    setRestTotalSeconds(duration);
+    setRestSecondsRemaining(duration);
+    setRestExerciseName(exerciseName || manualTimerExercise || '');
+    SoundService.playTick();
+  };
+
+  const handleAddSeconds = (seconds: number) => {
+    setRestSecondsRemaining(prev => prev + seconds);
+    setRestTotalSeconds(prev => Math.max(prev, restSecondsRemaining + seconds));
+  };
+
+  const handleSubtractSeconds = (seconds: number) => {
+    setRestSecondsRemaining(prev => {
+      const next = prev - seconds;
+      if (next <= 0) {
+        SoundService.playFinishAlert();
+        return 0;
+      }
+      return next;
+    });
+  };
+
+  const handleDismissRestTimer = () => {
+    setRestSecondsRemaining(0);
+  };
+
   const formatTimer = (totalSec: number) => {
     const hrs = Math.floor(totalSec / 3600);
     const mins = Math.floor((totalSec % 3600) / 60);
@@ -117,37 +246,69 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  // Manipulação de séries
+  // Manipulação de séries: ao concluir, se estiver em placeholder, o placeholder sai e vira número real
   const toggleSetCompleted = (exIndex: number, setIndex: number) => {
     setExercises(prev => {
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
       const sets = [...ex.sets];
-      sets[setIndex] = { ...sets[setIndex], completed: !sets[setIndex].completed };
+      const current = sets[setIndex];
+      const willBeCompleted = !current.completed;
+
+      let newWeight = current.weightKg;
+      let newReps = current.reps;
+
+      if (willBeCompleted) {
+        // Se estava em placeholder (null), assume o valor do placeholder como número real
+        if (newWeight === null || newWeight === undefined) {
+          newWeight = current.placeholderWeight;
+        }
+        if (newReps === null || newReps === undefined) {
+          newReps = current.placeholderReps;
+        }
+
+        // Salvar imediatamente no histórico para ficar gravado como o novo placeholder futuro
+        AgonStorageService.recordCompletedSet(
+          ex.exerciseId,
+          current.setNumber,
+          newWeight,
+          newReps
+        );
+      }
+
+      sets[setIndex] = {
+        ...current,
+        weightKg: newWeight,
+        reps: newReps,
+        completed: willBeCompleted
+      };
+
       ex.sets = sets;
       copy[exIndex] = ex;
       return copy;
     });
   };
 
-  const updateSetWeight = (exIndex: number, setIndex: number, val: number) => {
+  const updateSetWeight = (exIndex: number, setIndex: number, rawVal: string) => {
     setExercises(prev => {
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
       const sets = [...ex.sets];
-      sets[setIndex] = { ...sets[setIndex], weightKg: val };
+      const val = rawVal.trim() === '' ? null : parseFloat(rawVal);
+      sets[setIndex] = { ...sets[setIndex], weightKg: isNaN(val as any) ? null : val };
       ex.sets = sets;
       copy[exIndex] = ex;
       return copy;
     });
   };
 
-  const updateSetReps = (exIndex: number, setIndex: number, val: number) => {
+  const updateSetReps = (exIndex: number, setIndex: number, rawVal: string) => {
     setExercises(prev => {
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
       const sets = [...ex.sets];
-      sets[setIndex] = { ...sets[setIndex], reps: val };
+      const val = rawVal.trim() === '' ? null : parseInt(rawVal);
+      sets[setIndex] = { ...sets[setIndex], reps: isNaN(val as any) ? null : val };
       ex.sets = sets;
       copy[exIndex] = ex;
       return copy;
@@ -159,12 +320,17 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
       const lastSet = ex.sets[ex.sets.length - 1];
+      const newPlaceholderWeight = lastSet ? (lastSet.weightKg !== null && lastSet.weightKg !== undefined ? lastSet.weightKg : lastSet.placeholderWeight) : 0;
+      const newPlaceholderReps = lastSet ? (lastSet.reps !== null && lastSet.reps !== undefined ? lastSet.reps : lastSet.placeholderReps) : 0;
+
       ex.sets = [
         ...ex.sets,
         {
           setNumber: ex.sets.length + 1,
-          reps: lastSet ? lastSet.reps : 10,
-          weightKg: lastSet ? lastSet.weightKg : 20,
+          weightKg: null,
+          reps: null,
+          placeholderWeight: newPlaceholderWeight,
+          placeholderReps: newPlaceholderReps,
           completed: false
         }
       ];
@@ -173,11 +339,37 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     });
   };
 
-  // Manipulação de cardio
+  // Manipulação de cardio: ao concluir, se estiver em placeholder, o placeholder sai e vira número real
   const toggleCardioCompleted = (index: number) => {
     setCardios(prev => {
       const copy = [...prev];
-      copy[index] = { ...copy[index], completed: !copy[index].completed };
+      const current = copy[index];
+      const willBeCompleted = !current.completed;
+
+      let newDuration = current.durationMinutes;
+      let newDistance = current.distanceKm;
+
+      if (willBeCompleted) {
+        if (newDuration === null || newDuration === undefined) {
+          newDuration = current.placeholderMinutes;
+        }
+        if (newDistance === null || newDistance === undefined) {
+          newDistance = current.placeholderDistanceKm;
+        }
+
+        AgonStorageService.recordCardioPerformance(
+          current.cardioId,
+          newDuration,
+          newDistance
+        );
+      }
+
+      copy[index] = {
+        ...current,
+        durationMinutes: newDuration,
+        distanceKm: newDistance,
+        completed: willBeCompleted
+      };
       return copy;
     });
   };
@@ -190,27 +382,52 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     });
   };
 
-  const updateCardioDuration = (index: number, durationMinutes: number) => {
+  const updateCardioDuration = (index: number, rawVal: string) => {
     setCardios(prev => {
       const copy = [...prev];
-      copy[index] = { ...copy[index], durationMinutes };
+      const val = rawVal.trim() === '' ? null : parseInt(rawVal);
+      copy[index] = { ...copy[index], durationMinutes: isNaN(val as any) ? null : val };
       return copy;
     });
   };
+
+  const updateCardioDistance = (index: number, rawVal: string) => {
+    setCardios(prev => {
+      const copy = [...prev];
+      const val = rawVal.trim() === '' ? null : parseFloat(rawVal);
+      copy[index] = { ...copy[index], distanceKm: isNaN(val as any) ? null : val };
+      return copy;
+    });
+  };
+
+  const removeCardio = (index: number) => {
+    setCardios(prev => prev.filter((_, i) => i !== index));
+  };
+
+
 
   // Cálculo da tonelagem total levantada
   const calculateTotalVolume = (): number => {
     return exercises.reduce((totalEx, ex) => {
       const exVolume = ex.sets
         .filter(s => s.completed)
-        .reduce((sum, s) => sum + (s.weightKg * s.reps), 0);
+        .reduce((sum, s) => {
+          const w = s.weightKg !== null && s.weightKg !== undefined ? s.weightKg : s.placeholderWeight;
+          const r = s.reps !== null && s.reps !== undefined ? s.reps : s.placeholderReps;
+          return sum + (w * r);
+        }, 0);
       return totalEx + exVolume;
     }, 0);
   };
 
   const totalSetsCount = exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
   const completedSetsCount = exercises.reduce((acc, ex) => acc + ex.sets.filter(s => s.completed).length, 0);
-  const progressPercent = totalSetsCount > 0 ? (completedSetsCount / totalSetsCount) * 100 : 0;
+  const totalCardiosCount = cardios.length;
+  const completedCardiosCount = cardios.filter(c => c.completed).length;
+
+  const totalWorkoutItems = totalSetsCount + totalCardiosCount;
+  const completedWorkoutItems = completedSetsCount + completedCardiosCount;
+  const progressPercent = totalWorkoutItems > 0 ? (completedWorkoutItems / totalWorkoutItems) * 100 : 0;
 
   const handleOpenFinishModal = () => {
     setIsFinishing(true);
@@ -231,6 +448,28 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     const totalVolumeKg = calculateTotalVolume();
     const bw = parseFloat(bodyweightInput.replace(',', '.'));
 
+    const cleanedExercises: WorkoutExerciseLog[] = exercises.map(ex => ({
+      exerciseId: ex.exerciseId,
+      exerciseName: ex.exerciseName,
+      primaryMuscles: ex.primaryMuscles || ['chest'],
+      sets: ex.sets.map(s => ({
+        setNumber: s.setNumber,
+        weightKg: s.weightKg !== null && s.weightKg !== undefined ? s.weightKg : s.placeholderWeight,
+        reps: s.reps !== null && s.reps !== undefined ? s.reps : s.placeholderReps,
+        completed: s.completed,
+        rpe: s.rpe
+      }))
+    }));
+
+    const cleanedCardios: WorkoutCardioLog[] = cardios.map(c => ({
+      cardioId: c.cardioId,
+      name: c.name,
+      durationMinutes: c.durationMinutes !== null && c.durationMinutes !== undefined ? c.durationMinutes : c.placeholderMinutes,
+      distanceKm: c.distanceKm !== null && c.distanceKm !== undefined ? c.distanceKm : c.placeholderDistanceKm,
+      intensity: c.intensity,
+      completed: c.completed
+    }));
+
     const session: WorkoutSession = {
       id: 'session_' + Date.now(),
       userId: user?.id || 'anon',
@@ -242,19 +481,23 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
       startTime: new Date(Date.now() - secondsElapsed * 1000).toISOString(),
       endTime: new Date().toISOString(),
       durationSeconds: secondsElapsed,
-      exercises,
-      cardios,
+      exercises: cleanedExercises,
+      cardios: cleanedCardios,
       totalVolumeKg,
       userBodyweightKg: !isNaN(bw) && bw > 0 ? bw : undefined,
       notes: workoutNotes
     };
 
     AgonStorageService.saveWorkoutSession(session);
+    SupabaseSyncService.pushWorkoutSession(session);
+    if (session.userBodyweightKg && session.userBodyweightKg > 0) {
+      SupabaseSyncService.pushBodyweight(session.userBodyweightKg, session.date);
+    }
     onFinish(session);
   };
 
   return (
-    <div style={{ paddingBottom: '32px' }}>
+    <div style={{ paddingBottom: '90px' }}>
       {/* 1. Header Fixo de Treino Ativo no Estilo GymTrack */}
       <div 
         style={{
@@ -293,47 +536,27 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             }}
           >
             <ArrowLeft size={16} />
-            Cancelar
+            Cancelar Treino
           </button>
 
-          {/* Cronômetro Geral da Sessão */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#181A22', padding: '6px 14px', borderRadius: '10px', border: '1px solid var(--border-medium)' }}>
-            <Timer size={15} color="var(--accent-blue)" />
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1rem', color: '#FFFFFF', letterSpacing: '0.5px' }}>
-              {formatTimer(secondsElapsed)}
-            </span>
-          </div>
-
-          {/* Botão Manual do Cronômetro de Descanso */}
-          <button
-            onClick={() => setIsRestTimerOpen(true)}
-            style={{
-              background: 'var(--bg-button)',
-              border: '1px solid var(--border-medium)',
-              color: '#FFFFFF',
-              padding: '6px 12px',
-              borderRadius: '10px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontFamily: 'var(--font-display)',
-              fontWeight: 700,
-              fontSize: '0.78rem',
-              cursor: 'pointer'
-            }}
-          >
-            <Bell size={14} color="var(--accent-blue)" />
-            Descanso
-          </button>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
+            {totalCardiosCount > 0 
+              ? `${completedWorkoutItems} de ${totalWorkoutItems} etapas`
+              : `${completedSetsCount} de ${totalSetsCount} séries`}
+          </span>
         </div>
 
-        {/* Barra de Progresso de Séries */}
+        {/* Barra de Progresso de Séries e Atividades */}
         <div style={{ marginTop: '12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>
             <span style={{ fontWeight: 600, color: '#FFFFFF' }}>
               {routineDay.name.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || routineDay.name}
             </span>
-            <span>{completedSetsCount} de {totalSetsCount} séries ({Math.round(progressPercent)}%)</span>
+            <span>
+              {totalCardiosCount > 0 
+                ? `${completedWorkoutItems} de ${totalWorkoutItems} etapas (${Math.round(progressPercent)}%)`
+                : `${completedSetsCount} de ${totalSetsCount} séries (${Math.round(progressPercent)}%)`}
+            </span>
           </div>
           <div style={{ width: '100%', height: '5px', backgroundColor: '#1C1F28', borderRadius: '4px', overflow: 'hidden' }}>
             <div 
@@ -348,45 +571,99 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
         </div>
       </div>
 
-      {/* 2. Lista de Exercícios (Caixas de Treino Aprimoradas) */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* 2. Lista de Exercícios (Sem card cinza por fora, layout limpo e integrado) */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {exercises.map((ex, exIdx) => (
           <div 
             key={ex.exerciseId + '-' + exIdx} 
-            className="workout-routine-card"
-            style={{ flexDirection: 'column', alignItems: 'stretch', gap: '12px', padding: '16px' }}
+            style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 2px 14px', borderBottom: '1px solid rgba(255, 255, 255, 0.07)' }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div 
-                  onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
-                  style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#232733', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                  title="Ver ativação muscular 2D"
-                >
-                  <Dumbbell size={15} color="var(--accent-blue)" />
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <h4 
-                    onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
-                    style={{ fontFamily: 'var(--font-display)', fontSize: '0.98rem', fontWeight: 800, color: '#FFFFFF', cursor: 'pointer' }}
-                    title="Toque para ver os músculos 2D ativados"
-                  >
-                    {exIdx + 1}. {ex.exerciseName}
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
-                    style={{ background: 'none', border: 'none', color: 'var(--accent-blue)', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center' }}
-                    title="Ver mapa anatômico 2D deste exercício"
-                  >
-                    <Activity size={14} />
-                  </button>
-                </div>
-              </div>
+            {/* Linha Superior: Nome do Exercício (esquerda) + Ícone de Informação (I) no Canto Direito */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <h4 
+                onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
+                style={{ 
+                  fontFamily: 'var(--font-display)', 
+                  fontSize: '1rem', 
+                  fontWeight: 800, 
+                  color: '#FFFFFF', 
+                  cursor: 'pointer',
+                  margin: 0,
+                  lineHeight: 1.2
+                }}
+                title="Toque para ver os músculos 2D ativados"
+              >
+                {exIdx + 1}. {ex.exerciseName}
+              </h4>
 
-              <span className="badge badge-blue">
+              {/* Ícone de Informação (I) para informações adicionais do trabalho muscular */}
+              <button
+                type="button"
+                onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  backgroundColor: 'rgba(41, 121, 255, 0.12)',
+                  border: '1px solid rgba(41, 121, 255, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--accent-blue)',
+                  cursor: 'pointer',
+                  padding: 0,
+                  flexShrink: 0,
+                  transition: 'all 0.15s ease'
+                }}
+                title="Ver trabalho muscular e mapa anatômico 2D deste exercício"
+              >
+                <Info size={16} strokeWidth={2.4} />
+              </button>
+            </div>
+
+            {/* Linha Abaixo do Nome: Quantidade de Séries e Botão de Descanso */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '2px' }}>
+              {/* Card de Séries com Cor Sólida Azul */}
+              <span 
+                style={{
+                  backgroundColor: 'var(--accent-blue)',
+                  color: '#FFFFFF',
+                  fontSize: '0.75rem',
+                  fontWeight: 800,
+                  padding: '3px 10px',
+                  borderRadius: '6px',
+                  boxShadow: '0 2px 8px rgba(41, 121, 255, 0.4)',
+                  letterSpacing: '0.2px',
+                  display: 'inline-flex',
+                  alignItems: 'center'
+                }}
+              >
                 {ex.sets.filter(s => s.completed).length}/{ex.sets.length} séries
               </span>
+
+              {/* Botão de Descanso (Aumentado, sem card / sem borda / sem fundo) */}
+              <button
+                type="button"
+                onClick={() => handleOpenManualTimer(ex.exerciseName, ex.restSeconds)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--accent-blue)',
+                  padding: '2px 0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 800,
+                  fontSize: '0.9rem',
+                  cursor: 'pointer',
+                  transition: 'opacity 0.15s ease'
+                }}
+                title={`Definir descanso manual para ${ex.exerciseName}`}
+              >
+                <Timer size={16} strokeWidth={2.4} />
+                Descanso
+              </button>
             </div>
 
             {/* Cabeçalho da Tabela de Séries */}
@@ -397,33 +674,52 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
               <span>CHECK</span>
             </div>
 
-            {/* Linhas de Séries */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+            {/* Linhas de Séries (Sem cards internos, apenas onde bota números) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
               {ex.sets.map((s, sIdx) => (
                 <div
                   key={s.setNumber}
                   className="set-table-row"
                   style={{
-                    backgroundColor: s.completed ? 'rgba(41, 121, 255, 0.08)' : '#101217',
-                    borderColor: s.completed ? 'rgba(41, 121, 255, 0.4)' : 'var(--border-subtle)'
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    padding: '3px 0'
                   }}
                 >
-                  <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.85rem', color: s.completed ? 'var(--accent-blue)' : 'var(--text-secondary)', textAlign: 'center' }}>
+                  <span style={{ 
+                    fontFamily: 'var(--font-display)', 
+                    fontWeight: 800, 
+                    fontSize: '0.85rem', 
+                    color: s.completed ? 'var(--accent-blue)' : 'var(--text-secondary)', 
+                    textAlign: 'center' 
+                  }}>
                     {s.setNumber}
                   </span>
 
                   <input
                     type="number"
-                    value={s.weightKg}
-                    onChange={(e) => updateSetWeight(exIdx, sIdx, parseFloat(e.target.value) || 0)}
+                    value={s.weightKg !== null && s.weightKg !== undefined ? s.weightKg : ''}
+                    placeholder={String(s.placeholderWeight)}
+                    onChange={(e) => updateSetWeight(exIdx, sIdx, e.target.value)}
                     className="set-input"
+                    title="Carga em kg"
+                    style={{
+                      borderColor: s.completed ? 'rgba(41, 121, 255, 0.4)' : undefined,
+                      color: s.weightKg !== null ? '#FFFFFF' : '#8E95A5'
+                    }}
                   />
 
                   <input
                     type="number"
-                    value={s.reps}
-                    onChange={(e) => updateSetReps(exIdx, sIdx, parseInt(e.target.value) || 0)}
+                    value={s.reps !== null && s.reps !== undefined ? s.reps : ''}
+                    placeholder={String(s.placeholderReps)}
+                    onChange={(e) => updateSetReps(exIdx, sIdx, e.target.value)}
                     className="set-input"
+                    title="Repetições"
+                    style={{
+                      borderColor: s.completed ? 'rgba(41, 121, 255, 0.4)' : undefined,
+                      color: s.reps !== null ? '#FFFFFF' : '#8E95A5'
+                    }}
                   />
 
                   <button
@@ -444,6 +740,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                       flexShrink: 0,
                       transition: 'all 0.15s ease'
                     }}
+                    title={s.completed ? 'Série concluída' : 'Marcar como concluída'}
                   >
                     <Check size={18} strokeWidth={2.5} />
                   </button>
@@ -475,118 +772,226 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           </div>
         ))}
 
-        {/* 3. Seção de Cardio */}
+        {/* 3. Exercícios de Cardio (Nome no lugar de 'CARDIO AERÓBICO', sem coluna atividade, conteúdos bem distribuídos) */}
         {cardios.length > 0 && (
-          <div className="workout-routine-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <HeartPulse size={16} color="var(--accent-lime)" />
-              <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '0.98rem', fontWeight: 800, color: '#FFFFFF' }}>
-                Cardio Programado
-              </h4>
-            </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {cardios.map((c, cIdx) => (
+              <div 
+                key={c.cardioId + '-' + cIdx} 
+                style={{ 
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  gap: '10px', 
+                  padding: '10px 2px 14px', 
+                  borderBottom: '1px solid rgba(255, 255, 255, 0.07)' 
+                }}
+              >
+                {/* Linha Superior: Nome do Exercício de Cardio no lugar de 'CARDIO AERÓBICO' + Badge/Ações no Canto Direito */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(0, 230, 118, 0.12)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}>
+                      <CardioIcon type={c.cardioId} name={c.name} size={16} color="var(--accent-green)" />
+                    </div>
+                    <h4 style={{ 
+                      fontFamily: 'var(--font-display)', 
+                      fontSize: '1rem', 
+                      fontWeight: 800, 
+                      color: '#FFFFFF', 
+                      margin: 0,
+                      lineHeight: 1.2
+                    }}>
+                      {exercises.length + cIdx + 1}. {c.name}
+                    </h4>
+                  </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {cardios.map((c, cIdx) => (
-                <div
-                  key={c.cardioId + '-' + cIdx}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px',
-                    backgroundColor: c.completed ? 'rgba(184, 245, 0, 0.08)' : '#101217',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '10px',
-                    padding: '10px 12px'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#FFFFFF' }}>{c.name}</span>
-                    <button
-                      onClick={() => toggleCardioCompleted(cIdx)}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {/* Badge Concluído / Pendente */}
+                    <span 
                       style={{
-                        background: c.completed ? 'var(--accent-lime)' : '#232733',
-                        color: c.completed ? '#0B0C10' : 'var(--text-secondary)',
-                        border: 'none',
+                        backgroundColor: c.completed ? 'var(--accent-green)' : 'rgba(255, 255, 255, 0.08)',
+                        color: c.completed ? '#0B0C10' : '#8E95A5',
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        padding: '3px 8px',
                         borderRadius: '6px',
-                        padding: '5px 10px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        cursor: 'pointer',
-                        fontSize: '0.75rem',
-                        fontWeight: 700
+                        transition: 'all 0.15s ease'
                       }}
                     >
-                      <Check size={13} strokeWidth={2.5} />
-                      {c.completed ? 'Feito' : 'Concluir'}
+                      {c.completed ? 'Concluído' : 'Pendente'}
+                    </span>
+
+                    {/* Botão Remover Cardio */}
+                    <button
+                      type="button"
+                      onClick={() => removeCardio(cIdx)}
+                      title="Remover este cardio"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#6C7280',
+                        cursor: 'pointer',
+                        padding: '4px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transition: 'color 0.15s ease'
+                      }}
+                    >
+                      <Trash2 size={15} />
                     </button>
                   </div>
-
-                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Minutos:</label>
-                      <input
-                        type="number"
-                        value={c.durationMinutes}
-                        onChange={(e) => updateCardioDuration(cIdx, parseInt(e.target.value) || 0)}
-                        style={{
-                          width: '54px',
-                          background: '#191C24',
-                          border: '1px solid var(--border-medium)',
-                          borderRadius: '6px',
-                          color: '#FFFFFF',
-                          padding: '4px',
-                          textAlign: 'center',
-                          fontSize: '0.82rem',
-                          outline: 'none'
-                        }}
-                      />
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Intensidade:</label>
-                      <select
-                        value={c.intensity}
-                        onChange={(e) => updateCardioIntensity(cIdx, e.target.value as CardioIntensity)}
-                        style={{
-                          background: '#191C24',
-                          border: '1px solid var(--border-medium)',
-                          borderRadius: '6px',
-                          color: '#FFFFFF',
-                          padding: '4px 8px',
-                          fontSize: '0.8rem',
-                          outline: 'none'
-                        }}
-                      >
-                        <option value="leve">Leve</option>
-                        <option value="moderado">Moderado</option>
-                        <option value="intenso">Intenso</option>
-                      </select>
-                    </div>
-                  </div>
                 </div>
-              ))}
-            </div>
+
+                {/* Cabeçalho da Tabela sem a coluna ATIVIDADE, distribuindo perfeitamente os conteúdos */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1.2fr 44px',
+                  gap: '8px',
+                  fontSize: '0.68rem',
+                  color: 'var(--text-secondary)',
+                  fontWeight: 800,
+                  letterSpacing: '0.4px',
+                  textAlign: 'center',
+                  alignItems: 'center',
+                  padding: '0 2px'
+                }}>
+                  <span>TEMPO (MIN)</span>
+                  <span>DISTÂNCIA (KM)</span>
+                  <span>INTENSIDADE</span>
+                  <span>CHECK</span>
+                </div>
+
+                {/* Linha de Inputs Ampla e Bem Distribuída */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1.2fr 44px',
+                  gap: '8px',
+                  alignItems: 'center'
+                }}>
+                  {/* 1. Tempo em minutos */}
+                  <input
+                    type="number"
+                    value={c.durationMinutes !== null && c.durationMinutes !== undefined ? c.durationMinutes : ''}
+                    placeholder={String(c.placeholderMinutes)}
+                    onChange={(e) => updateCardioDuration(cIdx, e.target.value)}
+                    className="set-input"
+                    style={{
+                      height: '38px',
+                      padding: '0 8px',
+                      fontSize: '0.92rem',
+                      textAlign: 'center',
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700
+                    }}
+                    title="Tempo em minutos"
+                  />
+
+                  {/* 2. Distância em km */}
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={c.distanceKm !== null && c.distanceKm !== undefined ? c.distanceKm : ''}
+                    placeholder={c.placeholderDistanceKm > 0 ? String(c.placeholderDistanceKm) : '0'}
+                    onChange={(e) => updateCardioDistance(cIdx, e.target.value)}
+                    className="set-input"
+                    style={{
+                      height: '38px',
+                      padding: '0 8px',
+                      fontSize: '0.92rem',
+                      textAlign: 'center',
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700
+                    }}
+                    title="Distância em km"
+                  />
+
+                  {/* 3. Intensidade */}
+                  <select
+                    value={c.intensity}
+                    onChange={(e) => updateCardioIntensity(cIdx, e.target.value as CardioIntensity)}
+                    className="set-input"
+                    style={{
+                      height: '38px',
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                      padding: '0 8px',
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      textTransform: 'capitalize'
+                    }}
+                    title="Intensidade"
+                  >
+                    <option value="leve">Leve</option>
+                    <option value="moderado">Moderado</option>
+                    <option value="intenso">Intenso</option>
+                  </select>
+
+                  {/* 4. Check Concluir */}
+                  <button
+                    type="button"
+                    onClick={() => toggleCardioCompleted(cIdx)}
+                    style={{
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: c.completed ? 'var(--accent-green)' : '#232733',
+                      color: c.completed ? '#0B0C10' : '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      margin: '0 auto',
+                      flexShrink: 0,
+                      transition: 'all 0.15s ease'
+                    }}
+                    title={c.completed ? 'Concluído' : 'Marcar como feito'}
+                  >
+                    <Check size={18} strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
-        {/* 4. Botão Finalizar Treino */}
+        {/* 4. Botão Finalizar Treino (Apenas 'Finalizar treino', sem emojis ou ícones) */}
         <button
           type="button"
           onClick={handleOpenFinishModal}
           className="btn-primary"
-          style={{ padding: '16px', fontSize: '1rem', marginTop: '6px' }}
+          style={{ padding: '16px', fontSize: '1rem', marginTop: '14px' }}
         >
-          <Award size={18} />
-          FINALIZAR TREINO E SALVAR CARGAS
-          <ChevronRight size={18} />
+          Finalizar treino
         </button>
       </div>
 
-      {/* Cronômetro Manual de Descanso */}
-      <RestTimerModal
-        isOpen={isRestTimerOpen}
-        onClose={() => setIsRestTimerOpen(false)}
+      {/* Temporizador Flutuante Acima do Menu Inferior */}
+      <FloatingRestTimer
+        exerciseName={restExerciseName}
+        remainingSeconds={restSecondsRemaining}
+        totalSeconds={restTotalSeconds}
+        onAddSeconds={handleAddSeconds}
+        onSubtractSeconds={handleSubtractSeconds}
+        onDismiss={handleDismissRestTimer}
+      />
+
+      {/* Modal para Ajuste Manual do Temporizador de Exercício */}
+      <ManualRestTimerModal
+        isOpen={isManualTimerModalOpen}
+        exerciseName={manualTimerExercise}
+        defaultSeconds={manualTimerDefaultSeconds}
+        onStart={(sec) => handleStartRestTimer(sec, manualTimerExercise)}
+        onClose={() => setIsManualTimerModalOpen(false)}
       />
 
       {/* Modal de Conclusão */}
@@ -620,9 +1025,17 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
               <div style={{ fontFamily: 'var(--font-display)', fontSize: '2.2rem', fontWeight: 900, color: '#FFFFFF', marginTop: '4px' }}>
                 {calculateTotalVolume().toLocaleString('pt-BR')} <span style={{ fontSize: '1.1rem', color: 'var(--accent-blue)' }}>kg</span>
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                <Timer size={14} color="var(--accent-blue)" />
-                <span>Duração Total: {formatTimer(secondsElapsed)}</span>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Timer size={14} color="var(--accent-blue)" />
+                  <span>Duração: {formatTimer(secondsElapsed)}</span>
+                </div>
+                {cardios.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <HeartPulse size={14} color="var(--accent-green)" />
+                    <span>Cardio: {cardios.filter(c => c.completed).length}/{cardios.length}</span>
+                  </div>
+                )}
               </div>
             </div>
 

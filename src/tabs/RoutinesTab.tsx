@@ -6,6 +6,7 @@ import { RoutineEditorPage } from '../components/RoutineEditorPage';
 import { ExerciseIcon } from '../components/ExerciseIcon';
 import { ExerciseMuscleModal } from '../components/ExerciseMuscleModal';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
+import { CardioIcon } from '../components/CardioIcon';
 import { 
   Plus, 
   Play, 
@@ -202,29 +203,10 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
           MINHAS ROTINAS
         </h2>
 
-        {/* Botão + CRIAR NOVA ROTINA (Cor sólida chumbo/cinza idêntica ao anexo) */}
+        {/* Botão + CRIAR NOVA ROTINA */}
         <button
           onClick={handleCreateNewRoutine}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px',
-            backgroundColor: '#434750',
-            border: 'none',
-            borderRadius: '12px',
-            padding: '13px 20px',
-            color: '#FFFFFF',
-            fontFamily: 'var(--font-display)',
-            fontSize: '0.90rem',
-            fontWeight: 800,
-            letterSpacing: '0.6px',
-            textTransform: 'uppercase',
-            cursor: 'pointer',
-            transition: 'background-color 0.2s ease',
-            boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)'
-          }}
+          className="btn-create-routine-top"
           onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#4F5460')}
           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#434750')}
         >
@@ -247,8 +229,8 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
         </div>
       </div>
 
-        {/* 3. Lista de Cards de Rotinas com Design Leve e Bordas Sutis */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* 3. Lista de Cards de Rotinas com Design Leve e Bordas Sutis */}
+      <div className="routines-cards-list">
           {routines.map((routine, rIdx) => {
             const isExpanded = !!expandedRoutineIds[routine.id];
             const totalExercises = routine.days.reduce((acc, d) => acc + d.exercises.length, 0);
@@ -547,26 +529,70 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                             );
                           })}
 
-                          {/* Cardios do Dia */}
+                          {/* Cardios do Dia com o Mesmo Layout e Design dos Músculos */}
                           {day.cardios.map((c, cIdx) => (
                             <div
-                              key={cIdx}
+                              key={'cardio-' + cIdx}
                               style={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                justifyContent: 'space-between',
-                                backgroundColor: '#161922',
-                                borderRadius: '8px',
+                                gap: '10px',
                                 padding: '8px 10px',
-                                fontSize: '0.75rem'
+                                backgroundColor: '#161922',
+                                borderRadius: '8px'
                               }}
                             >
-                              <span style={{ color: 'var(--accent-lime)', fontWeight: 700 }}>
-                                Cardio: {c.name}
-                              </span>
-                              <span style={{ color: 'var(--accent-lime)', fontWeight: 700 }}>
-                                {c.durationMinutes} min ({c.intensity})
-                              </span>
+                              <div style={{
+                                width: '28px',
+                                height: '28px',
+                                borderRadius: '6px',
+                                backgroundColor: 'rgba(0, 230, 118, 0.12)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: 'var(--accent-green)',
+                                flexShrink: 0
+                              }}>
+                                <CardioIcon type={c.cardioId} name={c.name} size={16} color="var(--accent-green)" />
+                              </div>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <span style={{
+                                  display: 'block',
+                                  fontSize: '0.82rem',
+                                  fontWeight: 700,
+                                  color: '#FFFFFF',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis'
+                                }}>
+                                  {c.name}
+                                </span>
+                                <span style={{ 
+                                  display: 'block', 
+                                  fontSize: '0.68rem', 
+                                  color: 'var(--text-secondary)',
+                                  marginTop: '1px',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  textTransform: 'capitalize'
+                                }}>
+                                  Cardio Aeróbico • Intensidade {c.intensity}
+                                </span>
+                              </div>
+
+                              {/* Configuração de Duração e Km com acento verde */}
+                              <div style={{
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                backgroundColor: 'rgba(0, 230, 118, 0.12)',
+                                color: 'var(--accent-green)',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                flexShrink: 0
+                              }}>
+                                {c.durationMinutes} min{c.distanceKm ? ` • ${c.distanceKm} km` : ''}
+                              </div>
                             </div>
                           ))}
                         </div>

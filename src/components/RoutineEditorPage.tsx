@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import type { Routine, RoutineDay, ExerciseDefinition, RoutineExerciseConfig, MuscleGroup } from '../types';
+import type { Routine, RoutineDay, ExerciseDefinition, RoutineExerciseConfig, RoutineSetTarget, MuscleGroup, CardioDefinition } from '../types';
 import { AgonStorageService } from '../services/storage';
 import { ExerciseIcon } from './ExerciseIcon';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
+import { CardioIcon } from './CardioIcon';
 import { 
   ArrowLeft, 
   Save, 
@@ -13,9 +14,13 @@ import {
   Search, 
   Activity, 
   X,
-  GripVertical
+  GripVertical,
+  Info,
+  Timer
 } from 'lucide-react';
 import { AgonConfirmModal, type AgonModalState } from './AgonConfirmModal';
+import { ANATOMICAL_MEMBERS, IsolatedMuscleSVG } from './MuscleMap2D';
+import { SupabaseSyncService } from '../services/supabaseSyncService';
 
 interface RoutineEditorPageProps {
   initialRoutine?: Routine | null;
@@ -60,19 +65,8 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
     return [
       {
         id: 'day_' + Date.now() + '_1',
-        name: 'Peito & Tríceps Total',
-        exercises: [
-          { exerciseId: 'supino-reto-barra', targetSets: 4, targetReps: 10, targetWeightKg: 60, restSeconds: 60 },
-          { exerciseId: 'supino-inclinado-halteres', targetSets: 4, targetReps: 10, targetWeightKg: 24, restSeconds: 60 }
-        ],
-        cardios: []
-      },
-      {
-        id: 'day_' + Date.now() + '_2',
-        name: 'Costas & Bíceps Power',
-        exercises: [
-          { exerciseId: 'puxada-alta-frontal', targetSets: 4, targetReps: 10, targetWeightKg: 55, restSeconds: 60 }
-        ],
+        name: '',
+        exercises: [],
         cardios: []
       }
     ];
@@ -82,7 +76,10 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogCategory, setCatalogCategory] = useState<string>('todos');
+  const [selectedAnatomicalId, setSelectedAnatomicalId] = useState<string | null>(null);
   const [inspectingExercise, setInspectingExercise] = useState<ExerciseDefinition | null>(null);
+  const [isCardioCatalogOpen, setIsCardioCatalogOpen] = useState(false);
+  const [cardioSearch, setCardioSearch] = useState('');
 
   // Estado do Modal de Confirmação / Aviso Personalizado
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
@@ -205,14 +202,19 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
     return combined.slice(0, 3).join(' • ');
   };
 
-  const currentDay = days[activeDayIdx] || days[0];
+  const currentDay = days[activeDayIdx] || days[0] || {
+    id: 'day_' + Date.now() + '_1',
+    name: '',
+    exercises: [],
+    cardios: []
+  };
 
   // Adicionar novo dia de treino
   const handleAddDay = () => {
     const nextNum = days.length + 1;
     const newDay: RoutineDay = {
       id: 'day_' + Date.now() + '_' + nextNum,
-      name: `Treino ${nextNum} - Novo Dia`,
+      name: '',
       exercises: [],
       cardios: []
     };
@@ -265,6 +267,108 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
       const day = { ...copy[activeDayIdx] };
       const exercises = [...day.exercises];
       exercises[exIdx] = { ...exercises[exIdx], [field]: val };
+      day.exercises = exercises;
+      copy[activeDayIdx] = day;
+      return copy;
+    });
+  };
+
+  // Helper para obter tuplas de séries independentes para um exercício
+  const getExerciseSets = (cfg: RoutineExerciseConfig): RoutineSetTarget[] => {
+    if (cfg.sets && cfg.sets.length > 0) {
+      return cfg.sets;
+    }
+    const count = cfg.targetSets || 4;
+    return Array.from({ length: count }, (_, i) => ({
+      setNumber: i + 1,
+      weightKg: cfg.targetWeightKg !== undefined ? cfg.targetWeightKg : 20,
+      reps: cfg.targetReps || 10
+    }));
+  };
+
+  // Alterar carga de uma série específica (uma não afeta a outra)
+  const handleUpdateSetWeight = (exIdx: number, sIdx: number, val: string) => {
+    setDays(prev => {
+      const copy = [...prev];
+      const day = { ...copy[activeDayIdx] };
+      const exercises = [...day.exercises];
+      const cfg = { ...exercises[exIdx] };
+      const sets = [...getExerciseSets(cfg)];
+      const numVal = val.trim() === '' ? 0 : parseFloat(val);
+      sets[sIdx] = {
+        ...sets[sIdx],
+        weightKg: isNaN(numVal) ? 0 : numVal
+      };
+      cfg.sets = sets;
+      cfg.targetSets = sets.length;
+      exercises[exIdx] = cfg;
+      day.exercises = exercises;
+      copy[activeDayIdx] = day;
+      return copy;
+    });
+  };
+
+  // Alterar repetições de uma série específica (uma não afeta a outra)
+  const handleUpdateSetReps = (exIdx: number, sIdx: number, val: string) => {
+    setDays(prev => {
+      const copy = [...prev];
+      const day = { ...copy[activeDayIdx] };
+      const exercises = [...day.exercises];
+      const cfg = { ...exercises[exIdx] };
+      const sets = [...getExerciseSets(cfg)];
+      const numVal = val.trim() === '' ? 0 : parseInt(val, 10);
+      sets[sIdx] = {
+        ...sets[sIdx],
+        reps: isNaN(numVal) ? 0 : numVal
+      };
+      cfg.sets = sets;
+      cfg.targetSets = sets.length;
+      exercises[exIdx] = cfg;
+      day.exercises = exercises;
+      copy[activeDayIdx] = day;
+      return copy;
+    });
+  };
+
+  // Adicionar uma nova série (tupla) independente ao exercício
+  const handleAddSet = (exIdx: number) => {
+    setDays(prev => {
+      const copy = [...prev];
+      const day = { ...copy[activeDayIdx] };
+      const exercises = [...day.exercises];
+      const cfg = { ...exercises[exIdx] };
+      const sets = [...getExerciseSets(cfg)];
+      const lastSet = sets[sets.length - 1];
+      const newSet: RoutineSetTarget = {
+        setNumber: sets.length + 1,
+        weightKg: lastSet ? lastSet.weightKg : (cfg.targetWeightKg ?? 20),
+        reps: lastSet ? lastSet.reps : (cfg.targetReps ?? 10)
+      };
+      sets.push(newSet);
+      cfg.sets = sets;
+      cfg.targetSets = sets.length;
+      exercises[exIdx] = cfg;
+      day.exercises = exercises;
+      copy[activeDayIdx] = day;
+      return copy;
+    });
+  };
+
+  // Remover uma série (tupla) específica do exercício
+  const handleRemoveSet = (exIdx: number, sIdx: number) => {
+    setDays(prev => {
+      const copy = [...prev];
+      const day = { ...copy[activeDayIdx] };
+      const exercises = [...day.exercises];
+      const cfg = { ...exercises[exIdx] };
+      const currentSets = getExerciseSets(cfg);
+      if (currentSets.length <= 1) return prev; // Mantém no mínimo 1 série
+      const updatedSets = currentSets
+        .filter((_, i) => i !== sIdx)
+        .map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+      cfg.sets = updatedSets;
+      cfg.targetSets = updatedSets.length;
+      exercises[exIdx] = cfg;
       day.exercises = exercises;
       copy[activeDayIdx] = day;
       return copy;
@@ -328,20 +432,71 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
         });
         return prev;
       }
+      const numSets = ex.defaultSets || 4;
+      const initialSets: RoutineSetTarget[] = Array.from({ length: numSets }, (_, i) => ({
+        setNumber: i + 1,
+        weightKg: 20,
+        reps: ex.defaultReps || 10
+      }));
       day.exercises = [
         ...day.exercises,
         {
           exerciseId: ex.id,
-          targetSets: ex.defaultSets || 4,
+          targetSets: numSets,
           targetReps: ex.defaultReps || 10,
           targetWeightKg: 20,
-          restSeconds: 60
+          restSeconds: 60,
+          sets: initialSets
         }
       ];
       copy[activeDayIdx] = day;
       return copy;
     });
     setIsCatalogOpen(false);
+  };
+
+  const handleAddCardioToCurrentDay = (cardioDef: CardioDefinition) => {
+    setDays(prev => {
+      const copy = [...prev];
+      const day = { ...copy[activeDayIdx] };
+      const currentCardios = day.cardios ? [...day.cardios] : [];
+      currentCardios.push({
+        cardioId: cardioDef.id,
+        name: cardioDef.name,
+        durationMinutes: cardioDef.defaultDurationMinutes || 15,
+        distanceKm: cardioDef.defaultDistanceKm || 0,
+        intensity: cardioDef.defaultIntensity || 'moderado'
+      });
+      day.cardios = currentCardios;
+      copy[activeDayIdx] = day;
+      return copy;
+    });
+    setIsCardioCatalogOpen(false);
+  };
+
+  const handleUpdateCardioConfig = (cardioIdx: number, field: 'durationMinutes' | 'intensity' | 'distanceKm', val: any) => {
+    setDays(prev => {
+      const copy = [...prev];
+      const day = { ...copy[activeDayIdx] };
+      const currentCardios = [...(day.cardios || [])];
+      currentCardios[cardioIdx] = {
+        ...currentCardios[cardioIdx],
+        [field]: val
+      };
+      day.cardios = currentCardios;
+      copy[activeDayIdx] = day;
+      return copy;
+    });
+  };
+
+  const handleRemoveCardio = (cardioIdx: number) => {
+    setDays(prev => {
+      const copy = [...prev];
+      const day = { ...copy[activeDayIdx] };
+      day.cardios = (day.cardios || []).filter((_, i) => i !== cardioIdx);
+      copy[activeDayIdx] = day;
+      return copy;
+    });
   };
 
   // Salvar alterações com confirmação / feedback elegante
@@ -364,13 +519,14 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
       description: routineDesc.trim(),
       isActive: initialRoutine ? initialRoutine.isActive : true,
       createdAt: initialRoutine?.createdAt || new Date().toISOString(),
-      days: days.map(d => ({
+      days: days.map((d, idx) => ({
         ...d,
-        name: d.name.trim() || 'Treino'
+        name: d.name.trim() || `Treino ${String.fromCharCode(65 + idx)}`
       }))
     };
 
     AgonStorageService.saveRoutine(routineToSave);
+    SupabaseSyncService.pushRoutine(routineToSave);
 
     setModalConfig({
       isOpen: true,
@@ -384,11 +540,27 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
     });
   };
 
-  // Filtro de exercícios no catálogo
+  // Filtro de exercícios no catálogo integrado à biblioteca anatômica 2D
   const filteredCatalog = allExercises.filter(ex => {
-    const matchesSearch = ex.name.toLowerCase().includes(catalogSearch.toLowerCase());
+    const searchLower = catalogSearch.toLowerCase().trim();
+    const matchesSearch = !searchLower || 
+      ex.name.toLowerCase().includes(searchLower) ||
+      (ex.equipment && ex.equipment.toLowerCase().includes(searchLower)) ||
+      ex.primaryMuscles.some(m => (MUSCLE_NAMES[m] || m).toLowerCase().includes(searchLower));
+
+    if (!matchesSearch) return false;
+
+    // Se um membro anatômico 2D estiver selecionado, filtra pelos músculos correspondentes
+    if (selectedAnatomicalId) {
+      const member = ANATOMICAL_MEMBERS.find(m => m.id === selectedAnatomicalId);
+      if (member) {
+        const exerciseMuscles = [...ex.primaryMuscles, ...(ex.secondaryMuscles || [])];
+        return member.muscleGroups.some(mg => exerciseMuscles.includes(mg));
+      }
+    }
+
     const matchesCat = catalogCategory === 'todos' || ex.category === catalogCategory;
-    return matchesSearch && matchesCat;
+    return matchesCat;
   });
 
   return (
@@ -556,7 +728,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                   transition: 'all 0.15s ease'
                 }}
               >
-                <span>{day.name.trim() || `Dia ${idx + 1}`}</span>
+                <span>{day.name.trim() || `Treino ${String.fromCharCode(65 + idx)}`}</span>
                 <span style={{ opacity: 0.7, fontSize: '0.72rem' }}>({day.exercises.length})</span>
               </button>
             );
@@ -575,7 +747,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
             type="text"
             value={currentDay.name}
             onChange={(e) => handleUpdateCurrentDayName(e.target.value)}
-            placeholder="Ex: Peito & Tríceps Total"
+            placeholder={`Ex: Treino ${String.fromCharCode(65 + activeDayIdx)}, Peito & Tríceps...`}
             style={{
               width: '100%',
               backgroundColor: 'transparent',
@@ -666,9 +838,9 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {currentDay.exercises.map((cfg, exIdx) => {
                 const def = getExerciseDef(cfg.exerciseId);
-                const muscleDesc = getMuscleDescription(def);
                 const isDragging = draggedIdx === exIdx;
                 const isOver = dragOverIdx === exIdx && !isDragging;
+                const exerciseSets = getExerciseSets(cfg);
 
                 return (
                   <div
@@ -680,262 +852,502 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                     onDrop={(e) => handleDrop(e, exIdx)}
                     onDragEnd={handleDragEnd}
                     style={{
-                      padding: '12px 10px',
-                      borderRadius: '12px',
-                      border: isOver 
-                        ? '2px solid var(--accent-blue)' 
-                        : isDragging
-                          ? '2px dashed rgba(255, 255, 255, 0.2)'
-                          : '1px solid rgba(255, 255, 255, 0.08)',
-                      backgroundColor: isOver 
-                        ? 'rgba(79, 134, 247, 0.08)' 
-                        : isDragging 
-                          ? 'rgba(255, 255, 255, 0.03)' 
-                          : '#11141C',
-                      opacity: isDragging ? 0.45 : 1,
                       display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      transition: 'border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease',
+                      flexDirection: 'column',
+                      gap: '10px',
+                      padding: '12px 2px 14px',
+                      borderBottom: isOver ? '2px solid var(--accent-blue)' : '1px solid rgba(255, 255, 255, 0.07)',
+                      backgroundColor: isOver ? 'rgba(41, 121, 255, 0.05)' : isDragging ? 'rgba(255, 255, 255, 0.02)' : 'transparent',
+                      opacity: isDragging ? 0.45 : 1,
+                      transition: 'all 0.15s ease',
                       position: 'relative'
                     }}
                   >
-                    {/* Alça de Arrasta e Solta (Drag Handle) na Esquerda */}
-                    <div
-                      onTouchStart={(e) => handleTouchStart(exIdx, e)}
-                      onTouchMove={handleTouchMove}
-                      onTouchEnd={handleTouchEnd}
-                      title="Segure e arraste para alternar a ordem"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'grab',
-                        color: isOver ? 'var(--accent-blue)' : '#6C7280',
-                        padding: '4px 2px',
-                        touchAction: 'none',
-                        flexShrink: 0
-                      }}
-                    >
-                      <GripVertical size={18} />
-                    </div>
-
-                    {/* Ícone do Exercício */}
-                    <div style={{ color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <ExerciseIcon equipment={def?.equipment} category={def?.category} size={20} />
-                    </div>
-
-                    {/* Bloco Central: Informações + Inputs */}
-                    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {/* Título e Músculo Trabalhado + Ações Rápidas (Mapa 2D e Excluir) */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <h4 style={{ 
-                            fontFamily: 'var(--font-display)', 
-                            fontSize: '0.94rem', 
-                            fontWeight: 800, 
-                            color: '#FFFFFF', 
-                            margin: 0,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis'
-                          }}>
-                            {exIdx + 1}. {def?.name || cfg.exerciseId}
-                          </h4>
-                          <span style={{ 
-                            fontSize: '0.72rem', 
-                            color: '#8E95A5', 
-                            marginTop: '2px', 
-                            display: 'block',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis'
-                          }}>
-                            {muscleDesc}
-                          </span>
+                    {/* Linha Superior: Alça/Nome e Controles (Info 2D, Setas e Excluir) */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                        {/* Alça de Arrasta e Solta para mobile/touch */}
+                        <div
+                          onTouchStart={(e) => handleTouchStart(exIdx, e)}
+                          onTouchMove={handleTouchMove}
+                          onTouchEnd={handleTouchEnd}
+                          title="Segure e arraste para alternar a ordem"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'grab',
+                            color: isOver ? 'var(--accent-blue)' : '#6C7280',
+                            padding: '2px',
+                            touchAction: 'none',
+                            flexShrink: 0
+                          }}
+                        >
+                          <GripVertical size={18} />
                         </div>
 
-                        {/* Botões Rápidos: Mapa Anatômico 2D e Excluir */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                          {def && (
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); setInspectingExercise(def); }}
-                              title="Ver mapa anatômico 2D"
-                              style={{ 
-                                background: 'none', 
-                                border: 'none', 
-                                color: '#8E95A5', 
-                                padding: '6px', 
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center'
-                              }}
-                            >
-                              <Activity size={17} />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); promptRemoveExercise(exIdx); }}
-                            title="Remover exercício"
-                            style={{ 
-                              background: 'none', 
-                              border: 'none', 
-                              color: '#DC2626', 
-                              padding: '6px', 
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center'
-                            }}
-                          >
-                            <Trash2 size={17} />
-                          </button>
-                        </div>
+                        <h4 style={{ 
+                          fontFamily: 'var(--font-display)', 
+                          fontSize: '1rem', 
+                          fontWeight: 800, 
+                          color: '#FFFFFF', 
+                          margin: 0,
+                          lineHeight: 1.2,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis'
+                        }} title={def?.name || cfg.exerciseId}>
+                          {exIdx + 1}. {def?.name || cfg.exerciseId}
+                        </h4>
                       </div>
 
-                      {/* Parâmetros Séries / Reps / Kg Inline Alinhados Horizontalmente */}
-                      <div 
-                        draggable={false}
-                        onDragStart={(e) => e.stopPropagation()}
-                        style={{ 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          gap: '8px', 
-                          flexWrap: 'nowrap',
-                          whiteSpace: 'nowrap'
+                      {/* Ações da Direita: Ícone I de Informação 2D, Reordenar e Excluir */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                        {/* Ícone de Informação Muscular 2D com Formato Redondo Idêntico ao Treino */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (def) setInspectingExercise(def);
+                          }}
+                          style={{
+                            width: '28px',
+                            height: '28px',
+                            borderRadius: '50%',
+                            backgroundColor: 'rgba(41, 121, 255, 0.12)',
+                            border: '1px solid rgba(41, 121, 255, 0.35)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: 'var(--accent-blue)',
+                            cursor: 'pointer',
+                            padding: 0,
+                            flexShrink: 0,
+                            transition: 'all 0.15s ease'
+                          }}
+                          title="Ver trabalho muscular e mapa anatômico 2D deste exercício"
+                        >
+                          <Info size={16} strokeWidth={2.4} />
+                        </button>
+
+                        {/* Setas de Reordenação Compactas */}
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleMoveExercise(exIdx, 'up'); }}
+                          disabled={exIdx === 0}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: exIdx === 0 ? '#3A3F4D' : '#8E95A5',
+                            cursor: exIdx === 0 ? 'not-allowed' : 'pointer',
+                            padding: '2px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}
+                          title="Mover para cima"
+                        >
+                          <ChevronUp size={18} strokeWidth={2.2} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleMoveExercise(exIdx, 'down'); }}
+                          disabled={exIdx === currentDay.exercises.length - 1}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: exIdx === currentDay.exercises.length - 1 ? '#3A3F4D' : '#8E95A5',
+                            cursor: exIdx === currentDay.exercises.length - 1 ? 'not-allowed' : 'pointer',
+                            padding: '2px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}
+                          title="Mover para baixo"
+                        >
+                          <ChevronDown size={18} strokeWidth={2.2} />
+                        </button>
+
+                        {/* Botão Excluir */}
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); promptRemoveExercise(exIdx); }}
+                          title="Remover exercício"
+                          style={{ 
+                            background: 'none', 
+                            border: 'none', 
+                            color: '#DC2626', 
+                            padding: '4px', 
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginLeft: '2px'
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Linha Abaixo do Nome: Quantidade de Séries (Cor Sólida Azul) e Descanso (Aumentado, sem card) */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '2px' }}>
+                      {/* Card de Séries com Cor Sólida Azul */}
+                      <span 
+                        style={{
+                          backgroundColor: 'var(--accent-blue)',
+                          color: '#FFFFFF',
+                          fontSize: '0.75rem',
+                          fontWeight: 800,
+                          padding: '3px 10px',
+                          borderRadius: '6px',
+                          boxShadow: '0 2px 8px rgba(41, 121, 255, 0.4)',
+                          letterSpacing: '0.2px',
+                          display: 'inline-flex',
+                          alignItems: 'center'
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                          <span style={{ fontSize: '0.72rem', color: '#8E95A5', fontWeight: 700 }}>Séries:</span>
-                          <input
-                            type="number"
-                            value={cfg.targetSets}
-                            onChange={(e) => handleUpdateExerciseConfig(exIdx, 'targetSets', parseInt(e.target.value) || 1)}
-                            style={{
-                              width: '38px',
-                              height: '28px',
-                              backgroundColor: '#181C26',
-                              border: '1px solid rgba(255,255,255,0.1)',
-                              borderRadius: '6px',
-                              color: '#FFFFFF',
-                              textAlign: 'center',
-                              fontWeight: 800,
-                              fontSize: '0.82rem',
-                              outline: 'none'
-                            }}
-                          />
-                        </div>
+                        {exerciseSets.length} séries
+                      </span>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                          <span style={{ fontSize: '0.72rem', color: '#8E95A5', fontWeight: 700 }}>Reps:</span>
-                          <input
-                            type="number"
-                            value={cfg.targetReps}
-                            onChange={(e) => handleUpdateExerciseConfig(exIdx, 'targetReps', parseInt(e.target.value) || 1)}
-                            style={{
-                              width: '38px',
-                              height: '28px',
-                              backgroundColor: '#181C26',
-                              border: '1px solid rgba(255,255,255,0.1)',
-                              borderRadius: '6px',
-                              color: '#FFFFFF',
-                              textAlign: 'center',
-                              fontWeight: 800,
-                              fontSize: '0.82rem',
-                              outline: 'none'
-                            }}
-                          />
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                          <span style={{ fontSize: '0.72rem', color: '#8E95A5', fontWeight: 700 }}>Kg:</span>
-                          <input
-                            type="number"
-                            value={cfg.targetWeightKg || 0}
-                            onChange={(e) => handleUpdateExerciseConfig(exIdx, 'targetWeightKg', parseFloat(e.target.value) || 0)}
-                            style={{
-                              width: '44px',
-                              height: '28px',
-                              backgroundColor: '#181C26',
-                              border: '1px solid rgba(79, 134, 247, 0.35)',
-                              borderRadius: '6px',
-                              color: 'var(--accent-blue)',
-                              textAlign: 'center',
-                              fontWeight: 800,
-                              fontSize: '0.82rem',
-                              outline: 'none'
-                            }}
-                          />
-                        </div>
+                      {/* Descanso Aumentado e sem card */}
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          color: 'var(--accent-blue)',
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 800,
+                          fontSize: '0.9rem'
+                        }}
+                      >
+                        <Timer size={16} strokeWidth={2.4} />
+                        <input
+                          type="number"
+                          value={cfg.restSeconds || 60}
+                          onChange={(e) => handleUpdateExerciseConfig(exIdx, 'restSeconds', parseInt(e.target.value) || 60)}
+                          style={{
+                            width: '42px',
+                            backgroundColor: 'transparent',
+                            border: 'none',
+                            borderBottom: '1px dashed var(--accent-blue)',
+                            color: 'var(--accent-blue)',
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 800,
+                            fontSize: '0.9rem',
+                            textAlign: 'center',
+                            outline: 'none',
+                            padding: '0 2px'
+                          }}
+                          title="Tempo de descanso em segundos"
+                        />
+                        <span>s descanso</span>
                       </div>
                     </div>
 
-                    {/* Setas na Lateral Direita com Tamanho Reduzido para Manter Alinhamento Horizontal */}
+                    {/* Cabeçalho da Tabela de Séries (Idêntico ao Treino) */}
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: '36px minmax(0, 1fr) minmax(0, 1fr) 36px',
+                      gap: '8px',
+                      fontSize: '0.68rem',
+                      color: 'var(--text-secondary)',
+                      fontWeight: 800,
+                      letterSpacing: '0.4px',
+                      textAlign: 'center',
+                      padding: '0 4px',
+                      alignItems: 'center',
+                      marginTop: '4px'
+                    }}>
+                      <span>SET</span>
+                      <span>CARGA (KG)</span>
+                      <span>REPS</span>
+                      <span></span>
+                    </div>
+
+                    {/* Linhas (Tuplas) de Séries Independentes: Quantidade equivalente a séries, e uma não afeta a outra */}
                     <div 
                       draggable={false}
                       onDragStart={(e) => e.stopPropagation()}
-                      style={{ 
-                        display: 'flex', 
-                        flexDirection: 'column', 
-                        gap: '4px', 
-                        flexShrink: 0,
-                        marginLeft: '2px'
+                      style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}
+                    >
+                      {exerciseSets.map((s, sIdx) => (
+                        <div
+                          key={s.setNumber || sIdx}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '36px minmax(0, 1fr) minmax(0, 1fr) 36px',
+                            gap: '8px',
+                            alignItems: 'center',
+                            padding: '2px 0'
+                          }}
+                        >
+                          <span style={{
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 800,
+                            fontSize: '0.85rem',
+                            color: 'var(--text-secondary)',
+                            textAlign: 'center'
+                          }}>
+                            {sIdx + 1}
+                          </span>
+
+                          <input
+                            type="number"
+                            value={s.weightKg !== undefined && s.weightKg !== null ? s.weightKg : ''}
+                            onChange={(e) => handleUpdateSetWeight(exIdx, sIdx, e.target.value)}
+                            className="set-input"
+                            style={{ height: '36px', fontSize: '0.92rem', textAlign: 'center', color: 'var(--accent-blue)' }}
+                            placeholder="0"
+                            title={`Carga da série ${sIdx + 1} em kg`}
+                          />
+
+                          <input
+                            type="number"
+                            value={s.reps !== undefined && s.reps !== null ? s.reps : ''}
+                            onChange={(e) => handleUpdateSetReps(exIdx, sIdx, e.target.value)}
+                            className="set-input"
+                            style={{ height: '36px', fontSize: '0.92rem', textAlign: 'center' }}
+                            placeholder="10"
+                            title={`Repetições da série ${sIdx + 1}`}
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSet(exIdx, sIdx)}
+                            disabled={exerciseSets.length <= 1}
+                            title={exerciseSets.length <= 1 ? 'Mínimo de 1 série' : 'Remover esta série'}
+                            style={{
+                              width: '32px',
+                              height: '32px',
+                              borderRadius: '8px',
+                              border: 'none',
+                              backgroundColor: 'transparent',
+                              color: exerciseSets.length <= 1 ? 'rgba(255, 255, 255, 0.1)' : '#DC2626',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: exerciseSets.length <= 1 ? 'not-allowed' : 'pointer',
+                              margin: '0 auto',
+                              transition: 'all 0.15s ease'
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Botão + Adicionar Série */}
+                    <button
+                      type="button"
+                      onClick={() => handleAddSet(exIdx)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--accent-blue)',
+                        fontFamily: 'var(--font-display)',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        marginTop: '2px',
+                        cursor: 'pointer',
+                        padding: '4px 0',
+                        width: 'fit-content'
                       }}
                     >
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); handleMoveExercise(exIdx, 'up'); }}
-                        disabled={exIdx === 0}
-                        style={{
-                          width: '28px',
-                          height: '24px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: exIdx === 0 ? 'rgba(255, 255, 255, 0.02)' : '#1F2432',
-                          border: '1px solid',
-                          borderColor: exIdx === 0 ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.15)',
-                          borderRadius: '6px',
-                          color: exIdx === 0 ? '#3B4150' : '#FFFFFF',
-                          cursor: exIdx === 0 ? 'not-allowed' : 'pointer',
-                          transition: 'all 0.15s ease',
-                          padding: 0
-                        }}
-                        title="Mover para cima"
-                      >
-                        <ChevronUp size={16} strokeWidth={2.4} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); handleMoveExercise(exIdx, 'down'); }}
-                        disabled={exIdx === currentDay.exercises.length - 1}
-                        style={{
-                          width: '28px',
-                          height: '24px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: exIdx === currentDay.exercises.length - 1 ? 'rgba(255, 255, 255, 0.02)' : '#1F2432',
-                          border: '1px solid',
-                          borderColor: exIdx === currentDay.exercises.length - 1 ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.15)',
-                          borderRadius: '6px',
-                          color: exIdx === currentDay.exercises.length - 1 ? '#3B4150' : '#FFFFFF',
-                          cursor: exIdx === currentDay.exercises.length - 1 ? 'not-allowed' : 'pointer',
-                          transition: 'all 0.15s ease',
-                          padding: 0
-                        }}
-                        title="Mover para baixo"
-                      >
-                        <ChevronDown size={16} strokeWidth={2.4} />
-                      </button>
-                    </div>
+                      <Plus size={14} />
+                      Adicionar Série
+                    </button>
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+
+        {/* Seção de Cardio Aeróbico - Mesmo Layout e Design dos Exercícios */}
+        <div style={{ marginTop: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', padding: '0 2px' }}>
+            <span style={{ 
+              fontSize: '0.76rem', 
+              color: '#8E95A5', 
+              fontWeight: 800, 
+              textTransform: 'uppercase', 
+              letterSpacing: '0.6px'
+            }}>
+              Cardio ({currentDay.cardios?.length || 0})
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsCardioCatalogOpen(true)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--accent-green)',
+                fontFamily: 'var(--font-display)',
+                fontSize: '0.80rem',
+                fontWeight: 800,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer'
+              }}
+            >
+              <Plus size={15} strokeWidth={2.5} />
+              Adicionar Cardio
+            </button>
+          </div>
+
+          {/* Lista de Cardios com Mesmo Layout e Design do Treino */}
+          {(!currentDay.cardios || currentDay.cardios.length === 0) ? (
+            <div 
+              onClick={() => setIsCardioCatalogOpen(true)}
+              style={{ 
+                textAlign: 'center', 
+                padding: '18px 12px', 
+                borderRadius: '10px', 
+                border: '1px dashed rgba(0, 230, 118, 0.25)', 
+                color: '#8E95A5', 
+                fontSize: '0.8rem',
+                cursor: 'pointer'
+              }}
+            >
+              Toque para adicionar cardio (Esteira, Bike, Escada, etc.)
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {currentDay.cardios.map((c, cIdx) => (
+                <div
+                  key={c.cardioId + '-' + cIdx}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                    padding: '10px 2px 14px',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.07)'
+                  }}
+                >
+                  {/* Linha Superior: Nome do Cardio no lugar de 'CARDIO AERÓBICO' + Botão Excluir */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                      <div style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '8px',
+                        backgroundColor: 'rgba(0, 230, 118, 0.12)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}>
+                        <CardioIcon type={c.cardioId} name={c.name} size={16} color="var(--accent-green)" />
+                      </div>
+                      <h4 style={{ 
+                        fontFamily: 'var(--font-display)', 
+                        fontSize: '1rem', 
+                        fontWeight: 800, 
+                        color: '#FFFFFF', 
+                        margin: 0,
+                        lineHeight: 1.2,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}>
+                        {currentDay.exercises.length + cIdx + 1}. {c.name}
+                      </h4>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCardio(cIdx)}
+                      title="Remover cardio"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#DC2626',
+                        cursor: 'pointer',
+                        padding: '4px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transition: 'opacity 0.15s ease'
+                      }}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+
+                  {/* Cabeçalho da Tabela sem a coluna ATIVIDADE, distribuindo perfeitamente os conteúdos */}
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr 1.2fr',
+                    gap: '8px',
+                    fontSize: '0.68rem',
+                    color: 'var(--text-secondary)',
+                    fontWeight: 800,
+                    letterSpacing: '0.4px',
+                    textAlign: 'center',
+                    alignItems: 'center',
+                    padding: '0 2px'
+                  }}>
+                    <span>TEMPO (MIN)</span>
+                    <span>DISTÂNCIA (KM)</span>
+                    <span>INTENSIDADE</span>
+                  </div>
+
+                  {/* Linha de Inputs de Cardio com Classes set-input Idênticas ao Treino */}
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr 1.2fr',
+                    gap: '8px',
+                    alignItems: 'center'
+                  }}>
+                    <input
+                      type="number"
+                      value={c.durationMinutes}
+                      onChange={(e) => handleUpdateCardioConfig(cIdx, 'durationMinutes', parseInt(e.target.value) || 0)}
+                      className="set-input"
+                      style={{ height: '36px', fontSize: '0.92rem', textAlign: 'center' }}
+                      placeholder="15"
+                      title="Duração em minutos"
+                    />
+
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={c.distanceKm !== undefined && c.distanceKm > 0 ? c.distanceKm : ''}
+                      onChange={(e) => handleUpdateCardioConfig(cIdx, 'distanceKm', parseFloat(e.target.value) || 0)}
+                      className="set-input"
+                      style={{ height: '36px', fontSize: '0.92rem', textAlign: 'center' }}
+                      placeholder="0.0"
+                      title="Distância em km"
+                    />
+
+                    <select
+                      value={c.intensity}
+                      onChange={(e) => handleUpdateCardioConfig(cIdx, 'intensity', e.target.value)}
+                      className="set-input"
+                      style={{
+                        height: '36px',
+                        fontSize: '0.84rem',
+                        cursor: 'pointer',
+                        padding: '0 6px',
+                        textTransform: 'capitalize'
+                      }}
+                      title="Intensidade"
+                    >
+                      <option value="leve">Leve</option>
+                      <option value="moderado">Moderado</option>
+                      <option value="intenso">Intenso</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -1025,20 +1437,132 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
               />
             </div>
 
-            {/* Categorias de Músculos */}
-            <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '8px', marginBottom: '10px' }}>
+            {/* Seletor Visual de Membros Anatômicos 2D com Imagens Transparentes */}
+            <div style={{ marginBottom: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <span style={{ fontSize: '0.70rem', color: '#8E95A5', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Filtrar por Músculo (Biblioteca 2D)
+                </span>
+                {selectedAnatomicalId && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAnatomicalId(null)}
+                    style={{ background: 'none', border: 'none', color: 'var(--accent-blue)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                  >
+                    Limpar Filtro
+                  </button>
+                )}
+              </div>
+
+              <div className="no-scrollbar" style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '6px' }}>
+                {/* Opção Todos */}
+                <button
+                  type="button"
+                  onClick={() => { setSelectedAnatomicalId(null); setCatalogCategory('todos'); }}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minWidth: '70px',
+                    height: '84px',
+                    backgroundColor: !selectedAnatomicalId && catalogCategory === 'todos' ? 'rgba(41, 121, 255, 0.15)' : '#141722',
+                    border: !selectedAnatomicalId && catalogCategory === 'todos' ? '2px solid var(--accent-blue)' : '1px solid rgba(255, 255, 255, 0.08)',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    padding: '6px',
+                    flexShrink: 0,
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <Activity size={20} color="var(--accent-blue)" style={{ marginBottom: '4px' }} />
+                  <span style={{ 
+                    fontSize: '0.72rem', 
+                    fontWeight: 800, 
+                    color: !selectedAnatomicalId && catalogCategory === 'todos' ? '#FFFFFF' : '#8E95A5' 
+                  }}>
+                    Todos
+                  </span>
+                </button>
+
+                {/* 10 Membros com Imagens 2D da Biblioteca */}
+                {ANATOMICAL_MEMBERS.map((member) => {
+                  const isSelected = selectedAnatomicalId === member.id;
+                  const memberExercisesCount = allExercises.filter(ex => {
+                    const exerciseMuscles = [...ex.primaryMuscles, ...(ex.secondaryMuscles || [])];
+                    return member.muscleGroups.some(mg => exerciseMuscles.includes(mg));
+                  }).length;
+
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAnatomicalId(isSelected ? null : member.id);
+                        setCatalogCategory('todos');
+                      }}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minWidth: '74px',
+                        height: '84px',
+                        backgroundColor: isSelected ? 'rgba(41, 121, 255, 0.15)' : '#141722',
+                        border: isSelected ? '2px solid var(--accent-blue)' : '1px solid rgba(255, 255, 255, 0.08)',
+                        borderRadius: '12px',
+                        cursor: 'pointer',
+                        padding: '4px',
+                        flexShrink: 0,
+                        transition: 'all 0.15s ease',
+                        position: 'relative'
+                      }}
+                      title={`${member.name} (${memberExercisesCount} exercícios)`}
+                    >
+                      <div style={{ height: '46px', width: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <IsolatedMuscleSVG
+                          muscleGroups={member.muscleGroups}
+                          view={member.view}
+                          height={44}
+                          isSelected={isSelected}
+                        />
+                      </div>
+                      <span style={{ 
+                        fontSize: '0.68rem', 
+                        fontWeight: 800, 
+                        color: isSelected ? '#FFFFFF' : '#8E95A5',
+                        marginTop: '2px',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        maxWidth: '68px',
+                        textAlign: 'center'
+                      }}>
+                        {member.name.split(' ')[0]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Categorias Rápidas Adicionais */}
+            <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '6px', marginBottom: '10px' }}>
               {['todos', 'peito', 'costas', 'ombros', 'bracos', 'pernas', 'core'].map((cat) => (
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => setCatalogCategory(cat)}
+                  onClick={() => {
+                    setCatalogCategory(cat);
+                    setSelectedAnatomicalId(null);
+                  }}
                   style={{
-                    backgroundColor: catalogCategory === cat ? 'var(--accent-blue)' : '#161822',
-                    color: catalogCategory === cat ? '#FFFFFF' : '#8E95A5',
+                    backgroundColor: catalogCategory === cat && !selectedAnatomicalId ? 'var(--accent-blue)' : '#161822',
+                    color: catalogCategory === cat && !selectedAnatomicalId ? '#FFFFFF' : '#8E95A5',
                     border: 'none',
                     borderRadius: '20px',
-                    padding: '5px 12px',
-                    fontSize: '0.75rem',
+                    padding: '4px 12px',
+                    fontSize: '0.72rem',
                     fontWeight: 700,
                     cursor: 'pointer',
                     textTransform: 'capitalize',
@@ -1050,56 +1574,206 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
               ))}
             </div>
 
-            {/* Lista do catálogo com Músculos 2D */}
-            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '420px', paddingRight: '4px' }}>
-              {filteredCatalog.map((ex) => (
-                <div
-                  key={ex.id}
-                  style={{
-                    backgroundColor: '#12141C',
-                    border: '1px solid rgba(255, 255, 255, 0.05)',
-                    borderRadius: '10px',
-                    padding: '10px 12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer'
-                  }}
-                  onClick={() => handleAddExerciseFromCatalog(ex)}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ color: 'var(--accent-blue)' }}>
-                      <ExerciseIcon equipment={ex.equipment} category={ex.category} size={18} />
+            {/* Lista do Catálogo com Músculos 2D e Botão de Info 2D + Adicionar */}
+            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '380px', paddingRight: '4px' }}>
+              {filteredCatalog.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '30px 10px', color: '#6C7280', fontSize: '0.84rem' }}>
+                  Nenhum exercício encontrado para esta busca anatômica.
+                </div>
+              ) : (
+                filteredCatalog.map((ex) => (
+                  <div
+                    key={ex.id}
+                    style={{
+                      backgroundColor: '#12141C',
+                      border: '1px solid rgba(255, 255, 255, 0.05)',
+                      borderRadius: '12px',
+                      padding: '10px 12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      transition: 'border-color 0.15s ease'
+                    }}
+                    onClick={() => handleAddExerciseFromCatalog(ex)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                      <div style={{ color: 'var(--accent-blue)', flexShrink: 0 }}>
+                        <ExerciseIcon equipment={ex.equipment} category={ex.category} size={20} />
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <span style={{ fontWeight: 800, fontSize: '0.88rem', color: '#FFFFFF', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {ex.name}
+                        </span>
+                        <span style={{ fontSize: '0.70rem', color: '#8E95A5', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
+                          {getMuscleDescription(ex)}
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <span style={{ fontWeight: 800, fontSize: '0.86rem', color: '#FFFFFF', display: 'block' }}>
-                        {ex.name}
-                      </span>
-                      <span style={{ fontSize: '0.70rem', color: '#8E95A5' }}>
-                        {getMuscleDescription(ex)}
-                      </span>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                      {/* Botão I de Informação 2D */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInspectingExercise(ex);
+                        }}
+                        title="Ver mapa anatômico 2D deste exercício"
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '50%',
+                          backgroundColor: 'rgba(41, 121, 255, 0.12)',
+                          border: '1px solid rgba(41, 121, 255, 0.35)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: 'var(--accent-blue)',
+                          cursor: 'pointer',
+                          padding: 0
+                        }}
+                      >
+                        <Info size={15} strokeWidth={2.4} />
+                      </button>
+
+                      {/* Botão + Adicionar */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddExerciseFromCatalog(ex);
+                        }}
+                        title="Adicionar ao dia de treino"
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '8px',
+                          backgroundColor: 'var(--accent-blue)',
+                          border: 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#FFFFFF',
+                          cursor: 'pointer',
+                          padding: 0
+                        }}
+                      >
+                        <Plus size={16} strokeWidth={2.5} />
+                      </button>
                     </div>
                   </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setInspectingExercise(ex);
-                    }}
-                    title="Ver mapa anatômico"
+      {/* 6. MODAL SELETOR DE CARDIOS */}
+      {isCardioCatalogOpen && (
+        <div className="modal-overlay" onClick={() => setIsCardioCatalogOpen(false)}>
+          <div 
+            className="modal-content" 
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxHeight: '85vh', padding: '20px' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <div>
+                <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: 800, color: '#FFFFFF' }}>
+                  Catálogo de Cardios
+                </h4>
+                <span style={{ fontSize: '0.75rem', color: '#8E95A5' }}>
+                  Selecione uma atividade para adicionar ao {currentDay.name}
+                </span>
+              </div>
+              <button
+                onClick={() => setIsCardioCatalogOpen(false)}
+                style={{ background: 'none', border: 'none', color: '#8E95A5', cursor: 'pointer' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Barra de busca de cardio */}
+            <div style={{ position: 'relative', marginBottom: '12px' }}>
+              <Search size={16} color="#8E95A5" style={{ position: 'absolute', left: '12px', top: '14px' }} />
+              <input
+                type="text"
+                placeholder="Buscar cardio (esteira, bike, escada...)..."
+                value={cardioSearch}
+                onChange={(e) => setCardioSearch(e.target.value)}
+                className="agon-input"
+                style={{ paddingLeft: '38px', backgroundColor: '#101218' }}
+              />
+            </div>
+
+            {/* Lista de Cardios */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto', maxHeight: '55vh', paddingRight: '2px' }}>
+              {AgonStorageService.getAllCardios()
+                .filter(c => c.name.toLowerCase().includes(cardioSearch.toLowerCase()))
+                .map((cDef) => (
+                  <div
+                    key={cDef.id}
+                    onClick={() => handleAddCardioToCurrentDay(cDef)}
                     style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--accent-blue)',
-                      padding: '6px',
-                      cursor: 'pointer'
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      backgroundColor: '#161922',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
+                      borderRadius: '10px',
+                      padding: '12px 14px',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor = 'var(--accent-green)';
+                      e.currentTarget.style.backgroundColor = '#1D222E';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.06)';
+                      e.currentTarget.style.backgroundColor = '#161922';
                     }}
                   >
-                    <Activity size={16} />
-                  </button>
-                </div>
-              ))}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '8px',
+                        backgroundColor: 'rgba(0, 230, 118, 0.12)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--accent-green)',
+                        flexShrink: 0
+                      }}>
+                        <CardioIcon type={cDef.id} name={cDef.name} size={18} color="var(--accent-green)" />
+                      </div>
+                      <div>
+                        <span style={{ display: 'block', fontWeight: 700, fontSize: '0.88rem', color: '#FFFFFF' }}>
+                          {cDef.name}
+                        </span>
+                        <span style={{ fontSize: '0.72rem', color: '#8E95A5', textTransform: 'capitalize' }}>
+                          Padrão: {cDef.defaultDurationMinutes} min{cDef.defaultDistanceKm ? ` • ${cDef.defaultDistanceKm} km` : ''} • Intensidade {cDef.defaultIntensity}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      backgroundColor: 'rgba(0, 230, 118, 0.12)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--accent-green)'
+                    }}>
+                      <Plus size={16} strokeWidth={2.5} />
+                    </div>
+                  </div>
+                ))}
             </div>
           </div>
         </div>
@@ -1110,6 +1784,10 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
         <ExerciseMuscleModal
           exercise={inspectingExercise}
           onClose={() => setInspectingExercise(null)}
+          onSelect={(ex) => {
+            handleAddExerciseFromCatalog(ex);
+            setInspectingExercise(null);
+          }}
         />
       )}
 
