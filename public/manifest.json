@@ -26,7 +26,7 @@
     {
       "src": "/app-icon.png",
       "type": "image/png",
-      "sizes": "352x352",
+      "sizes": "512x512",
       "purpose": "any"
     }
   ]
