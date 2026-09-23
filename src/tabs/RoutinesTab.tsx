@@ -14,7 +14,9 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
-  Clock
+  Clock,
+  Calendar,
+  Dumbbell
 } from 'lucide-react';
 
 interface RoutinesTabProps {
@@ -222,38 +224,17 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 transition: 'all 0.2s ease'
               }}
             >
-              {/* Linha Superior: Número + Nome da Rotina e Botão Circular de Play */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
-                <div style={{ flex: 1 }}>
-                  <h3 style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '1.05rem',
-                    fontWeight: 800,
-                    color: '#FFFFFF',
-                    margin: 0
-                  }}>
-                    {rIdx + 1}. {routine.name}
-                  </h3>
-
-                  {/* Linha de Metadados: Dias, Exercícios e Duração */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    marginTop: '5px',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.74rem'
-                  }}>
-                    <span>{routine.days.length} {routine.days.length === 1 ? 'Dia' : 'Dias'}</span>
-                    <span>•</span>
-                    <span>{totalExercises} Exercícios</span>
-                    <span>•</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <Clock size={11} />
-                      ~{estimatedMins} min
-                    </span>
-                  </div>
-                </div>
+              {/* Linha Superior: Número + Nome da Rotina e Botões de Ação Rápida */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                <h3 style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: '1.05rem',
+                  fontWeight: 800,
+                  color: '#FFFFFF',
+                  margin: 0
+                }}>
+                  {rIdx + 1}. {routine.name}
+                </h3>
 
                 {/* Botões do Topo: Play Circular e Chevron de Expandir */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
@@ -293,6 +274,63 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 </div>
               </div>
 
+              {/* Informações Formatadas: Dias - Exercícios - Tempo Estimado (Horizontal, ocupando todo espaço útil no mobile sem encostar no padding) */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: 'rgba(255, 255, 255, 0.035)',
+                border: '1px solid rgba(255, 255, 255, 0.06)',
+                borderRadius: '10px',
+                padding: '10px 14px',
+                marginTop: '13px',
+                gap: '8px'
+              }}>
+                {/* 1. Dias */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <Calendar size={13} color="var(--accent-blue)" strokeWidth={2.2} />
+                  <span style={{
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: '#FFFFFF',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    {routine.days.length} {routine.days.length === 1 ? 'Dia' : 'Dias'}
+                  </span>
+                </div>
+
+                {/* Divisor Vertical */}
+                <div style={{ width: '1px', height: '14px', backgroundColor: 'rgba(255, 255, 255, 0.1)', flexShrink: 0 }} />
+
+                {/* 2. Exercícios */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <Dumbbell size={13} color="#10B981" strokeWidth={2.2} />
+                  <span style={{
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: '#FFFFFF',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    {totalExercises} Exercícios
+                  </span>
+                </div>
+
+                {/* Divisor Vertical */}
+                <div style={{ width: '1px', height: '14px', backgroundColor: 'rgba(255, 255, 255, 0.1)', flexShrink: 0 }} />
+
+                {/* 3. Tempo Estimado */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <Clock size={13} color="#F59E0B" strokeWidth={2.2} />
+                  <span style={{
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: '#FFFFFF',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    ~{estimatedMins} min
+                  </span>
+                </div>
+              </div>
 
               {/* Ações da Rotina: COMEÇAR ROTINA (1º, azul) e EDITAR ROTINA (2º) */}
               <div style={{
