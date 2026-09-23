@@ -674,23 +674,23 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
               </button>
             </div>
 
-            {/* Cabeçalho da Tabela de Séries (3 colunas, sem botão lateral) */}
-            <div style={{ display: 'grid', gridTemplateColumns: '44px 1fr 1fr', textAlign: 'center', padding: '0 4px', fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-secondary)', letterSpacing: '0.4px' }}>
+            {/* Cabeçalho da Tabela de Séries */}
+            <div className="set-table-header">
               <span>SET</span>
               <span>CARGA (KG)</span>
               <span>REPS</span>
+              <span>CHECK</span>
             </div>
 
-            {/* Linhas de Séries (Toque no set para abrir menu inferior de ação) */}
+            {/* Linhas de Séries (Toque no número do set para abrir menu de remoção/gerenciamento) */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
               {ex.sets.map((s, sIdx) => (
                 <div
                   key={s.setNumber}
+                  className="set-table-row"
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: '44px 1fr 1fr',
-                    gap: '8px',
-                    alignItems: 'center',
+                    backgroundColor: 'transparent',
+                    border: 'none',
                     padding: '3px 0'
                   }}
                 >
@@ -749,6 +749,30 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                       height: '36px'
                     }}
                   />
+
+                  {/* Botão Concluir Série (Check) Mantido do Jeito que Estava */}
+                  <button
+                    type="button"
+                    onClick={() => toggleSetCompleted(exIdx, sIdx)}
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: s.completed ? 'var(--accent-blue)' : '#232733',
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      margin: '0 auto',
+                      flexShrink: 0,
+                      transition: 'all 0.15s ease'
+                    }}
+                    title={s.completed ? 'Série concluída' : 'Marcar como concluída'}
+                  >
+                    <Check size={18} strokeWidth={2.5} />
+                  </button>
                 </div>
               ))}
             </div>
