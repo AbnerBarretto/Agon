@@ -14,7 +14,8 @@ import {
   Scale, 
   ArrowLeft, 
   Trash2, 
-  Info 
+  Info,
+  X 
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
@@ -81,6 +82,16 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     title: '',
     message: ''
   });
+
+  // Menu Inferior para Ações de Exercício e Sets (Sem borda, encostando nas margens laterais e inferiores)
+  const [bottomActionMenu, setBottomActionMenu] = useState<{
+    type: 'exercise' | 'set' | 'cardio';
+    exerciseIndex?: number;
+    exerciseName?: string;
+    setIndex?: number;
+    cardioIndex?: number;
+    cardioName?: string;
+  } | null>(null);
 
   // Inicializar exercícios com placeholders (0 se nunca feito, ou última realização registrada)
   const catalog = AgonStorageService.getAllExercises();
@@ -404,6 +415,23 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     setCardios(prev => prev.filter((_, i) => i !== index));
   };
 
+  const removeExercise = (index: number) => {
+    setExercises(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const removeSet = (exerciseIndex: number, setIndex: number) => {
+    setExercises(prev => {
+      const copy = [...prev];
+      const ex = { ...copy[exerciseIndex] };
+      const updatedSets = ex.sets
+        .filter((_, i) => i !== setIndex)
+        .map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+      ex.sets = updatedSets;
+      copy[exerciseIndex] = ex;
+      return copy;
+    });
+  };
+
 
 
   // Cálculo da tonelagem total levantada
@@ -578,10 +606,14 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             key={ex.exerciseId + '-' + exIdx} 
             style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 2px 14px', borderBottom: '1px solid rgba(255, 255, 255, 0.07)' }}
           >
-            {/* Linha Superior: Nome do Exercício (esquerda) + Ícone de Informação (I) no Canto Direito */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+            {/* Linha Superior: Nome do Exercício com toque para menu inferior de opções */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h4 
-                onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
+                onClick={() => setBottomActionMenu({
+                  type: 'exercise',
+                  exerciseIndex: exIdx,
+                  exerciseName: ex.exerciseName
+                })}
                 style={{ 
                   fontFamily: 'var(--font-display)', 
                   fontSize: '1rem', 
@@ -591,34 +623,10 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                   margin: 0,
                   lineHeight: 1.2
                 }}
-                title="Toque para ver os músculos 2D ativados"
+                title="Toque para gerenciar este exercício"
               >
                 {exIdx + 1}. {ex.exerciseName}
               </h4>
-
-              {/* Ícone de Informação (I) para informações adicionais do trabalho muscular */}
-              <button
-                type="button"
-                onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
-                style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '50%',
-                  backgroundColor: 'rgba(41, 121, 255, 0.12)',
-                  border: '1px solid rgba(41, 121, 255, 0.35)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--accent-blue)',
-                  cursor: 'pointer',
-                  padding: 0,
-                  flexShrink: 0,
-                  transition: 'all 0.15s ease'
-                }}
-                title="Ver trabalho muscular e mapa anatômico 2D deste exercício"
-              >
-                <Info size={16} strokeWidth={2.4} />
-              </button>
             </div>
 
             {/* Linha Abaixo do Nome: Quantidade de Séries e Botão de Descanso */}
@@ -666,35 +674,53 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
               </button>
             </div>
 
-            {/* Cabeçalho da Tabela de Séries */}
-            <div className="set-table-header">
+            {/* Cabeçalho da Tabela de Séries (3 colunas, sem botão lateral) */}
+            <div style={{ display: 'grid', gridTemplateColumns: '44px 1fr 1fr', textAlign: 'center', padding: '0 4px', fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-secondary)', letterSpacing: '0.4px' }}>
               <span>SET</span>
               <span>CARGA (KG)</span>
               <span>REPS</span>
-              <span>CHECK</span>
             </div>
 
-            {/* Linhas de Séries (Sem cards internos, apenas onde bota números) */}
+            {/* Linhas de Séries (Toque no set para abrir menu inferior de ação) */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
               {ex.sets.map((s, sIdx) => (
                 <div
                   key={s.setNumber}
-                  className="set-table-row"
                   style={{
-                    backgroundColor: 'transparent',
-                    border: 'none',
+                    display: 'grid',
+                    gridTemplateColumns: '44px 1fr 1fr',
+                    gap: '8px',
+                    alignItems: 'center',
                     padding: '3px 0'
                   }}
                 >
-                  <span style={{ 
-                    fontFamily: 'var(--font-display)', 
-                    fontWeight: 800, 
-                    fontSize: '0.85rem', 
-                    color: s.completed ? 'var(--accent-blue)' : 'var(--text-secondary)', 
-                    textAlign: 'center' 
-                  }}>
+                  <button
+                    type="button"
+                    onClick={() => setBottomActionMenu({
+                      type: 'set',
+                      exerciseIndex: exIdx,
+                      exerciseName: ex.exerciseName,
+                      setIndex: sIdx
+                    })}
+                    title={`Toque para gerenciar a série ${s.setNumber}`}
+                    style={{ 
+                      fontFamily: 'var(--font-display)', 
+                      fontWeight: 800, 
+                      fontSize: '0.85rem', 
+                      color: s.completed ? 'var(--accent-blue)' : '#FFFFFF', 
+                      backgroundColor: s.completed ? 'rgba(41, 121, 255, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                      border: 'none',
+                      borderRadius: '8px',
+                      height: '36px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
                     {s.setNumber}
-                  </span>
+                  </button>
 
                   <input
                     type="number"
@@ -705,7 +731,8 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                     title="Carga em kg"
                     style={{
                       borderColor: s.completed ? 'rgba(41, 121, 255, 0.4)' : undefined,
-                      color: s.weightKg !== null ? '#FFFFFF' : '#8E95A5'
+                      color: s.weightKg !== null ? '#FFFFFF' : '#8E95A5',
+                      height: '36px'
                     }}
                   />
 
@@ -718,32 +745,10 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                     title="Repetições"
                     style={{
                       borderColor: s.completed ? 'rgba(41, 121, 255, 0.4)' : undefined,
-                      color: s.reps !== null ? '#FFFFFF' : '#8E95A5'
+                      color: s.reps !== null ? '#FFFFFF' : '#8E95A5',
+                      height: '36px'
                     }}
                   />
-
-                  <button
-                    type="button"
-                    onClick={() => toggleSetCompleted(exIdx, sIdx)}
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: s.completed ? 'var(--accent-blue)' : '#232733',
-                      color: '#FFFFFF',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      margin: '0 auto',
-                      flexShrink: 0,
-                      transition: 'all 0.15s ease'
-                    }}
-                    title={s.completed ? 'Série concluída' : 'Marcar como concluída'}
-                  >
-                    <Check size={18} strokeWidth={2.5} />
-                  </button>
                 </div>
               ))}
             </div>
@@ -786,9 +791,17 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                   borderBottom: '1px solid rgba(255, 255, 255, 0.07)' 
                 }}
               >
-                {/* Linha Superior: Nome do Exercício de Cardio no lugar de 'CARDIO AERÓBICO' + Badge/Ações no Canto Direito */}
+                {/* Linha Superior: Nome do Cardio com clique para menu inferior */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div
+                    onClick={() => setBottomActionMenu({
+                      type: 'cardio',
+                      cardioIndex: cIdx,
+                      cardioName: c.name
+                    })}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+                    title="Toque para gerenciar este cardio"
+                  >
                     <div style={{
                       width: '28px',
                       height: '28px',
@@ -811,43 +824,6 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                     }}>
                       {exercises.length + cIdx + 1}. {c.name}
                     </h4>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {/* Badge Concluído / Pendente */}
-                    <span 
-                      style={{
-                        backgroundColor: c.completed ? 'var(--accent-green)' : 'rgba(255, 255, 255, 0.08)',
-                        color: c.completed ? '#0B0C10' : '#8E95A5',
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        transition: 'all 0.15s ease'
-                      }}
-                    >
-                      {c.completed ? 'Concluído' : 'Pendente'}
-                    </span>
-
-                    {/* Botão Remover Cardio */}
-                    <button
-                      type="button"
-                      onClick={() => removeCardio(cIdx)}
-                      title="Remover este cardio"
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#6C7280',
-                        cursor: 'pointer',
-                        padding: '4px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        transition: 'color 0.15s ease'
-                      }}
-                    >
-                      <Trash2 size={15} />
-                    </button>
                   </div>
                 </div>
 
@@ -1104,6 +1080,188 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           exercise={activeMuscleExercise}
           onClose={() => setActiveMuscleExercise(null)}
         />
+      )}
+
+      {/* Menu Inferior sem Borda Encostando nas Margens Totais Laterais e Inferiores */}
+      {bottomActionMenu && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            width: '100%',
+            zIndex: 90,
+            backgroundColor: '#141722',
+            border: 'none',
+            borderRadius: '16px 16px 0 0',
+            padding: '16px 20px calc(16px + var(--safe-bottom))',
+            boxShadow: '0 -10px 40px rgba(0, 0, 0, 0.95)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            animation: 'slideUp 0.18s ease-out',
+            boxSizing: 'border-box'
+          }}
+        >
+          {/* Header do Menu: Identificação e Botão Fechar */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <span style={{
+                fontSize: '0.70rem',
+                color: '#8E95A5',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.6px'
+              }}>
+                {bottomActionMenu.type === 'exercise'
+                  ? 'Exercício Selecionado'
+                  : bottomActionMenu.type === 'set'
+                    ? 'Série Selecionada'
+                    : 'Cardio Selecionado'}
+              </span>
+              <span style={{
+                fontSize: '1rem',
+                color: '#FFFFFF',
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}>
+                {bottomActionMenu.type === 'set'
+                  ? `Série ${(bottomActionMenu.setIndex ?? 0) + 1} • ${bottomActionMenu.exerciseName}`
+                  : bottomActionMenu.type === 'cardio'
+                    ? bottomActionMenu.cardioName
+                    : bottomActionMenu.exerciseName}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setBottomActionMenu(null)}
+              title="Fechar menu"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#8E95A5',
+                cursor: 'pointer',
+                padding: '6px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = '#FFFFFF')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = '#8E95A5')}
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          {/* Ação Concluir / Desmarcar Série para séries */}
+          {bottomActionMenu.type === 'set' && bottomActionMenu.exerciseIndex !== undefined && bottomActionMenu.setIndex !== undefined && (
+            <button
+              type="button"
+              onClick={() => {
+                toggleSetCompleted(bottomActionMenu.exerciseIndex!, bottomActionMenu.setIndex!);
+                setBottomActionMenu(null);
+              }}
+              style={{
+                width: '100%',
+                backgroundColor: exercises[bottomActionMenu.exerciseIndex].sets[bottomActionMenu.setIndex]?.completed ? '#232733' : 'var(--accent-blue)',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '12px 20px',
+                color: '#FFFFFF',
+                fontFamily: 'var(--font-display)',
+                fontSize: '0.88rem',
+                fontWeight: 800,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                cursor: 'pointer'
+              }}
+            >
+              <Check size={16} strokeWidth={2.4} />
+              {exercises[bottomActionMenu.exerciseIndex].sets[bottomActionMenu.setIndex]?.completed ? 'DESMARCAR SÉRIE' : 'CONCLUIR SÉRIE'}
+            </button>
+          )}
+
+          {/* Ver mapa 2D para exercício */}
+          {bottomActionMenu.type === 'exercise' && bottomActionMenu.exerciseIndex !== undefined && (
+            <button
+              type="button"
+              onClick={() => {
+                handleOpenMuscleModal(exercises[bottomActionMenu.exerciseIndex!].exerciseId, bottomActionMenu.exerciseName!);
+                setBottomActionMenu(null);
+              }}
+              style={{
+                width: '100%',
+                backgroundColor: 'rgba(41, 121, 255, 0.12)',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '12px 20px',
+                color: 'var(--accent-blue)',
+                fontFamily: 'var(--font-display)',
+                fontSize: '0.88rem',
+                fontWeight: 800,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                cursor: 'pointer'
+              }}
+            >
+              <Info size={16} strokeWidth={2.4} />
+              VER TRABALHO MUSCULAR 2D
+            </button>
+          )}
+
+          {/* Botão com a Mesma Formatação do Remover Rotina (vermelho sólido, sem borda) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (bottomActionMenu.type === 'exercise' && bottomActionMenu.exerciseIndex !== undefined) {
+                removeExercise(bottomActionMenu.exerciseIndex);
+              } else if (bottomActionMenu.type === 'set' && bottomActionMenu.exerciseIndex !== undefined && bottomActionMenu.setIndex !== undefined) {
+                removeSet(bottomActionMenu.exerciseIndex, bottomActionMenu.setIndex);
+              } else if (bottomActionMenu.type === 'cardio' && bottomActionMenu.cardioIndex !== undefined) {
+                removeCardio(bottomActionMenu.cardioIndex);
+              }
+              setBottomActionMenu(null);
+            }}
+            style={{
+              width: '100%',
+              backgroundColor: '#DC2626',
+              border: 'none',
+              borderRadius: '12px',
+              padding: '13px 20px',
+              color: '#FFFFFF',
+              fontFamily: 'var(--font-display)',
+              fontSize: '0.88rem',
+              fontWeight: 800,
+              letterSpacing: '0.6px',
+              textTransform: 'uppercase',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              transition: 'background-color 0.2s ease',
+              boxShadow: '0 2px 6px rgba(220, 38, 38, 0.35)'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#B91C1C')}
+            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#DC2626')}
+          >
+            <Trash2 size={16} strokeWidth={2.4} />
+            {bottomActionMenu.type === 'exercise'
+              ? 'REMOVER ESTE EXERCÍCIO'
+              : bottomActionMenu.type === 'set'
+                ? `REMOVER SÉRIE ${(bottomActionMenu.setIndex ?? 0) + 1}`
+                : 'REMOVER ESTE CARDIO'}
+          </button>
+        </div>
       )}
 
       {/* Modal de Confirmações e Avisos Estilizado */}
