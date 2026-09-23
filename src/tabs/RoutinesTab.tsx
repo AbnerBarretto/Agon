@@ -293,16 +293,6 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 </div>
               </div>
 
-              {/* Resumo compacto de exercícios quando colapsado (Idêntico ao Anexo de Referência) */}
-              {!isExpanded && (
-                <div style={{ marginTop: '10px', fontSize: '0.76rem', color: '#8E95A5', lineHeight: '1.45' }}>
-                  {routine.days.flatMap(d => d.exercises).slice(0, 4).map(cfg => {
-                    const def = getExerciseDef(cfg.exerciseId);
-                    return `${def?.name || 'Exercício'} (${cfg.targetSets} Sets)`;
-                  }).join(', ')}
-                  {routine.days.flatMap(d => d.exercises).length > 4 ? ', etc.' : ''}
-                </div>
-              )}
 
               {/* Ações da Rotina: COMEÇAR ROTINA (1º, azul) e EDITAR ROTINA (2º) */}
               <div style={{
