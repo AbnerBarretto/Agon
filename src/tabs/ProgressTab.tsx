@@ -3,16 +3,16 @@ import { AgonStorageService, formatDateKey } from '../services/storage';
 import { SupabaseSyncService, type SyncStatus } from '../services/supabaseSyncService';
 import type { UserProfile } from '../types';
 import { maskEmail } from '../utils/maskUtils';
-import { 
-  TrendingUp, 
+import {
+  TrendingUp,
   Flame,
   Shield,
-  Scale, 
-  Calendar, 
-  Download, 
-  Upload, 
-  LogOut, 
-  ChevronDown, 
+  Scale,
+  Calendar,
+  Download,
+  Upload,
+  LogOut,
+  ChevronDown,
   ChevronUp,
   Cloud,
   ShieldCheck
@@ -248,8 +248,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
               Peso Corporal na Balança
             </h4>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-              {bodyweightLogs.length > 0 
-                ? `Último registro: ${bodyweightLogs[bodyweightLogs.length - 1].weightKg} kg` 
+              {bodyweightLogs.length > 0
+                ? `Último registro: ${bodyweightLogs[bodyweightLogs.length - 1].weightKg} kg`
                 : 'Nenhum peso registrado ainda'}
             </span>
           </div>
@@ -295,7 +295,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
               const isExpanded = expandedSessionId === s.id;
               return (
                 <div key={s.id} style={{ backgroundColor: '#101217', borderRadius: '10px', border: '1px solid var(--border-subtle)', padding: '12px' }}>
-                  <div 
+                  <div
                     onClick={() => setExpandedSessionId(isExpanded ? null : s.id)}
                     style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
                   >
@@ -349,18 +349,18 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
               <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '1rem', fontWeight: 800, color: '#FFFFFF', margin: 0 }}>
                 {currentUser.name}
               </h4>
-              <span 
-                style={{ 
-                  display: 'inline-flex', 
-                  alignItems: 'center', 
-                  gap: '4px', 
-                  background: 'rgba(79, 134, 247, 0.12)', 
-                  border: '1px solid rgba(79, 134, 247, 0.3)', 
-                  color: '#4F86F7', 
-                  fontSize: '0.68rem', 
-                  fontWeight: 700, 
-                  padding: '2px 6px', 
-                  borderRadius: '6px' 
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: 'rgba(79, 134, 247, 0.12)',
+                  border: '1px solid rgba(79, 134, 247, 0.3)',
+                  color: '#4F86F7',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  padding: '2px 6px',
+                  borderRadius: '6px'
                 }}
                 title="Proteção de privacidade ativa"
               >
@@ -374,12 +374,12 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
                 {maskEmail(currentUser.email, { style: 'ellipsis' })}
               </span>
 
-              <span style={{ 
-                display: 'inline-flex', 
-                alignItems: 'center', 
-                gap: '4px', 
-                fontSize: '0.72rem', 
-                color: syncStatus === 'synced' ? '#10B981' : syncStatus === 'saving' ? '#F59E0B' : syncStatus === 'error' ? '#EF4444' : '#94A3B8' 
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '0.72rem',
+                color: syncStatus === 'synced' ? '#10B981' : syncStatus === 'saving' ? '#F59E0B' : syncStatus === 'error' ? '#EF4444' : '#94A3B8'
               }}>
                 <Cloud size={12} />
                 {syncStatus === 'synced' ? 'Nuvem sincronizada' : syncStatus === 'saving' ? 'Salvando...' : syncStatus === 'offline' ? 'Offline' : syncStatus === 'error' ? 'Falha na nuvem' : 'Autosave ativo'}

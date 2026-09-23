@@ -7,7 +7,7 @@
   --bg-button: #232630;
   --bg-button-hover: #2B2F3D;
   --bg-input: #101217;
-  
+
   /* Cores de Acento */
   --accent-blue: #2979FF;
   --accent-blue-glow: rgba(41, 121, 255, 0.25);
@@ -18,21 +18,21 @@
   --accent-emerald: #00E676;
   --accent-green: #00E676;
   --accent-green-glow: rgba(0, 230, 118, 0.25);
-  
+
   /* Bordas e Divisores */
   --border-subtle: #242733;
   --border-medium: #2F3342;
   --border-active: #3D4456;
-  
+
   /* Tipografia */
   --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  
+
   /* Textos */
   --text-primary: #FFFFFF;
   --text-secondary: #8E94A2;
   --text-muted: #5C6272;
-  
+
   /* Safe Areas para Mobile */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -45,7 +45,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
+html,
+body {
   background-color: #050608;
   color: var(--text-primary);
   font-family: var(--font-body);
@@ -735,6 +736,7 @@ input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
+
 input[type="number"] {
   -moz-appearance: textfield;
 }
@@ -945,6 +947,7 @@ input[type="number"] {
   .btn-create-routine-top {
     max-width: 260px;
   }
+
   .workout-cards-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
@@ -1014,8 +1017,15 @@ input[type="number"] {
 }
 
 @keyframes pwaSlideDown {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .pwa-banner-content {
@@ -1103,9 +1113,11 @@ input[type="number"] {
 ::-webkit-scrollbar {
   width: 4px;
 }
+
 ::-webkit-scrollbar-track {
   background: var(--bg-primary);
 }
+
 ::-webkit-scrollbar-thumb {
   background: var(--border-medium);
   border-radius: 4px;
@@ -1387,5 +1399,3 @@ input[type="number"] {
   border-radius: 4px;
   transition: width 0.3s ease;
 }
-
-

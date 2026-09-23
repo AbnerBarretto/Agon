@@ -7,14 +7,14 @@ import { ExerciseIcon } from '../components/ExerciseIcon';
 import { ExerciseMuscleModal } from '../components/ExerciseMuscleModal';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
 import { CardioIcon } from '../components/CardioIcon';
-import { 
-  Plus, 
-  Play, 
-  Edit3, 
-  Trash2, 
-  ChevronDown, 
-  ChevronUp, 
-  Download, 
+import {
+  Plus,
+  Play,
+  Edit3,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  Download,
   Clock
 } from 'lucide-react';
 
@@ -42,9 +42,9 @@ const MUSCLE_NAMES: Record<MuscleGroup, string> = {
   calves: 'Panturrilhas'
 };
 
-export const RoutinesTab: React.FC<RoutinesTabProps> = ({ 
+export const RoutinesTab: React.FC<RoutinesTabProps> = ({
   onRoutineUpdated,
-  onStartRoutineDay 
+  onStartRoutineDay
 }) => {
   const [routines, setRoutines] = useState<Routine[]>(() => AgonStorageService.getRoutines());
   const allExercises = AgonStorageService.getAllExercises();
@@ -191,10 +191,10 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* 1. Header Idêntico ao Anexo: MINHAS ROTINAS + Botão Cinza Sólido + SUAS ROTINAS SALVAS */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '4px' }}>
-        <h2 style={{ 
-          fontFamily: 'var(--font-display)', 
-          fontSize: '1.35rem', 
-          fontWeight: 800, 
+        <h2 style={{
+          fontFamily: 'var(--font-display)',
+          fontSize: '1.35rem',
+          fontWeight: 800,
           color: '#FFFFFF',
           textAlign: 'left',
           margin: 0,
@@ -216,13 +216,13 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
 
         {/* Título da Seção: SUAS ROTINAS SALVAS */}
         <div style={{ marginTop: '8px' }}>
-          <span style={{ 
-            fontFamily: 'var(--font-display)', 
-            fontSize: '0.80rem', 
-            fontWeight: 800, 
-            letterSpacing: '0.8px', 
-            color: '#E0E3EB', 
-            textTransform: 'uppercase' 
+          <span style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: '0.80rem',
+            fontWeight: 800,
+            letterSpacing: '0.8px',
+            color: '#E0E3EB',
+            textTransform: 'uppercase'
           }}>
             SUAS ROTINAS SALVAS
           </span>
@@ -231,330 +231,263 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
 
       {/* 3. Lista de Cards de Rotinas com Design Leve e Bordas Sutis */}
       <div className="routines-cards-list">
-          {routines.map((routine, rIdx) => {
-            const isExpanded = !!expandedRoutineIds[routine.id];
-            const totalExercises = routine.days.reduce((acc, d) => acc + d.exercises.length, 0);
-            const totalCardios = routine.days.reduce((acc, d) => acc + d.cardios.length, 0);
-            
-            // Estimativa de duração (3 min por exercício médio + cardios)
-            const estimatedMins = Math.max(30, Math.round(totalExercises * 3.5 + totalCardios * 15));
+        {routines.map((routine, rIdx) => {
+          const isExpanded = !!expandedRoutineIds[routine.id];
+          const totalExercises = routine.days.reduce((acc, d) => acc + d.exercises.length, 0);
+          const totalCardios = routine.days.reduce((acc, d) => acc + d.cardios.length, 0);
 
-            return (
-              <div
-                key={routine.id}
-                style={{
-                  backgroundColor: '#151821',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '16px',
-                  padding: '16px',
-                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                {/* Linha Superior: Número + Nome da Rotina e Botão Circular de Play */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
-                  <div style={{ flex: 1 }}>
-                    <h3 style={{ 
-                      fontFamily: 'var(--font-display)', 
-                      fontSize: '1.05rem', 
-                      fontWeight: 800, 
-                      color: '#FFFFFF',
-                      margin: 0
-                    }}>
-                      {rIdx + 1}. {routine.name}
-                    </h3>
+          // Estimativa de duração (3 min por exercício médio + cardios)
+          const estimatedMins = Math.max(30, Math.round(totalExercises * 3.5 + totalCardios * 15));
 
-                    {/* Linha de Metadados: Dias, Exercícios e Duração */}
-                    <div style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: '8px', 
-                      marginTop: '5px',
-                      color: 'var(--text-secondary)',
-                      fontSize: '0.74rem'
-                    }}>
-                      <span>{routine.days.length} {routine.days.length === 1 ? 'Dia' : 'Dias'}</span>
-                      <span>•</span>
-                      <span>{totalExercises} Exercícios</span>
-                      <span>•</span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <Clock size={11} />
-                        ~{estimatedMins} min
-                      </span>
-                    </div>
-
-                    {routine.description && (
-                      <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        {routine.description}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Botões do Topo: Play Circular e Chevron de Expandir */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                    <button
-                      onClick={() => handlePlayRoutine(routine)}
-                      className="btn-play-circle"
-                      title="Iniciar treino com esta rotina"
-                      style={{
-                        width: '36px',
-                        height: '36px',
-                        backgroundColor: '#212532',
-                        color: '#FFFFFF',
-                        border: 'none',
-                        boxShadow: 'none'
-                      }}
-                    >
-                      <Play size={14} fill="#FFFFFF" style={{ marginLeft: '2px' }} />
-                    </button>
-
-                    <button
-                      onClick={() => toggleRoutineExpanded(routine.id)}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--text-secondary)',
-                        padding: '6px',
-                        cursor: 'pointer',
-                        borderRadius: '8px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                      title={isExpanded ? 'Ocultar detalhes' : 'Ver exercícios'}
-                    >
-                      {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Resumo compacto de exercícios quando colapsado (Idêntico ao Anexo de Referência) */}
-                {!isExpanded && (
-                  <div style={{ marginTop: '10px', fontSize: '0.76rem', color: '#8E95A5', lineHeight: '1.45' }}>
-                    {routine.days.flatMap(d => d.exercises).slice(0, 4).map(cfg => {
-                      const def = getExerciseDef(cfg.exerciseId);
-                      return `${def?.name || 'Exercício'} (${cfg.targetSets} Sets)`;
-                    }).join(', ')}
-                    {routine.days.flatMap(d => d.exercises).length > 4 ? ', etc.' : ''}
-                  </div>
-                )}
-
-                {/* Ações da Rotina: EDITAR ROTINA e REMOVER ROTINA Embaixo (Mesmo Esquema do Botão de Criar Nova Rotina) */}
-                <div style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  gap: '9px', 
-                  marginTop: '16px',
-                  paddingTop: '14px',
-                  borderTop: '1px solid rgba(255, 255, 255, 0.06)'
-                }}>
-                  {/* Botão EDITAR ROTINA (Esquema idêntico ao botão + CRIAR NOVA ROTINA) */}
-                  <button
-                    onClick={() => handleEditRoutine(routine)}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      backgroundColor: '#434750',
-                      border: 'none',
-                      borderRadius: '12px',
-                      padding: '13px 20px',
-                      color: '#FFFFFF',
-                      fontFamily: 'var(--font-display)',
-                      fontSize: '0.88rem',
-                      fontWeight: 800,
-                      letterSpacing: '0.6px',
-                      textTransform: 'uppercase',
-                      cursor: 'pointer',
-                      transition: 'background-color 0.2s ease',
-                      boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)'
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#4F5460')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#434750')}
-                  >
-                    <Edit3 size={17} strokeWidth={2.5} />
-                    EDITAR ROTINA
-                  </button>
-
-                  {/* Botão REMOVER ROTINA Embaixo (Mesmo esquema/formato, cor sólida vermelha sem transparência) */}
-                  <button
-                    onClick={() => handleDeleteRoutine(routine.id, routine.name)}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      backgroundColor: '#DC2626',
-                      border: 'none',
-                      borderRadius: '12px',
-                      padding: '13px 20px',
-                      color: '#FFFFFF',
-                      fontFamily: 'var(--font-display)',
-                      fontSize: '0.88rem',
-                      fontWeight: 800,
-                      letterSpacing: '0.6px',
-                      textTransform: 'uppercase',
-                      cursor: 'pointer',
-                      transition: 'background-color 0.2s ease',
-                      boxShadow: '0 2px 6px rgba(220, 38, 38, 0.35)'
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#B91C1C')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#DC2626')}
-                    title="Remover rotina"
-                  >
-                    <Trash2 size={17} strokeWidth={2.5} />
-                    REMOVER ROTINA
-                  </button>
-                </div>
-
-                {/* Seção Expandida: Lista de Dias e Exercícios com Ícones e Descrição Muscular */}
-                {isExpanded && (
-                  <div style={{ 
-                    marginTop: '14px', 
-                    paddingTop: '12px', 
-                    borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px'
+          return (
+            <div
+              key={routine.id}
+              style={{
+                backgroundColor: '#151821',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: '16px',
+                padding: '16px',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              {/* Linha Superior: Número + Nome da Rotina e Botão Circular de Play */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+                <div style={{ flex: 1 }}>
+                  <h3 style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '1.05rem',
+                    fontWeight: 800,
+                    color: '#FFFFFF',
+                    margin: 0
                   }}>
-                    {routine.days.map((day, dIdx) => (
-                      <div 
-                        key={day.id || dIdx}
-                        style={{
-                          backgroundColor: '#111319',
-                          borderRadius: '12px',
-                          padding: '12px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '8px'
-                        }}
-                      >
-                        {/* Título do Dia */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ 
-                            fontFamily: 'var(--font-display)', 
-                            fontSize: '0.85rem', 
-                            fontWeight: 800, 
-                            color: '#FFFFFF' 
-                          }}>
-                            {day.name}
-                          </span>
-                          <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary)' }}>
-                            {day.exercises.length} ex • {day.cardios.length} cardio
-                          </span>
-                        </div>
+                    {rIdx + 1}. {routine.name}
+                  </h3>
 
-                        {/* Itens de Exercício com Ícones e Músculos Trabalhados */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          {day.exercises.map((cfg, exIdx) => {
-                            const exDef = getExerciseDef(cfg.exerciseId);
-                            const muscleDesc = getMuscleDescription(exDef);
+                  {/* Linha de Metadados: Dias, Exercícios e Duração */}
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    marginTop: '5px',
+                    color: 'var(--text-secondary)',
+                    fontSize: '0.74rem'
+                  }}>
+                    <span>{routine.days.length} {routine.days.length === 1 ? 'Dia' : 'Dias'}</span>
+                    <span>•</span>
+                    <span>{totalExercises} Exercícios</span>
+                    <span>•</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                      <Clock size={11} />
+                      ~{estimatedMins} min
+                    </span>
+                  </div>
 
-                            return (
-                              <div
-                                key={exIdx}
-                                onClick={() => exDef && setInspectingExercise(exDef)}
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '10px',
-                                  backgroundColor: '#161922',
-                                  borderRadius: '8px',
-                                  padding: '8px 10px',
-                                  cursor: 'pointer',
-                                  transition: 'background 0.15s'
-                                }}
-                                title="Toque para inspecionar no Mapa 2D"
-                              >
-                                {/* Ícone do Exercício */}
-                                <div style={{
-                                  width: '32px',
-                                  height: '32px',
-                                  borderRadius: '6px',
-                                  backgroundColor: '#202431',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  flexShrink: 0
-                                }}>
-                                  <ExerciseIcon 
-                                    category={exDef?.category} 
-                                    equipment={exDef?.equipment}
-                                    size={16} 
-                                  />
-                                </div>
+                  {routine.description && (
+                    <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                      {routine.description}
+                    </p>
+                  )}
+                </div>
 
-                                {/* Nome e Descrição dos Músculos Trabalhados */}
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                  <span style={{ 
-                                    display: 'block', 
-                                    fontSize: '0.82rem', 
-                                    fontWeight: 700, 
-                                    color: '#FFFFFF',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis'
-                                  }}>
-                                    {exDef?.name || cfg.customName || 'Exercício Personalizado'}
-                                  </span>
-                                  <span style={{ 
-                                    display: 'block', 
-                                    fontSize: '0.68rem', 
-                                    color: 'var(--text-secondary)',
-                                    marginTop: '1px',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis'
-                                  }}>
-                                    {muscleDesc}
-                                  </span>
-                                </div>
+                {/* Botões do Topo: Play Circular e Chevron de Expandir */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <button
+                    onClick={() => handlePlayRoutine(routine)}
+                    className="btn-play-circle"
+                    title="Iniciar treino com esta rotina"
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      backgroundColor: '#212532',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      boxShadow: 'none'
+                    }}
+                  >
+                    <Play size={14} fill="#FFFFFF" style={{ marginLeft: '2px' }} />
+                  </button>
 
-                                {/* Configuração de Séries x Reps */}
-                                <div style={{
-                                  padding: '3px 8px',
-                                  borderRadius: '6px',
-                                  backgroundColor: '#1E2330',
-                                  color: 'var(--text-secondary)',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 700,
-                                  flexShrink: 0
-                                }}>
-                                  {cfg.targetSets}x{cfg.targetReps}
-                                </div>
-                              </div>
-                            );
-                          })}
+                  <button
+                    onClick={() => toggleRoutineExpanded(routine.id)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-secondary)',
+                      padding: '6px',
+                      cursor: 'pointer',
+                      borderRadius: '8px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                    title={isExpanded ? 'Ocultar detalhes' : 'Ver exercícios'}
+                  >
+                    {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                  </button>
+                </div>
+              </div>
 
-                          {/* Cardios do Dia com o Mesmo Layout e Design dos Músculos */}
-                          {day.cardios.map((c, cIdx) => (
+              {/* Resumo compacto de exercícios quando colapsado (Idêntico ao Anexo de Referência) */}
+              {!isExpanded && (
+                <div style={{ marginTop: '10px', fontSize: '0.76rem', color: '#8E95A5', lineHeight: '1.45' }}>
+                  {routine.days.flatMap(d => d.exercises).slice(0, 4).map(cfg => {
+                    const def = getExerciseDef(cfg.exerciseId);
+                    return `${def?.name || 'Exercício'} (${cfg.targetSets} Sets)`;
+                  }).join(', ')}
+                  {routine.days.flatMap(d => d.exercises).length > 4 ? ', etc.' : ''}
+                </div>
+              )}
+
+              {/* Ações da Rotina: EDITAR ROTINA e REMOVER ROTINA Embaixo (Mesmo Esquema do Botão de Criar Nova Rotina) */}
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '9px',
+                marginTop: '16px',
+                paddingTop: '14px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.06)'
+              }}>
+                {/* Botão EDITAR ROTINA (Esquema idêntico ao botão + CRIAR NOVA ROTINA) */}
+                <button
+                  onClick={() => handleEditRoutine(routine)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    backgroundColor: '#434750',
+                    border: 'none',
+                    borderRadius: '12px',
+                    padding: '13px 20px',
+                    color: '#FFFFFF',
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '0.88rem',
+                    fontWeight: 800,
+                    letterSpacing: '0.6px',
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    transition: 'background-color 0.2s ease',
+                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)'
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#4F5460')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#434750')}
+                >
+                  <Edit3 size={17} strokeWidth={2.5} />
+                  EDITAR ROTINA
+                </button>
+
+                {/* Botão REMOVER ROTINA Embaixo (Mesmo esquema/formato, cor sólida vermelha sem transparência) */}
+                <button
+                  onClick={() => handleDeleteRoutine(routine.id, routine.name)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    backgroundColor: '#DC2626',
+                    border: 'none',
+                    borderRadius: '12px',
+                    padding: '13px 20px',
+                    color: '#FFFFFF',
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '0.88rem',
+                    fontWeight: 800,
+                    letterSpacing: '0.6px',
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    transition: 'background-color 0.2s ease',
+                    boxShadow: '0 2px 6px rgba(220, 38, 38, 0.35)'
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#B91C1C')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#DC2626')}
+                  title="Remover rotina"
+                >
+                  <Trash2 size={17} strokeWidth={2.5} />
+                  REMOVER ROTINA
+                </button>
+              </div>
+
+              {/* Seção Expandida: Lista de Dias e Exercícios com Ícones e Descrição Muscular */}
+              {isExpanded && (
+                <div style={{
+                  marginTop: '14px',
+                  paddingTop: '12px',
+                  borderTop: '1px solid rgba(255, 255, 255, 0.05)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px'
+                }}>
+                  {routine.days.map((day, dIdx) => (
+                    <div
+                      key={day.id || dIdx}
+                      style={{
+                        backgroundColor: '#111319',
+                        borderRadius: '12px',
+                        padding: '12px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px'
+                      }}
+                    >
+                      {/* Título do Dia */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{
+                          fontFamily: 'var(--font-display)',
+                          fontSize: '0.85rem',
+                          fontWeight: 800,
+                          color: '#FFFFFF'
+                        }}>
+                          {day.name}
+                        </span>
+                        <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary)' }}>
+                          {day.exercises.length} ex • {day.cardios.length} cardio
+                        </span>
+                      </div>
+
+                      {/* Itens de Exercício com Ícones e Músculos Trabalhados */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {day.exercises.map((cfg, exIdx) => {
+                          const exDef = getExerciseDef(cfg.exerciseId);
+                          const muscleDesc = getMuscleDescription(exDef);
+
+                          return (
                             <div
-                              key={'cardio-' + cIdx}
+                              key={exIdx}
+                              onClick={() => exDef && setInspectingExercise(exDef)}
                               style={{
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '10px',
-                                padding: '8px 10px',
                                 backgroundColor: '#161922',
-                                borderRadius: '8px'
+                                borderRadius: '8px',
+                                padding: '8px 10px',
+                                cursor: 'pointer',
+                                transition: 'background 0.15s'
                               }}
+                              title="Toque para inspecionar no Mapa 2D"
                             >
+                              {/* Ícone do Exercício */}
                               <div style={{
-                                width: '28px',
-                                height: '28px',
+                                width: '32px',
+                                height: '32px',
                                 borderRadius: '6px',
-                                backgroundColor: 'rgba(0, 230, 118, 0.12)',
+                                backgroundColor: '#202431',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                color: 'var(--accent-green)',
                                 flexShrink: 0
                               }}>
-                                <CardioIcon type={c.cardioId} name={c.name} size={16} color="var(--accent-green)" />
+                                <ExerciseIcon
+                                  category={exDef?.category}
+                                  equipment={exDef?.equipment}
+                                  size={16}
+                                />
                               </div>
+
+                              {/* Nome e Descrição dos Músculos Trabalhados */}
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <span style={{
                                   display: 'block',
@@ -565,45 +498,112 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis'
                                 }}>
-                                  {c.name}
+                                  {exDef?.name || cfg.customName || 'Exercício Personalizado'}
                                 </span>
-                                <span style={{ 
-                                  display: 'block', 
-                                  fontSize: '0.68rem', 
+                                <span style={{
+                                  display: 'block',
+                                  fontSize: '0.68rem',
                                   color: 'var(--text-secondary)',
                                   marginTop: '1px',
                                   whiteSpace: 'nowrap',
                                   overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  textTransform: 'capitalize'
+                                  textOverflow: 'ellipsis'
                                 }}>
-                                  Cardio Aeróbico • Intensidade {c.intensity}
+                                  {muscleDesc}
                                 </span>
                               </div>
 
-                              {/* Configuração de Duração e Km com acento verde */}
+                              {/* Configuração de Séries x Reps */}
                               <div style={{
                                 padding: '3px 8px',
                                 borderRadius: '6px',
-                                backgroundColor: 'rgba(0, 230, 118, 0.12)',
-                                color: 'var(--accent-green)',
+                                backgroundColor: '#1E2330',
+                                color: 'var(--text-secondary)',
                                 fontSize: '0.72rem',
                                 fontWeight: 700,
                                 flexShrink: 0
                               }}>
-                                {c.durationMinutes} min{c.distanceKm ? ` • ${c.distanceKm} km` : ''}
+                                {cfg.targetSets}x{cfg.targetReps}
                               </div>
                             </div>
-                          ))}
-                        </div>
+                          );
+                        })}
+
+                        {/* Cardios do Dia com o Mesmo Layout e Design dos Músculos */}
+                        {day.cardios.map((c, cIdx) => (
+                          <div
+                            key={'cardio-' + cIdx}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '10px',
+                              padding: '8px 10px',
+                              backgroundColor: '#161922',
+                              borderRadius: '8px'
+                            }}
+                          >
+                            <div style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '6px',
+                              backgroundColor: 'rgba(0, 230, 118, 0.12)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: 'var(--accent-green)',
+                              flexShrink: 0
+                            }}>
+                              <CardioIcon type={c.cardioId} name={c.name} size={16} color="var(--accent-green)" />
+                            </div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <span style={{
+                                display: 'block',
+                                fontSize: '0.82rem',
+                                fontWeight: 700,
+                                color: '#FFFFFF',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis'
+                              }}>
+                                {c.name}
+                              </span>
+                              <span style={{
+                                display: 'block',
+                                fontSize: '0.68rem',
+                                color: 'var(--text-secondary)',
+                                marginTop: '1px',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                textTransform: 'capitalize'
+                              }}>
+                                Cardio Aeróbico • Intensidade {c.intensity}
+                              </span>
+                            </div>
+
+                            {/* Configuração de Duração e Km com acento verde */}
+                            <div style={{
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              backgroundColor: 'rgba(0, 230, 118, 0.12)',
+                              color: 'var(--accent-green)',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              flexShrink: 0
+                            }}>
+                              {c.durationMinutes} min{c.distanceKm ? ` • ${c.distanceKm} km` : ''}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       {/* 4. Botão Inferior: + IMPORTAR ROTINA (Presets / Templates) */}
       <div style={{ marginTop: '6px', marginBottom: '24px' }}>

@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import type { Routine, RoutineDay, WorkoutSession, UserProfile } from '../types';
 import { AgonStorageService } from '../services/storage';
 import { ActiveWorkoutView } from '../components/ActiveWorkoutView';
-import { 
-  Play, 
-  Plus, 
+import {
+  Play,
+  Plus,
   Dumbbell,
   Flame,
   ArrowRight
@@ -24,10 +24,10 @@ interface WorkoutTabProps {
   onNavigateToRoutines: () => void;
 }
 
-export const WorkoutTab: React.FC<WorkoutTabProps> = ({ 
-  currentUser, 
-  onWorkoutCompleted, 
-  onNavigateToRoutines 
+export const WorkoutTab: React.FC<WorkoutTabProps> = ({
+  currentUser,
+  onWorkoutCompleted,
+  onNavigateToRoutines
 }) => {
   const activeRoutine: Routine | undefined = AgonStorageService.getActiveRoutine();
   const sessions = AgonStorageService.getWorkoutSessions();
@@ -45,14 +45,14 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   const weekSessions = sessions.filter(s => new Date(s.date + 'T12:00:00') >= startOfWeek);
   const weeklyWorkoutsCount = weekSessions.length;
   const weeklyTotalSeconds = weekSessions.reduce((sum, s) => sum + s.durationSeconds, 0);
-  
+
   const weeklyHours = Math.floor(weeklyTotalSeconds / 3600);
   const weeklyMins = Math.floor((weeklyTotalSeconds % 3600) / 60);
-  const formattedWeeklyTime = weeklyHours > 0 
+  const formattedWeeklyTime = weeklyHours > 0
     ? `${weeklyHours}h ${weeklyMins}m`
     : `${weeklyMins || (weeklyWorkoutsCount > 0 ? 45 : 0)}m`;
 
-  const weeklyCargas = volumeMetrics.weeklyVolumeKg > 0 
+  const weeklyCargas = volumeMetrics.weeklyVolumeKg > 0
     ? `${volumeMetrics.weeklyVolumeKg.toLocaleString('pt-BR')}kg`
     : '0kg';
 
@@ -124,7 +124,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
             <h3 className="workouts-section-title">
               MEUS TREINOS ({routineDays.length})
             </h3>
-            <button 
+            <button
               onClick={onNavigateToRoutines}
               className="desktop-only-btn-link"
             >
@@ -139,17 +139,17 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               const cardioCount = day.cardios?.length || 0;
               const cardioMins = day.cardios?.reduce((acc, c) => acc + (c.durationMinutes || 15), 0) || 0;
               const estimatedMins = 45 + (exerciseCount * 3) + cardioMins;
-              
+
               const cleanTitle = day.name
                 .replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '')
                 .trim() || day.name;
-              
+
               const daysNames = ['Seg', 'Qua', 'Sex', 'Sáb', 'Ter', 'Qui', 'Dom'];
               const createdDay = daysNames[idx % 7];
 
               return (
-                <div 
-                  key={day.id || idx} 
+                <div
+                  key={day.id || idx}
                   onClick={() => setActiveDay(day)}
                   className="workout-item-card"
                 >
@@ -205,8 +205,8 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           {/* Card Ações Rápidas */}
           <div className="workout-quick-card">
             <h4 className="widget-card-title">Ações Rápidas</h4>
-            
-            <button 
+
+            <button
               onClick={() => {
                 if (routineDays.length > 0) {
                   setActiveDay(routineDays[0]);

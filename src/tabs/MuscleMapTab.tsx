@@ -32,7 +32,7 @@ export const MuscleMapTab: React.FC = () => {
   const totalVolumeInPeriod = trainedMuscles.reduce((sum, [_, d]) => sum + d.totalVolumeKg, 0);
 
   // Músculo mais trabalhado
-  const topMuscle = trainedMuscles.length > 0 
+  const topMuscle = trainedMuscles.length > 0
     ? [...trainedMuscles].sort((a, b) => b[1].totalVolumeKg - a[1].totalVolumeKg)[0]
     : null;
 
@@ -102,7 +102,7 @@ export const MuscleMapTab: React.FC = () => {
           <div className="muscle-groups-grid">
             {muscleEntries.map(([groupKey, data]) => {
               const name = MUSCLE_PORTUGUESE_NAMES[groupKey];
-              const pct = totalVolumeInPeriod > 0 
+              const pct = totalVolumeInPeriod > 0
                 ? Math.min(100, Math.round((data.totalVolumeKg / totalVolumeInPeriod) * 100))
                 : 0;
 
@@ -118,12 +118,12 @@ export const MuscleMapTab: React.FC = () => {
                   </div>
 
                   <div className="muscle-bar-track">
-                    <div 
-                      className="muscle-bar-fill" 
-                      style={{ 
+                    <div
+                      className="muscle-bar-fill"
+                      style={{
                         width: `${pct}%`,
                         backgroundColor: data.intensityScore >= 4 ? 'var(--accent-crimson)' : data.intensityScore >= 2 ? 'var(--accent-gold)' : 'var(--accent-blue)'
-                      }} 
+                      }}
                     />
                   </div>
                 </div>

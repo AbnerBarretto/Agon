@@ -4,15 +4,15 @@ import { AgonStorageService } from '../services/storage';
 import { ExerciseIcon } from './ExerciseIcon';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
 import { CardioIcon } from './CardioIcon';
-import { 
-  ArrowLeft, 
-  Save, 
-  Plus, 
-  Trash2, 
-  ChevronUp, 
-  ChevronDown, 
-  Search, 
-  Activity, 
+import {
+  ArrowLeft,
+  Save,
+  Plus,
+  Trash2,
+  ChevronUp,
+  ChevronDown,
+  Search,
+  Activity,
   X,
   GripVertical,
   Info,
@@ -543,7 +543,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
   // Filtro de exercícios no catálogo integrado à biblioteca anatômica 2D
   const filteredCatalog = allExercises.filter(ex => {
     const searchLower = catalogSearch.toLowerCase().trim();
-    const matchesSearch = !searchLower || 
+    const matchesSearch = !searchLower ||
       ex.name.toLowerCase().includes(searchLower) ||
       (ex.equipment && ex.equipment.toLowerCase().includes(searchLower)) ||
       ex.primaryMuscles.some(m => (MUSCLE_NAMES[m] || m).toLowerCase().includes(searchLower));
@@ -566,7 +566,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', paddingBottom: '50px' }}>
       {/* 1. Header Fixo com Botão Voltar e Salvar */}
-      <div 
+      <div
         style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -799,11 +799,11 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
 
         {/* Seção de Exercícios */}
         <div>
-          <span style={{ 
-            fontSize: '0.76rem', 
-            color: '#8E95A5', 
-            fontWeight: 800, 
-            textTransform: 'uppercase', 
+          <span style={{
+            fontSize: '0.76rem',
+            color: '#8E95A5',
+            fontWeight: 800,
+            textTransform: 'uppercase',
             letterSpacing: '0.6px',
             display: 'block',
             marginBottom: '10px'
@@ -886,11 +886,11 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                           <GripVertical size={18} />
                         </div>
 
-                        <h4 style={{ 
-                          fontFamily: 'var(--font-display)', 
-                          fontSize: '1rem', 
-                          fontWeight: 800, 
-                          color: '#FFFFFF', 
+                        <h4 style={{
+                          fontFamily: 'var(--font-display)',
+                          fontSize: '1rem',
+                          fontWeight: 800,
+                          color: '#FFFFFF',
                           margin: 0,
                           lineHeight: 1.2,
                           whiteSpace: 'nowrap',
@@ -974,11 +974,11 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                           type="button"
                           onClick={(e) => { e.stopPropagation(); promptRemoveExercise(exIdx); }}
                           title="Remover exercício"
-                          style={{ 
-                            background: 'none', 
-                            border: 'none', 
-                            color: '#DC2626', 
-                            padding: '4px', 
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#DC2626',
+                            padding: '4px',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -994,7 +994,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                     {/* Linha Abaixo do Nome: Quantidade de Séries (Cor Sólida Azul) e Descanso (Aumentado, sem card) */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '2px' }}>
                       {/* Card de Séries com Cor Sólida Azul */}
-                      <span 
+                      <span
                         style={{
                           backgroundColor: 'var(--accent-blue)',
                           color: '#FFFFFF',
@@ -1068,7 +1068,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                     </div>
 
                     {/* Linhas (Tuplas) de Séries Independentes: Quantidade equivalente a séries, e uma não afeta a outra */}
-                    <div 
+                    <div
                       draggable={false}
                       onDragStart={(e) => e.stopPropagation()}
                       style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}
@@ -1173,11 +1173,11 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
         {/* Seção de Cardio Aeróbico - Mesmo Layout e Design dos Exercícios */}
         <div style={{ marginTop: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', padding: '0 2px' }}>
-            <span style={{ 
-              fontSize: '0.76rem', 
-              color: '#8E95A5', 
-              fontWeight: 800, 
-              textTransform: 'uppercase', 
+            <span style={{
+              fontSize: '0.76rem',
+              color: '#8E95A5',
+              fontWeight: 800,
+              textTransform: 'uppercase',
               letterSpacing: '0.6px'
             }}>
               Cardio ({currentDay.cardios?.length || 0})
@@ -1205,14 +1205,14 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
 
           {/* Lista de Cardios com Mesmo Layout e Design do Treino */}
           {(!currentDay.cardios || currentDay.cardios.length === 0) ? (
-            <div 
+            <div
               onClick={() => setIsCardioCatalogOpen(true)}
-              style={{ 
-                textAlign: 'center', 
-                padding: '18px 12px', 
-                borderRadius: '10px', 
-                border: '1px dashed rgba(0, 230, 118, 0.25)', 
-                color: '#8E95A5', 
+              style={{
+                textAlign: 'center',
+                padding: '18px 12px',
+                borderRadius: '10px',
+                border: '1px dashed rgba(0, 230, 118, 0.25)',
+                color: '#8E95A5',
                 fontSize: '0.8rem',
                 cursor: 'pointer'
               }}
@@ -1247,11 +1247,11 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                       }}>
                         <CardioIcon type={c.cardioId} name={c.name} size={16} color="var(--accent-green)" />
                       </div>
-                      <h4 style={{ 
-                        fontFamily: 'var(--font-display)', 
-                        fontSize: '1rem', 
-                        fontWeight: 800, 
-                        color: '#FFFFFF', 
+                      <h4 style={{
+                        fontFamily: 'var(--font-display)',
+                        fontSize: '1rem',
+                        fontWeight: 800,
+                        color: '#FFFFFF',
                         margin: 0,
                         lineHeight: 1.2,
                         whiteSpace: 'nowrap',
@@ -1402,8 +1402,8 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
       {/* 5. DRAWER / CATÁLOGO FULL DE EXERCÍCIOS COM PREVIEW ANATÔMICO */}
       {isCatalogOpen && (
         <div className="modal-overlay" onClick={() => setIsCatalogOpen(false)}>
-          <div 
-            className="modal-content" 
+          <div
+            className="modal-content"
             onClick={(e) => e.stopPropagation()}
             style={{ maxHeight: '85vh', padding: '20px' }}
           >
@@ -1476,10 +1476,10 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                   }}
                 >
                   <Activity size={20} color="var(--accent-blue)" style={{ marginBottom: '4px' }} />
-                  <span style={{ 
-                    fontSize: '0.72rem', 
-                    fontWeight: 800, 
-                    color: !selectedAnatomicalId && catalogCategory === 'todos' ? '#FFFFFF' : '#8E95A5' 
+                  <span style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 800,
+                    color: !selectedAnatomicalId && catalogCategory === 'todos' ? '#FFFFFF' : '#8E95A5'
                   }}>
                     Todos
                   </span>
@@ -1527,9 +1527,9 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                           isSelected={isSelected}
                         />
                       </div>
-                      <span style={{ 
-                        fontSize: '0.68rem', 
-                        fontWeight: 800, 
+                      <span style={{
+                        fontSize: '0.68rem',
+                        fontWeight: 800,
                         color: isSelected ? '#FFFFFF' : '#8E95A5',
                         marginTop: '2px',
                         whiteSpace: 'nowrap',
@@ -1673,8 +1673,8 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
       {/* 6. MODAL SELETOR DE CARDIOS */}
       {isCardioCatalogOpen && (
         <div className="modal-overlay" onClick={() => setIsCardioCatalogOpen(false)}>
-          <div 
-            className="modal-content" 
+          <div
+            className="modal-content"
             onClick={(e) => e.stopPropagation()}
             style={{ maxHeight: '85vh', padding: '20px' }}
           >
