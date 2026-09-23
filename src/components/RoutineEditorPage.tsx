@@ -9,8 +9,6 @@ import {
   Save,
   Plus,
   Trash2,
-  ChevronUp,
-  ChevronDown,
   Search,
   Activity,
   X,
@@ -87,6 +85,16 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
     title: '',
     message: ''
   });
+
+  // Menu Inferior Flutuante para Ações de Remoção (Exercício, Set ou Cardio)
+  const [selectedItemMenu, setSelectedItemMenu] = useState<{
+    type: 'exercise' | 'set' | 'cardio';
+    exerciseIndex?: number;
+    exerciseName?: string;
+    setIndex?: number;
+    cardioIndex?: number;
+    cardioName?: string;
+  } | null>(null);
 
   // Estados e Handlers para Arrasta e Solta (Drag and Drop)
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
@@ -370,23 +378,6 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
       cfg.targetSets = updatedSets.length;
       exercises[exIdx] = cfg;
       day.exercises = exercises;
-      copy[activeDayIdx] = day;
-      return copy;
-    });
-  };
-
-  // Mover exercício para cima / baixo
-  const handleMoveExercise = (exIdx: number, direction: 'up' | 'down') => {
-    setDays(prev => {
-      const copy = [...prev];
-      const day = { ...copy[activeDayIdx] };
-      const list = [...day.exercises];
-      const targetIdx = direction === 'up' ? exIdx - 1 : exIdx + 1;
-      if (targetIdx < 0 || targetIdx >= list.length) return prev;
-      const temp = list[exIdx];
-      list[exIdx] = list[targetIdx];
-      list[targetIdx] = temp;
-      day.exercises = list;
       copy[activeDayIdx] = day;
       return copy;
     });
@@ -815,7 +806,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                       position: 'relative'
                     }}
                   >
-                    {/* Linha Superior: Alça/Nome e Controles (Info 2D, Setas e Excluir) */}
+                    {/* Linha Superior: Alça/Nome com clique para gerenciamento via menu inferior */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
                         {/* Alça de Arrasta e Solta para mobile/touch */}
@@ -838,108 +829,28 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                           <GripVertical size={18} />
                         </div>
 
-                        <h4 style={{
-                          fontFamily: 'var(--font-display)',
-                          fontSize: '1rem',
-                          fontWeight: 800,
-                          color: '#FFFFFF',
-                          margin: 0,
-                          lineHeight: 1.2,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
-                        }} title={def?.name || cfg.exerciseId}>
+                        <h4
+                          onClick={() => setSelectedItemMenu({
+                            type: 'exercise',
+                            exerciseIndex: exIdx,
+                            exerciseName: def?.name || cfg.exerciseId
+                          })}
+                          style={{
+                            fontFamily: 'var(--font-display)',
+                            fontSize: '1rem',
+                            fontWeight: 800,
+                            color: '#FFFFFF',
+                            margin: 0,
+                            lineHeight: 1.2,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            cursor: 'pointer'
+                          }}
+                          title="Toque para gerenciar este exercício"
+                        >
                           {exIdx + 1}. {def?.name || cfg.exerciseId}
                         </h4>
-                      </div>
-
-                      {/* Ações da Direita: Ícone I de Informação 2D, Reordenar e Excluir */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                        {/* Ícone de Informação Muscular 2D com Formato Redondo Idêntico ao Treino */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (def) setInspectingExercise(def);
-                          }}
-                          style={{
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '50%',
-                            backgroundColor: 'rgba(41, 121, 255, 0.12)',
-                            border: '1px solid rgba(41, 121, 255, 0.35)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: 'var(--accent-blue)',
-                            cursor: 'pointer',
-                            padding: 0,
-                            flexShrink: 0,
-                            transition: 'all 0.15s ease'
-                          }}
-                          title="Ver trabalho muscular e mapa anatômico 2D deste exercício"
-                        >
-                          <Info size={16} strokeWidth={2.4} />
-                        </button>
-
-                        {/* Setas de Reordenação Compactas */}
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleMoveExercise(exIdx, 'up'); }}
-                          disabled={exIdx === 0}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: exIdx === 0 ? '#3A3F4D' : '#8E95A5',
-                            cursor: exIdx === 0 ? 'not-allowed' : 'pointer',
-                            padding: '2px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                          }}
-                          title="Mover para cima"
-                        >
-                          <ChevronUp size={18} strokeWidth={2.2} />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleMoveExercise(exIdx, 'down'); }}
-                          disabled={exIdx === currentDay.exercises.length - 1}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: exIdx === currentDay.exercises.length - 1 ? '#3A3F4D' : '#8E95A5',
-                            cursor: exIdx === currentDay.exercises.length - 1 ? 'not-allowed' : 'pointer',
-                            padding: '2px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                          }}
-                          title="Mover para baixo"
-                        >
-                          <ChevronDown size={18} strokeWidth={2.2} />
-                        </button>
-
-                        {/* Botão Excluir */}
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); promptRemoveExercise(exIdx); }}
-                          title="Remover exercício"
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: '#DC2626',
-                            padding: '4px',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            marginLeft: '2px'
-                          }}
-                        >
-                          <Trash2 size={16} />
-                        </button>
                       </div>
                     </div>
 
@@ -1000,9 +911,10 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                     </div>
 
                     {/* Cabeçalho da Tabela de Séries (Idêntico ao Treino) */}
+                    {/* Cabeçalho da Tabela de Séries (3 colunas, sem botão lateral) */}
                     <div style={{
                       display: 'grid',
-                      gridTemplateColumns: '36px minmax(0, 1fr) minmax(0, 1fr) 36px',
+                      gridTemplateColumns: '44px minmax(0, 1fr) minmax(0, 1fr)',
                       gap: '8px',
                       fontSize: '0.68rem',
                       color: 'var(--text-secondary)',
@@ -1016,10 +928,9 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                       <span>SET</span>
                       <span>CARGA (KG)</span>
                       <span>REPS</span>
-                      <span></span>
                     </div>
 
-                    {/* Linhas (Tuplas) de Séries Independentes: Quantidade equivalente a séries, e uma não afeta a outra */}
+                    {/* Linhas (Tuplas) de Séries Independentes: Toque no número do set para gerenciar */}
                     <div
                       draggable={false}
                       onDragStart={(e) => e.stopPropagation()}
@@ -1030,21 +941,49 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                           key={s.setNumber || sIdx}
                           style={{
                             display: 'grid',
-                            gridTemplateColumns: '36px minmax(0, 1fr) minmax(0, 1fr) 36px',
+                            gridTemplateColumns: '44px minmax(0, 1fr) minmax(0, 1fr)',
                             gap: '8px',
                             alignItems: 'center',
                             padding: '2px 0'
                           }}
                         >
-                          <span style={{
-                            fontFamily: 'var(--font-display)',
-                            fontWeight: 800,
-                            fontSize: '0.85rem',
-                            color: 'var(--text-secondary)',
-                            textAlign: 'center'
-                          }}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedItemMenu({
+                              type: 'set',
+                              exerciseIndex: exIdx,
+                              exerciseName: def?.name || cfg.exerciseId,
+                              setIndex: sIdx
+                            })}
+                            title={`Toque para gerenciar a série ${sIdx + 1}`}
+                            style={{
+                              fontFamily: 'var(--font-display)',
+                              fontWeight: 800,
+                              fontSize: '0.85rem',
+                              color: 'var(--text-secondary)',
+                              backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                              border: '1px solid rgba(255, 255, 255, 0.08)',
+                              borderRadius: '8px',
+                              height: '36px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              transition: 'all 0.15s ease'
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.borderColor = 'var(--accent-blue)';
+                              e.currentTarget.style.color = '#FFFFFF';
+                              e.currentTarget.style.backgroundColor = 'rgba(41, 121, 255, 0.12)';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)';
+                              e.currentTarget.style.color = 'var(--text-secondary)';
+                              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
+                            }}
+                          >
                             {sIdx + 1}
-                          </span>
+                          </button>
 
                           <input
                             type="number"
@@ -1065,29 +1004,6 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                             placeholder="10"
                             title={`Repetições da série ${sIdx + 1}`}
                           />
-
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSet(exIdx, sIdx)}
-                            disabled={exerciseSets.length <= 1}
-                            title={exerciseSets.length <= 1 ? 'Mínimo de 1 série' : 'Remover esta série'}
-                            style={{
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: '8px',
-                              border: 'none',
-                              backgroundColor: 'transparent',
-                              color: exerciseSets.length <= 1 ? 'rgba(255, 255, 255, 0.1)' : '#DC2626',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              cursor: exerciseSets.length <= 1 ? 'not-allowed' : 'pointer',
-                              margin: '0 auto',
-                              transition: 'all 0.15s ease'
-                            }}
-                          >
-                            <Trash2 size={15} />
-                          </button>
                         </div>
                       ))}
                     </div>
@@ -1184,9 +1100,17 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                     borderBottom: '1px solid rgba(255, 255, 255, 0.07)'
                   }}
                 >
-                  {/* Linha Superior: Nome do Cardio no lugar de 'CARDIO AERÓBICO' + Botão Excluir */}
+                  {/* Linha Superior: Nome do Cardio com clique para gerenciar */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                    <div
+                      onClick={() => setSelectedItemMenu({
+                        type: 'cardio',
+                        cardioIndex: cIdx,
+                        cardioName: c.name
+                      })}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1, cursor: 'pointer' }}
+                      title="Toque para gerenciar este cardio"
+                    >
                       <div style={{
                         width: '28px',
                         height: '28px',
@@ -1213,25 +1137,6 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         {currentDay.exercises.length + cIdx + 1}. {c.name}
                       </h4>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveCardio(cIdx)}
-                      title="Remover cardio"
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#DC2626',
-                        cursor: 'pointer',
-                        padding: '4px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        transition: 'opacity 0.15s ease'
-                      }}
-                    >
-                      <Trash2 size={16} />
-                    </button>
                   </div>
 
                   {/* Cabeçalho da Tabela sem a coluna ATIVIDADE, distribuindo perfeitamente os conteúdos */}
@@ -1776,6 +1681,129 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
             setInspectingExercise(null);
           }}
         />
+      )}
+
+      {/* Menu Inferior Flutuante Pequeno (Localizado em cima do menu inferior) */}
+      {selectedItemMenu && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '76px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'calc(100% - 32px)',
+            maxWidth: '460px',
+            zIndex: 80,
+            backgroundColor: '#141722',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
+            borderRadius: '16px',
+            padding: '14px 16px',
+            boxShadow: '0 12px 40px rgba(0, 0, 0, 0.9), 0 0 1px rgba(255, 255, 255, 0.25)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            animation: 'slideUp 0.18s ease-out'
+          }}
+        >
+          {/* Cabeçalho do Menu com Identificação Clara e Botão Fechar */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <span style={{
+                fontSize: '0.70rem',
+                color: '#8E95A5',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.6px'
+              }}>
+                {selectedItemMenu.type === 'exercise'
+                  ? 'Exercício Selecionado'
+                  : selectedItemMenu.type === 'set'
+                    ? 'Série Selecionada'
+                    : 'Cardio Selecionado'}
+              </span>
+              <span style={{
+                fontSize: '0.96rem',
+                color: '#FFFFFF',
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}>
+                {selectedItemMenu.type === 'set'
+                  ? `Série ${(selectedItemMenu.setIndex ?? 0) + 1} • ${selectedItemMenu.exerciseName}`
+                  : selectedItemMenu.type === 'cardio'
+                    ? selectedItemMenu.cardioName
+                    : selectedItemMenu.exerciseName}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedItemMenu(null)}
+              title="Fechar menu"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#8E95A5',
+                cursor: 'pointer',
+                padding: '4px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '6px'
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = '#FFFFFF')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = '#8E95A5')}
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {/* Botão de Remover com a Mesma Formatação Sólida Vermelha do Remover Rotina */}
+          <button
+            type="button"
+            onClick={() => {
+              if (selectedItemMenu.type === 'exercise' && selectedItemMenu.exerciseIndex !== undefined) {
+                promptRemoveExercise(selectedItemMenu.exerciseIndex);
+              } else if (selectedItemMenu.type === 'set' && selectedItemMenu.exerciseIndex !== undefined && selectedItemMenu.setIndex !== undefined) {
+                handleRemoveSet(selectedItemMenu.exerciseIndex, selectedItemMenu.setIndex);
+              } else if (selectedItemMenu.type === 'cardio' && selectedItemMenu.cardioIndex !== undefined) {
+                handleRemoveCardio(selectedItemMenu.cardioIndex);
+              }
+              setSelectedItemMenu(null);
+            }}
+            style={{
+              width: '100%',
+              backgroundColor: '#DC2626',
+              border: 'none',
+              borderRadius: '12px',
+              padding: '13px 20px',
+              color: '#FFFFFF',
+              fontFamily: 'var(--font-display)',
+              fontSize: '0.88rem',
+              fontWeight: 800,
+              letterSpacing: '0.6px',
+              textTransform: 'uppercase',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              transition: 'background-color 0.2s ease',
+              boxShadow: '0 2px 6px rgba(220, 38, 38, 0.35)'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#B91C1C')}
+            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#DC2626')}
+          >
+            <Trash2 size={16} strokeWidth={2.4} />
+            {selectedItemMenu.type === 'exercise'
+              ? 'REMOVER ESTE EXERCÍCIO'
+              : selectedItemMenu.type === 'set'
+                ? `REMOVER SÉRIE ${(selectedItemMenu.setIndex ?? 0) + 1}`
+                : 'REMOVER ESTE CARDIO'}
+          </button>
+        </div>
       )}
 
       {/* Modal de Confirmações e Avisos Estilizado */}
