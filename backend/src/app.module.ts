@@ -7,6 +7,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { RoutinesModule } from './modules/routines/routines.module';
 import { WorkoutsModule } from './modules/workouts/workouts.module';
+import { HealthController } from './health.controller';
 import { GlobalHttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformResponseInterceptor } from './common/interceptors/transform.interceptor';
 
@@ -27,6 +28,7 @@ import { TransformResponseInterceptor } from './common/interceptors/transform.in
     RoutinesModule,
     WorkoutsModule
   ],
+  controllers: [HealthController],
   providers: [
     {
       provide: APP_GUARD,
