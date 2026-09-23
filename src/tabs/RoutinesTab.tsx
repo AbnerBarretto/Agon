@@ -11,7 +11,6 @@ import {
   Plus,
   Play,
   Edit3,
-  Trash2,
   ChevronDown,
   ChevronUp,
   Download,
@@ -106,34 +105,6 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
     }
   };
 
-  // Excluir rotina com confirmação e avisos estilizados
-  const handleDeleteRoutine = (routineId: string, name: string) => {
-    if (routines.length <= 1) {
-      setModalConfig({
-        isOpen: true,
-        type: 'warning',
-        title: 'Ação Não Permitida',
-        message: 'Você precisa ter pelo menos uma rotina salva no aplicativo.',
-        confirmText: 'Entendido'
-      });
-      return;
-    }
-
-    setModalConfig({
-      isOpen: true,
-      type: 'danger',
-      title: 'Excluir Rotina?',
-      message: `Deseja realmente excluir a rotina "${name}"? Todos os treinos e exercícios desta rotina serão apagados.`,
-      confirmText: 'Excluir Rotina',
-      cancelText: 'Cancelar',
-      onConfirm: () => {
-        AgonStorageService.deleteRoutine(routineId);
-        const updated = AgonStorageService.getRoutines();
-        setRoutines(updated);
-        onRoutineUpdated();
-      }
-    });
-  };
 
   // Alternar expansão de uma rotina
   const toggleRoutineExpanded = (routineId: string) => {
@@ -339,7 +310,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 </div>
               )}
 
-              {/* Ações da Rotina: EDITAR ROTINA e REMOVER ROTINA Embaixo (Mesmo Esquema do Botão de Criar Nova Rotina) */}
+              {/* Ações da Rotina: COMEÇAR ROTINA (1º, azul) e EDITAR ROTINA (2º) */}
               <div style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -348,8 +319,41 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 paddingTop: '14px',
                 borderTop: '1px solid rgba(255, 255, 255, 0.06)'
               }}>
-                {/* Botão EDITAR ROTINA (Esquema idêntico ao botão + CRIAR NOVA ROTINA) */}
+                {/* 1º (Cima): Botão COMEÇAR ROTINA (Mesmo padrão de editar rotina, porém azul do site) */}
                 <button
+                  type="button"
+                  onClick={() => handlePlayRoutine(routine)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    backgroundColor: 'var(--accent-blue)',
+                    border: 'none',
+                    borderRadius: '12px',
+                    padding: '13px 20px',
+                    color: '#FFFFFF',
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '0.88rem',
+                    fontWeight: 800,
+                    letterSpacing: '0.6px',
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 10px rgba(41, 121, 255, 0.35)'
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1E6BFF')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--accent-blue)')}
+                  title="Começar esta rotina agora"
+                >
+                  <Play size={17} fill="#FFFFFF" color="#FFFFFF" strokeWidth={2.5} />
+                  COMEÇAR ROTINA
+                </button>
+
+                {/* 2º (Baixo): Botão EDITAR ROTINA */}
+                <button
+                  type="button"
                   onClick={() => handleEditRoutine(routine)}
                   style={{
                     width: '100%',
@@ -376,37 +380,6 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 >
                   <Edit3 size={17} strokeWidth={2.5} />
                   EDITAR ROTINA
-                </button>
-
-                {/* Botão REMOVER ROTINA Embaixo (Mesmo esquema/formato, cor sólida vermelha sem transparência) */}
-                <button
-                  onClick={() => handleDeleteRoutine(routine.id, routine.name)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    backgroundColor: '#DC2626',
-                    border: 'none',
-                    borderRadius: '12px',
-                    padding: '13px 20px',
-                    color: '#FFFFFF',
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '0.88rem',
-                    fontWeight: 800,
-                    letterSpacing: '0.6px',
-                    textTransform: 'uppercase',
-                    cursor: 'pointer',
-                    transition: 'background-color 0.2s ease',
-                    boxShadow: '0 2px 6px rgba(220, 38, 38, 0.35)'
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#B91C1C')}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#DC2626')}
-                  title="Remover rotina"
-                >
-                  <Trash2 size={17} strokeWidth={2.5} />
-                  REMOVER ROTINA
                 </button>
               </div>
 
