@@ -740,7 +740,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {/* Nome do Treino Selecionado */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingBottom: '8px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)' }}>
-          <label style={{ display: 'block', fontSize: '0.70rem', color: '#8E95A5', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+          <label style={{ display: 'block', fontSize: '0.70rem', color: '#FFFFFF', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             Nome deste Treino
           </label>
           <input
@@ -762,46 +762,11 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
           />
         </div>
 
-        {/* Botão Remover Dia Abaixo do Nome do Treino com Tamanho Maior */}
-        {days.length > 1 && (
-          <button
-            type="button"
-            onClick={promptDeleteCurrentDay}
-            title="Excluir este dia de treino"
-            style={{
-              width: '100%',
-              backgroundColor: '#DC2626',
-              border: 'none',
-              borderRadius: '12px',
-              padding: '13px 20px',
-              color: '#FFFFFF',
-              fontFamily: 'var(--font-display)',
-              fontSize: '0.88rem',
-              fontWeight: 800,
-              letterSpacing: '0.6px',
-              textTransform: 'uppercase',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              cursor: 'pointer',
-              transition: 'background-color 0.2s ease',
-              boxShadow: '0 2px 6px rgba(220, 38, 38, 0.35)',
-              marginTop: '-4px'
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#B91C1C')}
-            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#DC2626')}
-          >
-            <Trash2 size={16} strokeWidth={2.4} />
-            REMOVER ESTE DIA DE TREINO
-          </button>
-        )}
-
         {/* Seção de Exercícios */}
         <div>
           <span style={{
             fontSize: '0.76rem',
-            color: '#8E95A5',
+            color: '#FFFFFF',
             fontWeight: 800,
             textTransform: 'uppercase',
             letterSpacing: '0.6px',
@@ -1351,6 +1316,41 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
             </div>
           )}
         </div>
+
+        {/* Botão Remover Este Dia de Treino (Invertido: agora no final do dia de treino) */}
+        {days.length > 1 && (
+          <button
+            type="button"
+            onClick={promptDeleteCurrentDay}
+            title="Excluir este dia de treino"
+            style={{
+              width: '100%',
+              backgroundColor: '#DC2626',
+              border: 'none',
+              borderRadius: '12px',
+              padding: '13px 20px',
+              color: '#FFFFFF',
+              fontFamily: 'var(--font-display)',
+              fontSize: '0.88rem',
+              fontWeight: 800,
+              letterSpacing: '0.6px',
+              textTransform: 'uppercase',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              transition: 'background-color 0.2s ease',
+              boxShadow: '0 2px 6px rgba(220, 38, 38, 0.35)',
+              marginTop: '20px'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#B91C1C')}
+            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#DC2626')}
+          >
+            <Trash2 size={16} strokeWidth={2.4} />
+            REMOVER ESTE DIA DE TREINO
+          </button>
+        )}
       </div>
 
       {/* Botão Remover Rotina (Cor Sólida Vermelha sem Transparência) */}
