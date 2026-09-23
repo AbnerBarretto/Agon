@@ -948,6 +948,36 @@ input[type="number"] {
   gap: 14px;
 }
 
+/* Cabeçalho Sticky do Treino Ativo (Layout Hevy / GymTrack no Padrão Agon) */
+.active-workout-header {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  background-color: #0B0C10;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin: -12px -16px 16px -16px;
+  padding: 12px 16px 14px 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+@media (min-width: 1024px) {
+  .active-workout-header {
+    margin: -32px -40px 24px -40px;
+    padding: 16px 40px 16px 40px;
+  }
+}
+
+body.active-workout-running .mobile-header,
+body.active-workout-running .desktop-topbar,
+body.active-workout-running .mobile-only-banner,
+body.active-workout-running .gymtrack-bottom-nav {
+  display: none !important;
+}
+
+body.active-workout-running .app-content-fluid {
+  padding-bottom: calc(24px + var(--safe-bottom));
+}
+
 /* Grids e Layouts Responsivos para Desktop Web */
 @media (min-width: 769px) {
   .btn-create-routine-top {

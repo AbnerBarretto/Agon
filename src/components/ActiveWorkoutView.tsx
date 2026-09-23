@@ -12,10 +12,10 @@ import {
   HeartPulse, 
   Award, 
   Scale, 
-  ArrowLeft, 
   Trash2, 
   Info,
-  X 
+  X,
+  ChevronDown 
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
@@ -82,6 +82,14 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     title: '',
     message: ''
   });
+
+  // Ativar classe para cabeçalho imersivo em tela cheia durante o treino
+  useEffect(() => {
+    document.body.classList.add('active-workout-running');
+    return () => {
+      document.body.classList.remove('active-workout-running');
+    };
+  }, []);
 
   // Menu Inferior para Ações de Exercício e Sets (Sem borda, encostando nas margens laterais e inferiores)
   const [bottomActionMenu, setBottomActionMenu] = useState<{
@@ -255,6 +263,19 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
       return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     }
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const formatDurationDisplay = (totalSec: number) => {
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    if (hrs > 0) {
+      return `${hrs}h ${String(mins).padStart(2, '0')} min`;
+    }
+    if (mins > 0) {
+      return `${mins} min ${String(secs).padStart(2, '0')}s`;
+    }
+    return `${secs}s`;
   };
 
   // Manipulação de séries: ao concluir, se estiver em placeholder, o placeholder sai e vira número real
@@ -526,75 +547,221 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
 
   return (
     <div style={{ paddingBottom: '90px' }}>
-      {/* 1. Header Fixo de Treino Ativo no Estilo GymTrack */}
-      <div 
-        style={{
-          position: 'sticky',
-          top: '0',
-          zIndex: 40,
-          backgroundColor: '#0B0C10',
-          borderBottom: '1px solid var(--border-subtle)',
-          padding: '10px 0 14px',
-          marginBottom: '18px'
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <button
-            onClick={() => {
-              setModalConfig({
-                isOpen: true,
-                type: 'danger',
-                title: 'Cancelar Treino?',
-                message: 'Deseja realmente cancelar este treino? Todas as séries registradas nesta sessão serão descartadas.',
-                confirmText: 'Sim, Cancelar',
-                cancelText: 'Continuar Treinando',
-                onConfirm: onCancel
-              });
-            }}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-secondary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              cursor: 'pointer',
-              fontSize: '0.82rem',
-              fontWeight: 600
-            }}
-          >
-            <ArrowLeft size={16} />
-            Cancelar Treino
-          </button>
+      {/* 1. Header Sticky Imersivo de Treino Ativo (Layout Hevy / GymTrack no Padrão Agon) */}
+      <div className="active-workout-header">
+        {/* Linha Superior: Chevron (Minimizar/Cancelar) + Timer de Descanso | Título Central | Botão Finalizar */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px'
+        }}>
+          {/* Esquerda: Chevron Down + Timer de Descanso */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => {
+                setModalConfig({
+                  isOpen: true,
+                  type: 'danger',
+                  title: 'Cancelar Treino?',
+                  message: 'Deseja realmente cancelar este treino? Todas as séries registradas nesta sessão serão descartadas.',
+                  confirmText: 'Sim, Cancelar',
+                  cancelText: 'Continuar Treinando',
+                  onConfirm: onCancel
+                });
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--accent-blue)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                padding: '4px',
+                borderRadius: '8px'
+              }}
+              title="Cancelar / Sair do treino"
+            >
+              <ChevronDown size={24} strokeWidth={2.5} />
+            </button>
 
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
-            {totalCardiosCount > 0 
-              ? `${completedWorkoutItems} de ${totalWorkoutItems} etapas`
-              : `${completedSetsCount} de ${totalSetsCount} séries`}
-          </span>
+            <button
+              type="button"
+              onClick={() => handleOpenManualTimer()}
+              style={{
+                background: restSecondsRemaining > 0 ? 'rgba(41, 121, 255, 0.18)' : 'none',
+                border: 'none',
+                color: restSecondsRemaining > 0 ? 'var(--accent-blue)' : '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                padding: '5px',
+                borderRadius: '8px',
+                position: 'relative'
+              }}
+              title={restSecondsRemaining > 0 ? `Descanso: ${restSecondsRemaining}s` : 'Temporizador de descanso'}
+            >
+              <Timer size={20} strokeWidth={2.2} />
+              {restSecondsRemaining > 0 && (
+                <span style={{
+                  position: 'absolute',
+                  top: '1px',
+                  right: '1px',
+                  width: '7px',
+                  height: '7px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--accent-blue)',
+                  boxShadow: '0 0 6px var(--accent-blue)'
+                }} />
+              )}
+            </button>
+          </div>
+
+          {/* Centro: Nome do Treino Atual */}
+          <div style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
+            <h3 style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1rem',
+              fontWeight: 800,
+              color: '#FFFFFF',
+              margin: 0,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              letterSpacing: '0.3px'
+            }}>
+              {routineDay.name}
+            </h3>
+          </div>
+
+          {/* Direita: Botão Finalizar */}
+          <div style={{ flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={handleOpenFinishModal}
+              style={{
+                backgroundColor: 'var(--accent-blue)',
+                color: '#FFFFFF',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '7px 16px',
+                fontFamily: 'var(--font-display)',
+                fontSize: '0.85rem',
+                fontWeight: 800,
+                letterSpacing: '0.4px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 2px 10px rgba(41, 121, 255, 0.35)'
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1E6BFF')}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--accent-blue)')}
+              title="Finalizar treino"
+            >
+              Finalizar
+            </button>
+          </div>
         </div>
 
-        {/* Barra de Progresso de Séries e Atividades */}
-        <div style={{ marginTop: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>
-            <span style={{ fontWeight: 600, color: '#FFFFFF' }}>
-              {routineDay.name.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || routineDay.name}
+        {/* Linha de Acento / Progresso do Treino */}
+        <div style={{
+          width: '100%',
+          height: '3px',
+          backgroundColor: 'rgba(255, 255, 255, 0.08)',
+          borderRadius: '2px',
+          overflow: 'hidden',
+          margin: '12px 0 12px'
+        }}>
+          <div 
+            style={{ 
+              width: `${progressPercent}%`, 
+              height: '100%', 
+              backgroundColor: 'var(--accent-blue)', 
+              borderRadius: '2px',
+              transition: 'width 0.3s ease'
+            }} 
+          />
+        </div>
+
+        {/* 3 Colunas de Métricas: Duração | Volume | Séries */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gap: '12px',
+          textAlign: 'left'
+        }}>
+          {/* 1. Duração */}
+          <div>
+            <span style={{
+              display: 'block',
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              marginBottom: '2px',
+              letterSpacing: '0.2px'
+            }}>
+              Duração
             </span>
-            <span>
-              {totalCardiosCount > 0 
-                ? `${completedWorkoutItems} de ${totalWorkoutItems} etapas (${Math.round(progressPercent)}%)`
-                : `${completedSetsCount} de ${totalSetsCount} séries (${Math.round(progressPercent)}%)`}
+            <span style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.02rem',
+              fontWeight: 800,
+              color: '#FFFFFF',
+              whiteSpace: 'nowrap'
+            }}>
+              {formatDurationDisplay(secondsElapsed)}
             </span>
           </div>
-          <div style={{ width: '100%', height: '5px', backgroundColor: '#1C1F28', borderRadius: '4px', overflow: 'hidden' }}>
-            <div 
-              style={{ 
-                width: `${progressPercent}%`, 
-                height: '100%', 
-                backgroundColor: 'var(--accent-blue)', 
-                transition: 'width 0.3s ease'
-              }} 
-            />
+
+          {/* 2. Volume */}
+          <div>
+            <span style={{
+              display: 'block',
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              marginBottom: '2px',
+              letterSpacing: '0.2px'
+            }}>
+              Volume
+            </span>
+            <span style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.02rem',
+              fontWeight: 800,
+              color: '#FFFFFF',
+              whiteSpace: 'nowrap'
+            }}>
+              {calculateTotalVolume() > 0 ? `${calculateTotalVolume().toLocaleString('pt-BR')} kg` : '0 kg'}
+            </span>
+          </div>
+
+          {/* 3. Séries */}
+          <div>
+            <span style={{
+              display: 'block',
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              marginBottom: '2px',
+              letterSpacing: '0.2px'
+            }}>
+              Séries
+            </span>
+            <span style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.02rem',
+              fontWeight: 800,
+              color: '#FFFFFF',
+              whiteSpace: 'nowrap'
+            }}>
+              {completedSetsCount}
+              <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, marginLeft: '3px' }}>
+                /{totalSetsCount}
+              </span>
+            </span>
           </div>
         </div>
       </div>
