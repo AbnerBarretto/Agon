@@ -253,12 +253,6 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                       ~{estimatedMins} min
                     </span>
                   </div>
-
-                  {routine.description && (
-                    <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                      {routine.description}
-                    </p>
-                  )}
                 </div>
 
                 {/* Botões do Topo: Play Circular e Chevron de Expandir */}
