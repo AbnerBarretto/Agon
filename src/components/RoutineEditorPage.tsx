@@ -764,40 +764,52 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
 
         {/* Seção de Exercícios */}
         <div>
-          <span style={{
-            fontSize: '0.76rem',
-            color: '#FFFFFF',
-            fontWeight: 800,
-            textTransform: 'uppercase',
-            letterSpacing: '0.6px',
-            display: 'block',
-            marginBottom: '10px'
-          }}>
-            Exercícios ({currentDay.exercises.length})
-          </span>
-
-          {/* Botão + ADICIONAR EXERCÍCIO Centralizado Abaixo de Exercícios, Formato Treino Rápido */}
-          <button
-            type="button"
-            onClick={() => setIsCatalogOpen(true)}
-            className="btn-quick-workout"
-            style={{
-              width: '100%',
-              marginBottom: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px'
-            }}
-          >
-            <Plus size={18} strokeWidth={2.5} />
-            ADICIONAR EXERCÍCIO
-          </button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+            <span style={{
+              fontSize: '0.76rem',
+              color: '#FFFFFF',
+              fontWeight: 800,
+              textTransform: 'uppercase',
+              letterSpacing: '0.6px'
+            }}>
+              Exercícios ({currentDay.exercises.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsCatalogOpen(true)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--accent-blue)',
+                fontFamily: 'var(--font-display)',
+                fontSize: '0.80rem',
+                fontWeight: 800,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer'
+              }}
+            >
+              <Plus size={15} />
+              Adicionar Exercício
+            </button>
+          </div>
 
           {/* Lista Limpa de Exercícios com Reordenação por Setas Grandes na Direita e Arrasta e Solta */}
           {currentDay.exercises.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '32px 10px', color: '#6C7280', fontSize: '0.84rem' }}>
-              Nenhum exercício neste dia ainda. Toque em "ADICIONAR EXERCÍCIO" para começar.
+            <div
+              onClick={() => setIsCatalogOpen(true)}
+              style={{
+                textAlign: 'center',
+                padding: '24px 12px',
+                borderRadius: '10px',
+                border: '1px dashed rgba(41, 121, 255, 0.25)',
+                color: '#8E95A5',
+                fontSize: '0.82rem',
+                cursor: 'pointer'
+              }}
+            >
+              Toque para adicionar o primeiro exercício deste treino
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
