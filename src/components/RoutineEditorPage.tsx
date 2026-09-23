@@ -57,7 +57,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
   const allExercises = AgonStorageService.getAllExercises();
 
   const [routineName, setRoutineName] = useState(initialRoutine?.name || '');
-  const [routineDesc, setRoutineDesc] = useState(initialRoutine?.description || '');
+  const routineDesc = initialRoutine?.description || '';
   const [days, setDays] = useState<RoutineDay[]>(() => {
     if (initialRoutine && initialRoutine.days.length > 0) {
       return JSON.parse(JSON.stringify(initialRoutine.days));
@@ -625,55 +625,30 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
         </button>
       </div>
 
-      {/* 2. Informações da Rotina: Design Limpo sem Caixas Pesadas */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div>
-          <label style={{ display: 'block', fontSize: '0.74rem', color: '#8E95A5', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '6px' }}>
-            Nome da Rotina
-          </label>
-          <input
-            type="text"
-            value={routineName}
-            onChange={(e) => setRoutineName(e.target.value)}
-            placeholder="Ex: ABC Hipertrofia, Push Pull Legs..."
-            style={{
-              width: '100%',
-              backgroundColor: '#141720',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: '12px',
-              color: '#FFFFFF',
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.05rem',
-              fontWeight: 800,
-              padding: '12px 14px',
-              outline: 'none',
-              boxSizing: 'border-box'
-            }}
-          />
-        </div>
-
-        <div>
-          <label style={{ display: 'block', fontSize: '0.74rem', color: '#8E95A5', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '6px' }}>
-            Descrição ou Objetivo (Opcional)
-          </label>
-          <input
-            type="text"
-            value={routineDesc}
-            onChange={(e) => setRoutineDesc(e.target.value)}
-            placeholder="Ex: Foco em hipertrofia e força progressiva"
-            style={{
-              width: '100%',
-              backgroundColor: '#141720',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: '12px',
-              color: 'var(--text-secondary)',
-              fontSize: '0.86rem',
-              padding: '10px 14px',
-              outline: 'none',
-              boxSizing: 'border-box'
-            }}
-          />
-        </div>
+      {/* 2. Informações da Rotina: Apenas Nome da Rotina */}
+      <div>
+        <label style={{ display: 'block', fontSize: '0.74rem', color: '#FFFFFF', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '6px' }}>
+          Nome da Rotina
+        </label>
+        <input
+          type="text"
+          value={routineName}
+          onChange={(e) => setRoutineName(e.target.value)}
+          placeholder="Ex: ABC Hipertrofia, Push Pull Legs..."
+          style={{
+            width: '100%',
+            backgroundColor: '#141720',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: '12px',
+            color: '#FFFFFF',
+            fontFamily: 'var(--font-display)',
+            fontSize: '1.05rem',
+            fontWeight: 800,
+            padding: '12px 14px',
+            outline: 'none',
+            boxSizing: 'border-box'
+          }}
+        />
       </div>
 
       {/* 3. Seletor de Dias de Treino (Pills Limpos sem Caixas Aninhadas) */}
