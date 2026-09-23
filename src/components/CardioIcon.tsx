@@ -1,6 +1,5 @@
 import React from 'react';
-import runningPng from '../assets/running.png';
-import bicyclePng from '../assets/bicycle.png';
+import { Bike } from 'lucide-react';
 
 interface CardioIconProps {
   type?: string;
@@ -17,54 +16,46 @@ export const CardioIcon: React.FC<CardioIconProps> = ({
 }) => {
   const norm = `${type} ${name}`.toLowerCase();
 
-  // Helper para renderizar PNGs do Flaticon monocromáticos preservando a cor configurada (verde #00E676)
-  const renderPngMask = (src: string, label: string) => (
-    <span
-      role="img"
-      aria-label={label}
-      style={{
-        display: 'inline-block',
-        width: `${size}px`,
-        height: `${size}px`,
-        backgroundColor: color,
-        WebkitMaskImage: `url(${src})`,
-        maskImage: `url(${src})`,
-        WebkitMaskSize: 'contain',
-        maskSize: 'contain',
-        WebkitMaskRepeat: 'no-repeat',
-        maskRepeat: 'no-repeat',
-        WebkitMaskPosition: 'center',
-        maskPosition: 'center',
-        verticalAlign: 'middle',
-        flexShrink: 0
-      }}
-    />
-  );
-
-  // 1. Corrida / Esteira / Caminhada (Flaticon running.png)
+  // 1. Corrida / Esteira / Caminhada (SVG de Corredor com anatomia e movimento vetorizado)
   if (norm.includes('esteira') || norm.includes('corr') || norm.includes('run') || norm.includes('caminh') || norm.includes('trot')) {
-    return renderPngMask(runningPng, 'Corrida');
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        role="img"
+        aria-label="Corrida"
+      >
+        <circle cx="15" cy="4" r="2" fill={color} />
+        <path d="M4 20l2-3 4-4 4 3 3 5" />
+        <path d="M10 13l2-5" />
+        <path d="M6 9l4 1 2-2 4 2.5 2-2" />
+      </svg>
+    );
   }
 
-  // 2. Bicicleta Ergométrica / Ciclismo (Flaticon bicycle.png)
+  // 2. Bicicleta Ergométrica / Ciclismo (SVG Vetorial de Bicicleta)
   if (norm.includes('bici') || norm.includes('bike') || norm.includes('cicl') || norm.includes('pedal')) {
-    return renderPngMask(bicyclePng, 'Bicicleta');
+    return <Bike size={size} color={color} strokeWidth={2.2} />;
   }
 
-  // 3. Simulador de Escada / Stairmaster (Flaticon Stairs Climber)
+  // 3. Simulador de Escada / Stairmaster (SVG Escada)
   if (norm.includes('escada') || norm.includes('stair') || norm.includes('degrau') || norm.includes('step')) {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        {/* Degraus da Escada */}
         <path d="M4 20h4v-4h4v-4h4V8h4" />
-        {/* Atleta subindo */}
         <circle cx="10" cy="5" r="1.8" fill={color} />
         <path d="M7 13l2.5-4 2.5 1 2-2.5" />
       </svg>
     );
   }
 
-  // 4. Elíptico / Transport (Flaticon Elliptical Trainer)
+  // 4. Elíptico / Transport (SVG Elíptico)
   if (norm.includes('elip') || norm.includes('transport')) {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -76,7 +67,7 @@ export const CardioIcon: React.FC<CardioIconProps> = ({
     );
   }
 
-  // 5. Remo Seco / Rowing Machine (Flaticon Rowing)
+  // 5. Remo Seco / Rowing Machine (SVG Remo)
   if (norm.includes('remo') || norm.includes('row')) {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -88,7 +79,7 @@ export const CardioIcon: React.FC<CardioIconProps> = ({
     );
   }
 
-  // 6. Pular Corda (Flaticon Jump Rope)
+  // 6. Pular Corda (SVG Corda)
   if (norm.includes('corda') || norm.includes('jump') || norm.includes('rope')) {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -101,7 +92,7 @@ export const CardioIcon: React.FC<CardioIconProps> = ({
     );
   }
 
-  // 7. Geral / Outros Atividades Aeróbicas (Flaticon Heart Rate / Pulse)
+  // 7. Geral / Outras Atividades Aeróbicas (SVG Frequência Cardíaca / Pulso)
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />

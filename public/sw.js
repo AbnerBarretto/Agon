@@ -8,9 +8,7 @@ const STATIC_ASSETS = [
   '/favicon.ico',
   '/app-icon.png',
   '/app-icon-192.png',
-  '/app-icon-512.png',
-  '/bicycle.png',
-  '/running.png'
+  '/app-icon-512.png'
 ];
 
 // Install: Cache essential shell assets
