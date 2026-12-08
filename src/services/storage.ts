@@ -2,6 +2,7 @@ import type {
   UserProfile, 
   Routine, 
   WorkoutSession, 
+  WorkoutSetRecord,
   ExerciseDefinition, 
   CardioDefinition, 
   MuscleGroup, 
@@ -12,17 +13,8 @@ import {
   PRELOADED_CARDIOS, 
   PRELOADED_ROUTINE_TEMPLATES 
 } from '../data/exerciseCatalog';
-import { hashPassword } from '../utils/cryptoUtils';
-
-export type StorageChangeEvent =
-  | { type: 'ROUTINE_SAVED'; routine: Routine }
-  | { type: 'ROUTINE_DELETED'; routineId: string }
-  | { type: 'WORKOUT_SAVED'; session: WorkoutSession }
-  | { type: 'BODYWEIGHT_LOGGED'; weightKg: number; date: string }
-  | { type: 'CUSTOM_EXERCISE_ADDED'; exercise: ExerciseDefinition }
-  | { type: 'CUSTOM_CARDIO_ADDED'; cardio: CardioDefinition };
-
-export type StorageChangeListener = (event: StorageChangeEvent) => void;
+import { AgonIndexedDB } from './indexedDb';
+import { AgonCloudSync } from './supabaseClient';
 
 const STORAGE_KEYS = {
   CURRENT_USER: 'agon_current_user',
@@ -32,9 +24,10 @@ const STORAGE_KEYS = {
   CUSTOM_CARDIOS: 'agon_custom_cardios',
   WORKOUT_SESSIONS: 'agon_workout_sessions',
   BODYWEIGHT_LOGS: 'agon_bodyweight_logs',
-  EXERCISE_HISTORY: 'agon_exercise_history',
-  CARDIO_HISTORY: 'agon_cardio_history'
+  THEME: 'agon_theme_mode'
 };
+
+export type ThemeMode = 'light' | 'dark';
 
 // Helper para calcular o número da semana ISO (Segunda a Domingo)
 export function getISOWeekNumber(d: Date): { week: number; year: number } {
@@ -64,43 +57,154 @@ export function formatDateKey(d: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+// Formatar data relativa legível (ex: "Hoje", "Ontem", "24/10")
+export function formatRelativeDate(dateStr?: string): string {
+  if (!dateStr) return 'Ainda não realizado';
+  const todayKey = formatDateKey(new Date());
+  if (dateStr === todayKey) return 'Treinado hoje';
+
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (dateStr === formatDateKey(yesterday)) return 'Treinado ontem';
+
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    return `Último: ${parts[2]}/${parts[1]}`;
+  }
+  return dateStr;
+}
+
 export class AgonStorageService {
-  // --- GERENCIAMENTO DE EVENTOS REATIVOS (AUTOSAVE) ---
-  private static listeners: Set<StorageChangeListener> = new Set();
+  private static isHydrated = false;
 
-  static subscribe(listener: StorageChangeListener): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+  // --- TEMA (LIGHT / DARK) ---
+  static getTheme(): ThemeMode {
+    const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+    if (saved === 'dark' || saved === 'light') return saved;
+    return 'light';
   }
 
-  private static notify(event: StorageChangeEvent) {
-    this.listeners.forEach(fn => {
-      try {
-        fn(event);
-      } catch (err) {
-        console.error('Storage listener error:', err);
-      }
-    });
+  static setTheme(theme: ThemeMode) {
+    localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    document.documentElement.setAttribute('data-theme', theme);
+    void AgonIndexedDB.setMeta('theme', theme);
   }
 
-  // --- INICIALIZAÇÃO ---
+  static applySavedTheme() {
+    const theme = this.getTheme();
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  // --- INICIALIZAÇÃO & HIDRATAÇÃO (INDEXEDDB + SUPABASE) ---
   static initializeDefaults() {
+    this.applySavedTheme();
     if (!localStorage.getItem(STORAGE_KEYS.ROUTINES)) {
       localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(PRELOADED_ROUTINE_TEMPLATES));
+      void AgonIndexedDB.putAll('routines', PRELOADED_ROUTINE_TEMPLATES);
     }
-    // Remove qualquer mock antigo de demonstração ('local-athlete') para obrigar login real
-    const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
-    if (raw) {
-      try {
-        const user = JSON.parse(raw);
-        if (user?.id === 'local-athlete') {
-          localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
-        }
-      } catch {
-        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+  }
+
+  static async hydrateFromDatabase(onHydrated?: () => void): Promise<void> {
+    if (this.isHydrated) return;
+    this.isHydrated = true;
+
+    try {
+      // 1. Hidratar do IndexedDB nativo caso exista dados salvos lá
+      const [idbRoutines, idbSessions, idbBw, idbCustomEx, idbCustomCardios, idbUser, idbTheme] = await Promise.all([
+        AgonIndexedDB.getAll<Routine>('routines'),
+        AgonIndexedDB.getAll<WorkoutSession>('sessions'),
+        AgonIndexedDB.getAll<{ date: string; weightKg: number }>('bodyweight'),
+        AgonIndexedDB.getAll<ExerciseDefinition>('custom_exercises'),
+        AgonIndexedDB.getAll<CardioDefinition>('custom_cardios'),
+        AgonIndexedDB.getMeta<UserProfile>('currentUser'),
+        AgonIndexedDB.getMeta<ThemeMode>('theme')
+      ]);
+
+      if (idbTheme === 'light' || idbTheme === 'dark') {
+        localStorage.setItem(STORAGE_KEYS.THEME, idbTheme);
+        document.documentElement.setAttribute('data-theme', idbTheme);
       }
+
+      if (idbRoutines.length > 0) {
+        localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(idbRoutines));
+      } else {
+        await AgonIndexedDB.putAll('routines', this.getRoutines());
+      }
+
+      if (idbSessions.length > 0) {
+        idbSessions.sort((a, b) => new Date(b.startTime || b.date).getTime() - new Date(a.startTime || a.date).getTime());
+        localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(idbSessions));
+      } else {
+        const localSessions = this.getWorkoutSessions();
+        if (localSessions.length > 0) await AgonIndexedDB.putAll('sessions', localSessions);
+      }
+
+      if (idbBw.length > 0) {
+        idbBw.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(idbBw));
+      } else {
+        const localBw = this.getBodyweightLogs();
+        if (localBw.length > 0) await AgonIndexedDB.putAll('bodyweight', localBw);
+      }
+
+      if (idbCustomEx.length > 0) {
+        localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(idbCustomEx));
+      }
+      if (idbCustomCardios.length > 0) {
+        localStorage.setItem(STORAGE_KEYS.CUSTOM_CARDIOS, JSON.stringify(idbCustomCardios));
+      }
+
+      if (idbUser && !this.getCurrentUser()) {
+        localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(idbUser));
+      }
+
+      // 2. Sincronizar com Supabase Cloud se configurado
+      const currentUser = this.getCurrentUser();
+      if (currentUser && AgonCloudSync.isConfigured()) {
+        const remote = await AgonCloudSync.pullAllUserData(currentUser.id);
+        if (remote) {
+          if (remote.routines && remote.routines.length > 0) {
+            localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(remote.routines));
+            await AgonIndexedDB.putAll('routines', remote.routines);
+          }
+          if (remote.sessions && remote.sessions.length > 0) {
+            localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(remote.sessions));
+            await AgonIndexedDB.putAll('sessions', remote.sessions);
+          }
+          if (remote.bodyweightLogs && remote.bodyweightLogs.length > 0) {
+            localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(remote.bodyweightLogs));
+            await AgonIndexedDB.putAll('bodyweight', remote.bodyweightLogs);
+          }
+        }
+      }
+
+      if (onHydrated) onHydrated();
+    } catch {
+      // Continua funcionando com cache local
+    }
+  }
+
+  static async syncAllToCloud(): Promise<boolean> {
+    const user = this.getCurrentUser();
+    if (!user || !AgonCloudSync.isConfigured()) return false;
+
+    try {
+      await AgonCloudSync.pushUserProfile(user);
+      const routines = this.getRoutines();
+      for (const r of routines) {
+        await AgonCloudSync.pushRoutine(user.id, r);
+      }
+      const sessions = this.getWorkoutSessions();
+      for (const s of sessions) {
+        await AgonCloudSync.pushWorkoutSession(s);
+      }
+      const bwLogs = this.getBodyweightLogs();
+      for (const b of bwLogs) {
+        await AgonCloudSync.pushBodyweight(user.id, b.date, b.weightKg);
+      }
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -109,12 +213,7 @@ export class AgonStorageService {
     const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
     if (!raw) return null;
     try {
-      const user = JSON.parse(raw);
-      if (!user || user.id === 'local-athlete') {
-        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
-        return null;
-      }
-      return user;
+      return JSON.parse(raw);
     } catch {
       return null;
     }
@@ -122,14 +221,15 @@ export class AgonStorageService {
 
   static setCurrentUser(user: UserProfile) {
     localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(user));
+    void AgonIndexedDB.setMeta('currentUser', user);
+    void AgonCloudSync.pushUserProfile(user);
   }
 
-  static async registerUser(name: string, email: string, passwordPlainOrHash: string, autoLogin: boolean = false): Promise<UserProfile> {
+  static registerUser(name: string, email: string, passwordHash: string): UserProfile {
     const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
     const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
 
-    const cleanEmail = email.trim().toLowerCase();
-    const existing = users.find(u => u.email.toLowerCase() === cleanEmail);
+    const existing = users.find(u => u.email.toLowerCase() === email.toLowerCase());
     if (existing) {
       throw new Error('Já existe uma conta cadastrada com este e-mail.');
     }
@@ -137,8 +237,8 @@ export class AgonStorageService {
     const { week, year } = getISOWeekNumber(new Date());
     const newUser: UserProfile = {
       id: 'usr_' + Date.now(),
-      email: cleanEmail,
-      name: name.trim(),
+      email: email.toLowerCase(),
+      name,
       currentStreakDays: 0,
       highestStreakDays: 0,
       missesThisWeek: 0,
@@ -147,40 +247,50 @@ export class AgonStorageService {
       createdAt: new Date().toISOString()
     };
 
-    // Aplica hash criptográfico seguro (SHA-256 com salt) se ainda não for um hash
-    const passwordHash = passwordPlainOrHash.startsWith('agon_') || passwordPlainOrHash.length === 64
-      ? passwordPlainOrHash
-      : await hashPassword(passwordPlainOrHash);
-
-    users.push({ ...newUser, passwordHash });
+    const userWithAuth = { ...newUser, passwordHash };
+    users.push(userWithAuth);
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-    if (autoLogin) {
-      this.setCurrentUser(newUser);
-    }
+    void AgonIndexedDB.put('users', userWithAuth);
+    void AgonCloudSync.pushUserProfile(newUser, passwordHash);
+    this.setCurrentUser(newUser);
     return newUser;
   }
 
-  static async loginUser(email: string, passwordPlain: string): Promise<UserProfile> {
+  static async loginUserAsync(email: string, passwordHash: string): Promise<UserProfile> {
     const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
     const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
 
-    const cleanEmail = email.trim().toLowerCase();
-    const hashed = await hashPassword(passwordPlain);
-
-    // Permite login com senha criptografada (e compatibilidade retroativa temporária)
-    const found = users.find(u => 
-      u.email.toLowerCase() === cleanEmail && 
-      (u.passwordHash === hashed || u.passwordHash === passwordPlain)
-    );
-
-    if (!found) {
-      throw new Error('E-mail ou senha incorretos.');
+    const found = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash);
+    if (found) {
+      const { passwordHash: _, ...profile } = found;
+      this.setCurrentUser(profile);
+      return profile;
     }
 
-    // Se a senha estiver em texto claro herdada, atualiza para o hash criptografado
-    if (found.passwordHash === passwordPlain) {
-      found.passwordHash = hashed;
-      localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+    // Se não encontrou localmente, tenta buscar na nuvem (Supabase)
+    if (AgonCloudSync.isConfigured()) {
+      const remoteProfile = await AgonCloudSync.fetchUserProfileByEmail(email, passwordHash);
+      if (remoteProfile) {
+        const userWithAuth = { ...remoteProfile, passwordHash };
+        users.push(userWithAuth);
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+        void AgonIndexedDB.put('users', userWithAuth);
+        this.setCurrentUser(remoteProfile);
+        await this.hydrateFromDatabase();
+        return remoteProfile;
+      }
+    }
+
+    throw new Error('Conta não encontrada. Se for seu primeiro acesso aqui, clique em "Criar conta".');
+  }
+
+  static loginUser(email: string, passwordHash: string): UserProfile {
+    const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
+    const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
+
+    const found = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash);
+    if (!found) {
+      throw new Error('E-mail ou senha incorretos.');
     }
 
     const { passwordHash: _, ...profile } = found;
@@ -190,6 +300,7 @@ export class AgonStorageService {
 
   static logoutUser() {
     localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+    void AgonIndexedDB.setMeta('currentUser', null);
   }
 
   // --- ROTINAS ---
@@ -215,7 +326,12 @@ export class AgonStorageService {
       routines.push(routine);
     }
     localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
-    this.notify({ type: 'ROUTINE_SAVED', routine });
+    void AgonIndexedDB.putAll('routines', routines);
+
+    const user = this.getCurrentUser();
+    if (user) {
+      void AgonCloudSync.pushRoutine(user.id, routine);
+    }
     return routines;
   }
 
@@ -225,9 +341,13 @@ export class AgonStorageService {
       isActive: r.id === routineId
     }));
     localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
-    const active = routines.find(r => r.id === routineId);
-    if (active) {
-      this.notify({ type: 'ROUTINE_SAVED', routine: active });
+    void AgonIndexedDB.putAll('routines', routines);
+
+    const user = this.getCurrentUser();
+    if (user) {
+      for (const r of routines) {
+        void AgonCloudSync.pushRoutine(user.id, r);
+      }
     }
   }
 
@@ -242,7 +362,8 @@ export class AgonStorageService {
       routines[0].isActive = true;
     }
     localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
-    this.notify({ type: 'ROUTINE_DELETED', routineId });
+    void AgonIndexedDB.putAll('routines', routines);
+    void AgonCloudSync.deleteRoutineRemote(routineId);
     return routines;
   }
 
@@ -263,7 +384,12 @@ export class AgonStorageService {
     };
     custom.push(newEx);
     localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(custom));
-    this.notify({ type: 'CUSTOM_EXERCISE_ADDED', exercise: newEx });
+    void AgonIndexedDB.put('custom_exercises', newEx);
+
+    const user = this.getCurrentUser();
+    if (user) {
+      void AgonCloudSync.pushCustomExercise(user.id, newEx);
+    }
     return newEx;
   }
 
@@ -283,11 +409,11 @@ export class AgonStorageService {
     };
     custom.push(newCardio);
     localStorage.setItem(STORAGE_KEYS.CUSTOM_CARDIOS, JSON.stringify(custom));
-    this.notify({ type: 'CUSTOM_CARDIO_ADDED', cardio: newCardio });
+    void AgonIndexedDB.put('custom_cardios', newCardio);
     return newCardio;
   }
 
-  // --- SESSÕES DE TREINO & HISTÓRICO ---
+  // --- SESSÕES DE TREINO, MEMÓRIA DE CARGAS & HISTÓRICO ---
   static getWorkoutSessions(): WorkoutSession[] {
     const raw = localStorage.getItem(STORAGE_KEYS.WORKOUT_SESSIONS);
     if (!raw) return [];
@@ -298,10 +424,53 @@ export class AgonStorageService {
     }
   }
 
+  // Busca a última performance real de um exercício (Memória Automática de Carga)
+  static getLastExercisePerformance(exerciseId: string): {
+    date: string;
+    sets: WorkoutSetRecord[];
+    bestWeightKg: number;
+    bestReps: number;
+  } | null {
+    const sessions = this.getWorkoutSessions();
+    for (const session of sessions) {
+      const foundEx = session.exercises.find(e => e.exerciseId === exerciseId);
+      if (foundEx && foundEx.sets.length > 0) {
+        const completedSets = foundEx.sets.filter(s => s.completed);
+        const setsToUse = completedSets.length > 0 ? completedSets : foundEx.sets;
+        let bestWeightKg = 0;
+        let bestReps = 0;
+        for (const s of setsToUse) {
+          if (s.weightKg > bestWeightKg || (s.weightKg === bestWeightKg && s.reps > bestReps)) {
+            bestWeightKg = s.weightKg;
+            bestReps = s.reps;
+          }
+        }
+        return {
+          date: session.date,
+          sets: setsToUse,
+          bestWeightKg,
+          bestReps
+        };
+      }
+    }
+    return null;
+  }
+
+  // Busca a última sessão realizada de um dia específico da rotina
+  static getLastDaySession(routineDayId: string, dayName?: string): WorkoutSession | null {
+    const sessions = this.getWorkoutSessions();
+    return sessions.find(s =>
+      s.routineDayId === routineDayId ||
+      (dayName && s.dayName.toLowerCase() === dayName.toLowerCase())
+    ) || null;
+  }
+
   static saveWorkoutSession(session: WorkoutSession): WorkoutSession {
     const sessions = this.getWorkoutSessions();
     sessions.unshift(session); // mais recente primeiro
     localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(sessions));
+    void AgonIndexedDB.put('sessions', session);
+    void AgonCloudSync.pushWorkoutSession(session);
 
     // Atualizar Streak do usuário
     this.updateStreakAfterWorkout(session.date);
@@ -311,151 +480,7 @@ export class AgonStorageService {
       this.logBodyweight(session.userBodyweightKg, session.date);
     }
 
-    // Atualizar histórico de exercícios e cardios para servir como novos placeholders
-    if (session.exercises) {
-      session.exercises.forEach(ex => {
-        const completedSets = ex.sets.filter(s => s.completed && (s.weightKg > 0 || s.reps > 0));
-        if (completedSets.length > 0) {
-          const sets = completedSets.map(s => ({ weightKg: s.weightKg, reps: s.reps }));
-          const lastSet = sets[sets.length - 1];
-          this.recordExercisePerformance(ex.exerciseId, {
-            exerciseId: ex.exerciseId,
-            lastWeightKg: lastSet.weightKg,
-            lastReps: lastSet.reps,
-            sets,
-            lastCompletedAt: session.date
-          });
-        }
-      });
-    }
-
-    if (session.cardios) {
-      session.cardios.forEach(c => {
-        if (c.completed) {
-          this.recordCardioPerformance(c.cardioId, c.durationMinutes, c.distanceKm || 0);
-        }
-      });
-    }
-
-    this.notify({ type: 'WORKOUT_SAVED', session });
     return session;
-  }
-
-  // --- HISTÓRICO DE PERFORMANCE PARA PLACEHOLDERS ---
-  static getExerciseHistory(exerciseId: string, exerciseName?: string): { exerciseId: string; lastWeightKg: number; lastReps: number; sets: Array<{ weightKg: number; reps: number }>; lastCompletedAt: string } | null {
-    const raw = localStorage.getItem(STORAGE_KEYS.EXERCISE_HISTORY);
-    if (raw) {
-      try {
-        const map = JSON.parse(raw);
-        if (map[exerciseId]) return map[exerciseId];
-        if (exerciseName) {
-          const found = Object.values(map).find((r: any) => r.exerciseId === exerciseId);
-          if (found) return found as any;
-        }
-      } catch {}
-    }
-
-    // Fallback: buscar em sessões finalizadas anteriores
-    const sessions = this.getWorkoutSessions();
-    for (const session of sessions) {
-      if (session.exercises) {
-        const match = session.exercises.find(e => 
-          e.exerciseId === exerciseId || 
-          (exerciseName && e.exerciseName.toLowerCase() === exerciseName.toLowerCase())
-        );
-        if (match) {
-          const completedSets = match.sets.filter(s => s.completed && (s.weightKg > 0 || s.reps > 0));
-          if (completedSets.length > 0) {
-            const sets = completedSets.map(s => ({ weightKg: s.weightKg, reps: s.reps }));
-            const lastSet = sets[sets.length - 1];
-            const record = {
-              exerciseId,
-              lastWeightKg: lastSet.weightKg,
-              lastReps: lastSet.reps,
-              sets,
-              lastCompletedAt: session.date
-            };
-            this.recordExercisePerformance(exerciseId, record);
-            return record;
-          }
-        }
-      }
-    }
-
-    return null;
-  }
-
-  static recordExercisePerformance(exerciseId: string, record: { exerciseId: string; lastWeightKg: number; lastReps: number; sets: Array<{ weightKg: number; reps: number }>; lastCompletedAt: string }) {
-    const raw = localStorage.getItem(STORAGE_KEYS.EXERCISE_HISTORY);
-    const map = raw ? JSON.parse(raw) : {};
-    map[exerciseId] = record;
-    localStorage.setItem(STORAGE_KEYS.EXERCISE_HISTORY, JSON.stringify(map));
-  }
-
-  static recordCompletedSet(exerciseId: string, setNumber: number, weightKg: number, reps: number) {
-    const raw = localStorage.getItem(STORAGE_KEYS.EXERCISE_HISTORY);
-    const map = raw ? JSON.parse(raw) : {};
-    const existing = map[exerciseId] || {
-      exerciseId,
-      lastWeightKg: weightKg,
-      lastReps: reps,
-      sets: [],
-      lastCompletedAt: new Date().toISOString()
-    };
-
-    const sets = existing.sets ? [...existing.sets] : [];
-    sets[setNumber - 1] = { weightKg, reps };
-
-    existing.lastWeightKg = weightKg;
-    existing.lastReps = reps;
-    existing.sets = sets;
-    existing.lastCompletedAt = new Date().toISOString();
-
-    map[exerciseId] = existing;
-    localStorage.setItem(STORAGE_KEYS.EXERCISE_HISTORY, JSON.stringify(map));
-  }
-
-  static getCardioHistory(cardioId: string, cardioName?: string): { cardioId: string; lastMinutes: number; lastDistanceKm: number; lastCompletedAt: string } | null {
-    const raw = localStorage.getItem(STORAGE_KEYS.CARDIO_HISTORY);
-    if (raw) {
-      try {
-        const map = JSON.parse(raw);
-        if (map[cardioId]) return map[cardioId];
-      } catch {}
-    }
-
-    const sessions = this.getWorkoutSessions();
-    for (const session of sessions) {
-      if (session.cardios) {
-        const match = session.cardios.find(c =>
-          c.cardioId === cardioId ||
-          (cardioName && c.name.toLowerCase() === cardioName.toLowerCase())
-        );
-        if (match && match.completed) {
-          const record = {
-            cardioId,
-            lastMinutes: match.durationMinutes || 0,
-            lastDistanceKm: match.distanceKm || 0,
-            lastCompletedAt: session.date
-          };
-          this.recordCardioPerformance(cardioId, record.lastMinutes, record.lastDistanceKm);
-          return record;
-        }
-      }
-    }
-    return null;
-  }
-
-  static recordCardioPerformance(cardioId: string, minutes: number, distanceKm: number) {
-    const raw = localStorage.getItem(STORAGE_KEYS.CARDIO_HISTORY);
-    const map = raw ? JSON.parse(raw) : {};
-    map[cardioId] = {
-      cardioId,
-      lastMinutes: minutes,
-      lastDistanceKm: distanceKm,
-      lastCompletedAt: new Date().toISOString()
-    };
-    localStorage.setItem(STORAGE_KEYS.CARDIO_HISTORY, JSON.stringify(map));
   }
 
   // --- GAMIFICAÇÃO & STREAK (Regra de até 2 faltas por semana) ---
@@ -466,9 +491,7 @@ export class AgonStorageService {
     const workoutDate = new Date(workoutDateKey + 'T12:00:00');
     const { week: workoutWeek, year: workoutYear } = getISOWeekNumber(workoutDate);
 
-    // Verificar se virou a semana desde a última atualização
     if (user.currentWeekNumber !== workoutWeek || user.currentYear !== workoutYear) {
-      // Se na semana anterior o usuário teve mais de 2 faltas (ou treinou menos de 5 dias), o streak zera
       if (user.missesThisWeek > 2) {
         user.currentStreakDays = 0;
       }
@@ -477,7 +500,6 @@ export class AgonStorageService {
       user.currentYear = workoutYear;
     }
 
-    // Se já treinou hoje, não incrementa o streak duas vezes no mesmo dia
     if (user.lastWorkoutDate !== workoutDateKey) {
       user.currentStreakDays += 1;
       if (user.currentStreakDays > user.highestStreakDays) {
@@ -489,11 +511,10 @@ export class AgonStorageService {
     this.setCurrentUser(user);
   }
 
-  // Calcular status do streak e escudos de folga para a semana atual
   static getStreakStatus(): {
     currentStreakDays: number;
     highestStreakDays: number;
-    shieldsRemaining: number; // 2 - missesThisWeek (max 2)
+    shieldsRemaining: number;
     missesThisWeek: number;
     daysTrainedThisWeek: number;
     weekDaysStatus: { dayName: string; dateKey: string; trained: boolean; isToday: boolean; isPast: boolean }[];
@@ -530,7 +551,6 @@ export class AgonStorageService {
       });
     }
 
-    // Dias passados na semana que não foram treinados = faltas acumuladas
     const pastDaysWithoutWorkout = weekDaysStatus.filter(d => d.isPast && !d.trained).length;
     const misses = Math.min(pastDaysWithoutWorkout, 7);
     const shieldsRemaining = Math.max(0, 2 - misses);
@@ -559,7 +579,12 @@ export class AgonStorageService {
 
     logs.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(logs));
-    this.notify({ type: 'BODYWEIGHT_LOGGED', weightKg, date: dateKey });
+    void AgonIndexedDB.put('bodyweight', { date: dateKey, weightKg });
+
+    const user = this.getCurrentUser();
+    if (user) {
+      void AgonCloudSync.pushBodyweight(user.id, dateKey, weightKg);
+    }
   }
 
   static getBodyweightLogs(): { date: string; weightKg: number }[] {
@@ -567,7 +592,7 @@ export class AgonStorageService {
     return raw ? JSON.parse(raw) : [];
   }
 
-  // --- CÁLCULO DE TONELAGEM & MÉTRICAS (Diária, Semanal, Mensal) ---
+  // --- CÁLCULO REAL DE TONELAGEM & MÉTRICAS (Sem mocks!) ---
   static getVolumeMetrics(): {
     dailyVolumeKg: number;
     weeklyVolumeKg: number;
@@ -580,8 +605,8 @@ export class AgonStorageService {
     const sessions = this.getWorkoutSessions();
     const now = new Date();
     const todayKey = formatDateKey(now);
-    const startOfWeek = getStartOfWeek(now);
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfCurrentWeek = getStartOfWeek(now);
+    const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
     let dailyVolumeKg = 0;
     let weeklyVolumeKg = 0;
@@ -589,12 +614,34 @@ export class AgonStorageService {
     let totalAllTimeVolumeKg = 0;
 
     const dailyMap = new Map<string, number>();
-
-    // Inicializar os últimos 7 dias com 0
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
       dailyMap.set(formatDateKey(d), 0);
+    }
+
+    // Semanas reais (últimas 4 semanas)
+    const weekRanges: { label: string; start: Date; end: Date; volumeKg: number }[] = [];
+    for (let w = 3; w >= 0; w--) {
+      const start = new Date(startOfCurrentWeek);
+      start.setDate(start.getDate() - w * 7);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 7);
+      const label = w === 0 ? 'Atual' : w === 1 ? 'Passada' : `-${w} sem`;
+      weekRanges.push({ label, start, end, volumeKg: 0 });
+    }
+
+    // Meses reais (últimos 4 meses)
+    const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const monthBuckets: { key: string; monthLabel: string; volumeKg: number }[] = [];
+    for (let m = 3; m >= 0; m--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - m, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      monthBuckets.push({
+        key,
+        monthLabel: monthNames[d.getMonth()],
+        volumeKg: 0
+      });
     }
 
     for (const session of sessions) {
@@ -605,15 +652,27 @@ export class AgonStorageService {
       if (session.date === todayKey) {
         dailyVolumeKg += vol;
       }
-      if (sDate >= startOfWeek) {
+      if (sDate >= startOfCurrentWeek) {
         weeklyVolumeKg += vol;
       }
-      if (sDate >= startOfMonth) {
+      if (sDate >= startOfCurrentMonth) {
         monthlyVolumeKg += vol;
       }
 
       if (dailyMap.has(session.date)) {
         dailyMap.set(session.date, (dailyMap.get(session.date) || 0) + vol);
+      }
+
+      for (const wr of weekRanges) {
+        if (sDate >= wr.start && sDate < wr.end) {
+          wr.volumeKg += vol;
+        }
+      }
+
+      const monthKey = session.date.slice(0, 7);
+      const mb = monthBuckets.find(b => b.key === monthKey);
+      if (mb) {
+        mb.volumeKg += vol;
       }
     }
 
@@ -626,21 +685,15 @@ export class AgonStorageService {
       };
     });
 
-    // Semanas recentes (últimas 4 semanas)
-    const recentWeeklyTrends = [
-      { weekLabel: 'Sem -3', volumeKg: 0 },
-      { weekLabel: 'Sem -2', volumeKg: 0 },
-      { weekLabel: 'Semana Passada', volumeKg: 0 },
-      { weekLabel: 'Esta Semana', volumeKg: weeklyVolumeKg }
-    ];
+    const recentWeeklyTrends = weekRanges.map(w => ({
+      weekLabel: w.label,
+      volumeKg: w.volumeKg
+    }));
 
-    // Meses recentes (últimos 3 meses)
-    const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-    const recentMonthlyTrends = [
-      { monthLabel: monthNames[(now.getMonth() - 2 + 12) % 12], volumeKg: 0 },
-      { monthLabel: monthNames[(now.getMonth() - 1 + 12) % 12], volumeKg: 0 },
-      { monthLabel: monthNames[now.getMonth()], volumeKg: monthlyVolumeKg }
-    ];
+    const recentMonthlyTrends = monthBuckets.map(m => ({
+      monthLabel: m.monthLabel,
+      volumeKg: m.volumeKg
+    }));
 
     return {
       dailyVolumeKg,
@@ -706,7 +759,6 @@ export class AgonStorageService {
       }
     }
 
-    // Calcular score de intensidade normalizado (0 a 1) para o heatmap
     let maxSets = 1;
     for (const key in result) {
       const m = result[key as MuscleGroup];
@@ -724,7 +776,7 @@ export class AgonStorageService {
   // --- EXPORTAÇÃO E IMPORTAÇÃO DE BACKUP ---
   static exportDataJSON(): string {
     const data = {
-      version: '1.0.0',
+      version: '2.0.0',
       exportedAt: new Date().toISOString(),
       user: this.getCurrentUser(),
       routines: this.getRoutines(),
@@ -740,9 +792,19 @@ export class AgonStorageService {
     try {
       const data = JSON.parse(jsonStr);
       if (data.user) this.setCurrentUser(data.user);
-      if (data.routines) localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(data.routines));
-      if (data.workoutSessions) localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(data.workoutSessions));
-      if (data.bodyweightLogs) localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(data.bodyweightLogs));
+      if (data.routines) {
+        localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(data.routines));
+        void AgonIndexedDB.putAll('routines', data.routines);
+      }
+      if (data.workoutSessions) {
+        localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(data.workoutSessions));
+        void AgonIndexedDB.putAll('sessions', data.workoutSessions);
+      }
+      if (data.bodyweightLogs) {
+        localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(data.bodyweightLogs));
+        void AgonIndexedDB.putAll('bodyweight', data.bodyweightLogs);
+      }
+      void this.syncAllToCloud();
       return true;
     } catch (e) {
       console.error('Falha ao importar backup:', e);

@@ -1,22 +1,8 @@
 import React, { useState } from 'react';
 import type { Routine, RoutineDay, WorkoutSession, UserProfile } from '../types';
-import { AgonStorageService } from '../services/storage';
+import { AgonStorageService, formatRelativeDate } from '../services/storage';
 import { ActiveWorkoutView } from '../components/ActiveWorkoutView';
-import {
-  Play,
-  Plus,
-  Dumbbell,
-  Flame,
-  ArrowRight
-} from 'lucide-react';
-import { CardioIcon } from '../components/CardioIcon';
-
-const MuscleFlexIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M7 16a4 4 0 0 1 4-4h3a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3h-3a4 4 0 0 1-4-4z" />
-    <path d="M12 8a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3h-2" />
-  </svg>
-);
+import { Play, Plus, ArrowUpRight, Check } from 'lucide-react';
 
 interface WorkoutTabProps {
   currentUser: UserProfile;
@@ -24,17 +10,16 @@ interface WorkoutTabProps {
   onNavigateToRoutines: () => void;
 }
 
-export const WorkoutTab: React.FC<WorkoutTabProps> = ({
-  currentUser,
-  onWorkoutCompleted,
-  onNavigateToRoutines
+export const WorkoutTab: React.FC<WorkoutTabProps> = ({ 
+  currentUser, 
+  onWorkoutCompleted, 
+  onNavigateToRoutines 
 }) => {
   const activeRoutine: Routine | undefined = AgonStorageService.getActiveRoutine();
   const sessions = AgonStorageService.getWorkoutSessions();
   const volumeMetrics = AgonStorageService.getVolumeMetrics();
   const streakStatus = AgonStorageService.getStreakStatus();
 
-  // Calcular treinos da semana e tempo da semana
   const now = new Date();
   const startOfWeek = new Date(now);
   const day = startOfWeek.getDay();
@@ -45,18 +30,17 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   const weekSessions = sessions.filter(s => new Date(s.date + 'T12:00:00') >= startOfWeek);
   const weeklyWorkoutsCount = weekSessions.length;
   const weeklyTotalSeconds = weekSessions.reduce((sum, s) => sum + s.durationSeconds, 0);
-
+  
   const weeklyHours = Math.floor(weeklyTotalSeconds / 3600);
   const weeklyMins = Math.floor((weeklyTotalSeconds % 3600) / 60);
-  const formattedWeeklyTime = weeklyHours > 0
+  const formattedWeeklyTime = weeklyHours > 0 
     ? `${weeklyHours}h ${weeklyMins}m`
-    : `${weeklyMins || (weeklyWorkoutsCount > 0 ? 45 : 0)}m`;
+    : `${weeklyMins}m`;
 
-  const weeklyCargas = volumeMetrics.weeklyVolumeKg > 0
-    ? `${volumeMetrics.weeklyVolumeKg.toLocaleString('pt-BR')}kg`
-    : '0kg';
+  const weeklyCargas = volumeMetrics.weeklyVolumeKg > 0 
+    ? `${volumeMetrics.weeklyVolumeKg.toLocaleString('pt-BR')} kg`
+    : '0 kg';
 
-  // Treino ativo
   const [activeDay, setActiveDay] = useState<RoutineDay | null>(null);
 
   if (activeDay && activeRoutine) {
@@ -73,185 +57,282 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
     );
   }
 
-  // Lista de dias da rotina ativa
   const routineDays = activeRoutine?.days || [];
 
+  // Descobrir qual é o próximo treino sugerido com base no último treino feito
+  const getSuggestedDayIndex = (): number => {
+    if (routineDays.length === 0) return 0;
+    const lastSession = sessions[0];
+    if (!lastSession) return 0;
+    const lastIdx = routineDays.findIndex(
+      d => d.id === lastSession.routineDayId || d.name === lastSession.dayName
+    );
+    if (lastIdx >= 0) {
+      return (lastIdx + 1) % routineDays.length;
+    }
+    return 0;
+  };
+
+  const suggestedIdx = getSuggestedDayIndex();
+  const suggestedDay = routineDays[suggestedIdx];
+
+  const cleanDayName = (rawName: string) =>
+    rawName.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || rawName;
+
   return (
-    <div className="workout-tab-container">
-      {/* 1. SEÇÃO DE SAUDAÇÃO E RESUMO DA SEMANA */}
-      <section className="weekly-summary-section">
-        <div className="greeting-header">
-          <h1 className="greeting-title">
-            Olá, {currentUser.name.split(' ')[0]}! 🔥
-          </h1>
-          <p className="greeting-subtitle">
-            Seu desempenho e consistência nesta semana:
-          </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+      {/* 1. Cabeçalho Direto e Resumo Semanal */}
+      <section>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '20px' }}>
+          <div>
+            <h1 className="page-title">
+              Olá, {currentUser.name.split(' ')[0]}
+            </h1>
+            <p className="page-subtitle">
+              {streakStatus.currentStreakDays > 0
+                ? `${streakStatus.currentStreakDays} ${streakStatus.currentStreakDays === 1 ? 'dia' : 'dias'} de sequência ativa`
+                : 'Pronto para o treino de hoje'}
+            </p>
+          </div>
+          {activeRoutine && (
+            <button
+              onClick={onNavigateToRoutines}
+              className="btn-ghost"
+              style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+            >
+              <span>{activeRoutine.name}</span>
+              <ArrowUpRight size={14} />
+            </button>
+          )}
         </div>
 
-        <div className="weekly-stats-grid">
-          {/* Treinos */}
-          <div className="weekly-stat-col">
-            <span className="weekly-stat-label">Treinos</span>
-            <span className="weekly-stat-value">{weeklyWorkoutsCount} <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 400 }}>/ 5 meta</span></span>
+        {/* Barra minimalista dos 7 dias da semana */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(7, 1fr)',
+          gap: '6px',
+          marginBottom: '24px'
+        }}>
+          {streakStatus.weekDaysStatus.map((wd) => (
+            <div
+              key={wd.dateKey}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '10px 4px',
+                borderRadius: '12px',
+                backgroundColor: wd.trained
+                  ? 'var(--accent-primary)'
+                  : wd.isToday
+                    ? 'var(--bg-surface)'
+                    : 'transparent',
+                color: wd.trained ? 'var(--accent-contrast)' : 'var(--text-primary)'
+              }}
+            >
+              <span style={{
+                fontSize: '0.7rem',
+                fontWeight: 600,
+                opacity: wd.trained ? 0.85 : wd.isToday ? 1 : 0.5
+              }}>
+                {wd.dayName}
+              </span>
+              <div style={{
+                width: '20px',
+                height: '20px',
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '0.75rem',
+                fontWeight: 700
+              }}>
+                {wd.trained ? (
+                  <Check size={14} strokeWidth={3} />
+                ) : (
+                  <span style={{
+                    width: wd.isToday ? '6px' : '4px',
+                    height: wd.isToday ? '6px' : '4px',
+                    borderRadius: '50%',
+                    backgroundColor: wd.isToday ? 'var(--text-primary)' : 'var(--text-muted)'
+                  }} />
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Métricas da Semana em Tipografia Tabular Limpa */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gap: '12px',
+          paddingTop: '16px',
+          borderTop: '1px solid var(--divider)'
+        }}>
+          <div>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
+              Treinos na semana
+            </span>
+            <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+              {weeklyWorkoutsCount}
+            </span>
           </div>
 
-          {/* Tempo */}
-          <div className="weekly-stat-col">
-            <span className="weekly-stat-label">Tempo</span>
-            <span className="weekly-stat-value">{formattedWeeklyTime}</span>
+          <div>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
+              Tempo ativo
+            </span>
+            <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+              {formattedWeeklyTime}
+            </span>
           </div>
 
-          {/* Cargas */}
-          <div className="weekly-stat-col">
-            <span className="weekly-stat-label">Cargas</span>
-            <span className="weekly-stat-value">{weeklyCargas}</span>
-          </div>
-
-          {/* Ofensiva (Visível em telas médias e desktop) */}
-          <div className="weekly-stat-col desktop-stat-col">
-            <span className="weekly-stat-label">Ofensiva</span>
-            <span className="weekly-stat-value" style={{ color: 'var(--accent-lime)' }}>{streakStatus.currentStreakDays} dias</span>
+          <div>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
+              Volume semanal
+            </span>
+            <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+              {weeklyCargas}
+            </span>
           </div>
         </div>
       </section>
 
-      {/* 2. LAYOUT DASHBOARD: Meus Treinos + Widgets no Desktop */}
-      <div className="workout-dashboard-split">
-        {/* Coluna Principal: MEUS TREINOS */}
-        <section className="workout-main-column">
-          <div className="workouts-section-header">
-            <h3 className="workouts-section-title">
-              MEUS TREINOS ({routineDays.length})
-            </h3>
-            <button
-              onClick={onNavigateToRoutines}
-              className="desktop-only-btn-link"
-            >
-              <span>Gerenciar Rotinas</span>
-              <ArrowRight size={14} />
+      {/* 2. Destaque: Próximo Treino Sugerido */}
+      {suggestedDay ? (
+        <section>
+          <span className="section-label">Próximo treino sugerido</span>
+          <div
+            onClick={() => setActiveDay(suggestedDay)}
+            style={{
+              backgroundColor: 'var(--accent-primary)',
+              color: 'var(--accent-contrast)',
+              borderRadius: '20px',
+              padding: '22px',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              transition: 'transform 0.15s ease'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+              <div>
+                <span style={{ fontSize: '0.76rem', opacity: 0.7, fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                  Dia {suggestedIdx + 1} • {suggestedDay.exercises.length} exercícios
+                </span>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.45rem', fontWeight: 800, letterSpacing: '-0.3px', lineHeight: 1.2 }}>
+                  {cleanDayName(suggestedDay.name)}
+                </h2>
+              </div>
+              <div style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '50%',
+                backgroundColor: 'var(--accent-contrast)',
+                color: 'var(--accent-primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem', opacity: 0.8 }}>
+              <span>
+                {formatRelativeDate(AgonStorageService.getLastDaySession(suggestedDay.id, suggestedDay.name)?.date)}
+              </span>
+              <span style={{ fontWeight: 600 }}>Toque para iniciar →</span>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="surface-block" style={{ textAlign: 'center', padding: '32px 20px' }}>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: '16px', fontSize: '0.92rem' }}>
+            Você ainda não tem dias configurados na sua rotina ativa.
+          </p>
+          <button onClick={onNavigateToRoutines} className="btn-primary">
+            <Plus size={18} />
+            <span>Criar primeira rotina</span>
+          </button>
+        </section>
+      )}
+
+      {/* 3. Todos os Dias da Rotina Ativa (Lista Limpa sem poluição) */}
+      {routineDays.length > 0 && (
+        <section>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <span className="section-label" style={{ margin: 0 }}>
+              Todos os treinos da ficha ({routineDays.length})
+            </span>
+            <button onClick={onNavigateToRoutines} className="btn-ghost" style={{ fontSize: '0.8rem', padding: '4px 8px' }}>
+              Editar ficha
             </button>
           </div>
 
-          <div className="workout-cards-list">
-            {routineDays.map((day, idx) => {
-              const exerciseCount = day.exercises.length;
-              const cardioCount = day.cardios?.length || 0;
-              const cardioMins = day.cardios?.reduce((acc, c) => acc + (c.durationMinutes || 15), 0) || 0;
-              const estimatedMins = 45 + (exerciseCount * 3) + cardioMins;
-
-              const cleanTitle = day.name
-                .replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '')
-                .trim() || day.name;
-
-              const daysNames = ['Seg', 'Qua', 'Sex', 'Sáb', 'Ter', 'Qui', 'Dom'];
-              const createdDay = daysNames[idx % 7];
+          <div className="clean-list">
+            {routineDays.map((dayItem, idx) => {
+              const exerciseCount = dayItem.exercises.length;
+              const lastSession = AgonStorageService.getLastDaySession(dayItem.id, dayItem.name);
+              const lastDurationMins = lastSession
+                ? Math.max(1, Math.round(lastSession.durationSeconds / 60))
+                : null;
 
               return (
                 <div
-                  key={day.id || idx}
-                  onClick={() => setActiveDay(day)}
-                  className="workout-item-card"
+                  key={dayItem.id || idx}
+                  className="clean-list-item"
+                  onClick={() => setActiveDay(dayItem)}
+                  style={{ cursor: 'pointer' }}
                 >
-                  <div className="workout-card-left">
-                    <h4 className="workout-card-title">
-                      {idx + 1}. {cleanTitle}
-                    </h4>
-                    <span className="workout-card-subtitle">
-                      {createdDay} • ~{estimatedMins} min • {exerciseCount} Exercícios
-                      {cardioCount > 0 && ` • ${cardioCount} Cardio`}
-                    </span>
-
-                    {/* Ícones de Músculos e Cardio */}
-                    <div className="workout-card-icons">
-                      <Dumbbell size={16} color="#7E8594" strokeWidth={2} />
-                      <MuscleFlexIcon size={16} />
-                      {cardioCount > 0 && (
-                        <CardioIcon type={day.cardios?.[0]?.cardioId} name={day.cardios?.[0]?.name} size={16} color="var(--accent-green)" />
-                      )}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span className="tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                        0{idx + 1}
+                      </span>
+                      <h4 style={{
+                        fontFamily: 'var(--font-display)',
+                        fontSize: '1.05rem',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}>
+                        {cleanDayName(dayItem.name)}
+                      </h4>
                     </div>
+
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                      {exerciseCount} {exerciseCount === 1 ? 'exercício' : 'exercícios'}
+                      {' • '}
+                      {formatRelativeDate(lastSession?.date)}
+                      {lastDurationMins ? ` (${lastDurationMins} min)` : ''}
+                    </span>
                   </div>
 
-                  {/* Botão Circular Play */}
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setActiveDay(day);
+                      setActiveDay(dayItem);
                     }}
-                    className="btn-play-circle"
-                    title="Iniciar este treino agora"
+                    className="icon-btn"
+                    title="Iniciar treino"
+                    aria-label={`Iniciar ${cleanDayName(dayItem.name)}`}
                   >
-                    <Play size={15} fill="#B0B8C8" color="#B0B8C8" style={{ marginLeft: '2px' }} />
+                    <Play size={15} fill="currentColor" style={{ marginLeft: '2px' }} />
                   </button>
                 </div>
               );
             })}
           </div>
-
-          {/* Botão Criar Rotina (Visível apenas em Mobile no final da lista) */}
-          <div className="mobile-only-action">
-            <button
-              onClick={onNavigateToRoutines}
-              className="btn-outline-create"
-            >
-              <Plus size={18} />
-              Criar Nova Rotina
-            </button>
-          </div>
         </section>
-
-        {/* Coluna Lateral de Widgets (Desktop: Lateral Direita / Mobile: Topo/Botão) */}
-        <aside className="workout-widgets-column">
-          {/* Card Ações Rápidas */}
-          <div className="workout-quick-card">
-            <h4 className="widget-card-title">Ações Rápidas</h4>
-
-            <button
-              onClick={() => {
-                if (routineDays.length > 0) {
-                  setActiveDay(routineDays[0]);
-                } else {
-                  onNavigateToRoutines();
-                }
-              }}
-              className="btn-quick-workout"
-            >
-              <Plus size={18} strokeWidth={2.5} />
-              TREINO RÁPIDO
-            </button>
-
-            <button
-              onClick={onNavigateToRoutines}
-              className="btn-outline-create desktop-only-btn"
-            >
-              <Plus size={16} />
-              Criar Nova Rotina
-            </button>
-          </div>
-
-          {/* Card Gamificação & Foco (Desktop) */}
-          <div className="workout-streak-card desktop-only-widget">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#232733', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Flame size={22} color="var(--accent-lime)" />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 800, letterSpacing: '0.5px' }}>
-                  Foco & Consistência
-                </span>
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 800, color: '#FFFFFF' }}>
-                  {streakStatus.currentStreakDays} {streakStatus.currentStreakDays === 1 ? 'dia ativo' : 'dias ativos'}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5, background: 'rgba(255,255,255,0.03)', padding: '10px 12px', borderRadius: '8px' }}>
-              💡 <strong>Dica Elite:</strong> O registro contínuo de cargas ativa os cálculos de hipertrofia e fadiga no Mapa 2D.
-            </div>
-          </div>
-        </aside>
-      </div>
+      )}
     </div>
   );
 };
-

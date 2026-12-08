@@ -3,18 +3,18 @@ import type { Routine, RoutineDay, ExerciseDefinition, MuscleGroup } from '../ty
 import { AgonStorageService } from '../services/storage';
 import { PRELOADED_ROUTINE_TEMPLATES } from '../data/exerciseCatalog';
 import { RoutineEditorPage } from '../components/RoutineEditorPage';
-import { ExerciseIcon } from '../components/ExerciseIcon';
 import { ExerciseMuscleModal } from '../components/ExerciseMuscleModal';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
-import { CardioIcon } from '../components/CardioIcon';
-import {
-  Plus,
-  Play,
-  Edit3,
-  ChevronDown,
-  ChevronUp,
-  Download,
-  Clock
+import { 
+  Plus, 
+  Play, 
+  Edit3, 
+  Trash2, 
+  ChevronDown, 
+  ChevronUp, 
+  Download, 
+  Check,
+  X
 } from 'lucide-react';
 
 interface RoutinesTabProps {
@@ -23,7 +23,7 @@ interface RoutinesTabProps {
 }
 
 const MUSCLE_NAMES: Record<MuscleGroup, string> = {
-  chest: 'Peitoral Maior',
+  chest: 'Peitoral',
   front_delts: 'Deltoide Anterior',
   side_delts: 'Deltoide Lateral',
   rear_delts: 'Deltoide Posterior',
@@ -33,80 +33,96 @@ const MUSCLE_NAMES: Record<MuscleGroup, string> = {
   abs: 'Abdômen',
   obliques: 'Oblíquos',
   traps: 'Trapézio',
-  lats: 'Dorsais',
+  lats: 'Costas',
   lower_back: 'Lombar',
   glutes: 'Glúteos',
   quads: 'Quadríceps',
-  hamstrings: 'Posterior de Coxa',
+  hamstrings: 'Posterior',
   calves: 'Panturrilhas'
 };
 
-export const RoutinesTab: React.FC<RoutinesTabProps> = ({
+export const RoutinesTab: React.FC<RoutinesTabProps> = ({ 
   onRoutineUpdated,
-  onStartRoutineDay
+  onStartRoutineDay 
 }) => {
   const [routines, setRoutines] = useState<Routine[]>(() => AgonStorageService.getRoutines());
   const allExercises = AgonStorageService.getAllExercises();
 
-  // Modo de visualização: 'list' ou 'editor' (Página completa em vez de pop-up)
   const [viewMode, setViewMode] = useState<'list' | 'editor'>('list');
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
-
-  // Expansão de rotinas individuais (iniciam colapsadas como na referência visual)
   const [expandedRoutineIds, setExpandedRoutineIds] = useState<Record<string, boolean>>({});
-
-  // Modal para inspecionar anatomia 2D do exercício
   const [inspectingExercise, setInspectingExercise] = useState<ExerciseDefinition | null>(null);
-
-  // Modal de importação de templates
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  // Modal customizado para avisos e confirmações elegantes
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,
     title: '',
     message: ''
   });
 
-  // Helper para buscar definição
   const getExerciseDef = (id: string): ExerciseDefinition | undefined => {
     return allExercises.find(e => e.id === id);
   };
 
-  // Helper para gerar descrição amigável dos músculos trabalhados
   const getMuscleDescription = (def?: ExerciseDefinition): string => {
     if (!def) return 'Musculatura geral';
     const primary = def.primaryMuscles.map(m => MUSCLE_NAMES[m] || m);
-    const secondary = def.secondaryMuscles ? def.secondaryMuscles.map(m => MUSCLE_NAMES[m] || m) : [];
-    const combined = [...primary, ...secondary];
-    return combined.slice(0, 3).join(' • ');
+    return primary.slice(0, 2).join(' • ');
   };
 
-  // Abrir editor para criar nova rotina
   const handleCreateNewRoutine = () => {
     setEditingRoutine(null);
     setViewMode('editor');
   };
 
-  // Abrir editor para editar rotina existente
   const handleEditRoutine = (routine: Routine) => {
     setEditingRoutine(routine);
     setViewMode('editor');
   };
 
+  const handleSetActive = (routine: Routine) => {
+    AgonStorageService.setActiveRoutine(routine.id);
+    setRoutines(AgonStorageService.getRoutines());
+    onRoutineUpdated();
+  };
 
-  // Iniciar treino da rotina
-  const handlePlayRoutine = (routine: Routine) => {
+  const handlePlayRoutine = (routine: Routine, day?: RoutineDay) => {
     AgonStorageService.setActiveRoutine(routine.id);
     setRoutines(AgonStorageService.getRoutines());
     onRoutineUpdated();
     if (onStartRoutineDay) {
-      onStartRoutineDay(routine, routine.days[0]);
+      onStartRoutineDay(routine, day || routine.days[0]);
     }
   };
 
+  const handleDeleteRoutine = (routineId: string, name: string) => {
+    if (routines.length <= 1) {
+      setModalConfig({
+        isOpen: true,
+        type: 'warning',
+        title: 'Mantenha ao menos uma rotina',
+        message: 'Crie outra ficha antes de remover a única rotina ativa.',
+        confirmText: 'Entendi'
+      });
+      return;
+    }
 
-  // Alternar expansão de uma rotina
+    setModalConfig({
+      isOpen: true,
+      type: 'danger',
+      title: 'Excluir rotina?',
+      message: `A ficha "${name}" e seus dias configurados serão removidos.`,
+      confirmText: 'Excluir rotina',
+      cancelText: 'Cancelar',
+      onConfirm: () => {
+        AgonStorageService.deleteRoutine(routineId);
+        const updated = AgonStorageService.getRoutines();
+        setRoutines(updated);
+        onRoutineUpdated();
+      }
+    });
+  };
+
   const toggleRoutineExpanded = (routineId: string) => {
     setExpandedRoutineIds(prev => ({
       ...prev,
@@ -114,12 +130,11 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
     }));
   };
 
-  // Importar rotina pré-definida
   const handleImportTemplate = (template: Routine) => {
     const newRoutine: Routine = {
       ...template,
       id: 'routine_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
-      name: `${template.name} (Cópia)`,
+      name: template.name,
       isActive: false,
       createdAt: new Date().toISOString()
     };
@@ -127,17 +142,8 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
     setRoutines(AgonStorageService.getRoutines());
     setIsImportModalOpen(false);
     onRoutineUpdated();
-
-    setModalConfig({
-      isOpen: true,
-      type: 'success',
-      title: 'Rotina Adicionada!',
-      message: `A rotina "${newRoutine.name}" foi importada com sucesso para suas rotinas.`,
-      confirmText: 'Continuar'
-    });
   };
 
-  // Se o usuário estiver criando ou editando, renderiza a página completa (sem pop-up!)
   if (viewMode === 'editor') {
     return (
       <RoutineEditorPage
@@ -159,399 +165,194 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* 1. Header Idêntico ao Anexo: MINHAS ROTINAS + Botão Cinza Sólido + SUAS ROTINAS SALVAS */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '4px' }}>
-        <h2 style={{
-          fontFamily: 'var(--font-display)',
-          fontSize: '1.35rem',
-          fontWeight: 800,
-          color: '#FFFFFF',
-          textAlign: 'left',
-          margin: 0,
-          letterSpacing: '0.4px'
-        }}>
-          MINHAS ROTINAS
-        </h2>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+      {/* 1. Cabeçalho e Ações de Criação */}
+      <section>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
+          <div>
+            <h1 className="page-title">Rotinas</h1>
+            <p className="page-subtitle">Organize suas fichas e divisões de treino</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsImportModalOpen(true)}
+            className="btn-secondary"
+            style={{ width: 'auto', padding: '10px 14px', fontSize: '0.82rem' }}
+          >
+            <Download size={15} />
+            <span>Modelos</span>
+          </button>
+        </div>
 
-        {/* Botão + CRIAR NOVA ROTINA */}
         <button
+          type="button"
           onClick={handleCreateNewRoutine}
-          className="btn-create-routine-top"
-          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#4F5460')}
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#434750')}
+          className="btn-primary"
         >
           <Plus size={18} strokeWidth={2.5} />
-          CRIAR NOVA ROTINA
+          <span>Nova rotina personalizada</span>
         </button>
+      </section>
 
-        {/* Título da Seção: SUAS ROTINAS SALVAS */}
-        <div style={{ marginTop: '8px' }}>
-          <span style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: '0.80rem',
-            fontWeight: 800,
-            letterSpacing: '0.8px',
-            color: '#E0E3EB',
-            textTransform: 'uppercase'
-          }}>
-            SUAS ROTINAS SALVAS
-          </span>
-        </div>
-      </div>
+      {/* 2. Lista de Fichas Salvas */}
+      <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <span className="section-label" style={{ marginBottom: '0' }}>
+          Suas fichas ({routines.length})
+        </span>
 
-      {/* 3. Lista de Cards de Rotinas com Design Leve e Bordas Sutis */}
-      <div className="routines-cards-list">
-        {routines.map((routine, rIdx) => {
+        {routines.map((routine) => {
           const isExpanded = !!expandedRoutineIds[routine.id];
           const totalExercises = routine.days.reduce((acc, d) => acc + d.exercises.length, 0);
-          const totalCardios = routine.days.reduce((acc, d) => acc + d.cardios.length, 0);
-
-          // Estimativa de duração (3 min por exercício médio + cardios)
-          const estimatedMins = Math.max(30, Math.round(totalExercises * 3.5 + totalCardios * 15));
+          const isActive = !!routine.isActive;
 
           return (
             <div
               key={routine.id}
+              className="surface-block"
               style={{
-                backgroundColor: '#151821',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '16px',
-                padding: '16px',
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              {/* Linha Superior: Número + Nome da Rotina e Botão Circular de Play */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <h3 style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '1.05rem',
-                    fontWeight: 800,
-                    color: '#FFFFFF',
-                    margin: 0
-                  }}>
-                    {rIdx + 1}. {routine.name}
-                  </h3>
-
-                  {/* Linha de Metadados: Dias, Exercícios e Duração (Design anterior com fonte diminuída) */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    marginTop: '4px',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.68rem',
-                    whiteSpace: 'nowrap'
-                  }}>
-                    <span>{routine.days.length} {routine.days.length === 1 ? 'Dia' : 'Dias'}</span>
-                    <span>•</span>
-                    <span>{totalExercises} Exercícios</span>
-                    <span>•</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <Clock size={10} />
-                      ~{estimatedMins} min
-                    </span>
-                  </div>
-                </div>
-
-                {/* Botões do Topo: Play Circular e Chevron de Expandir */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                  <button
-                    onClick={() => handlePlayRoutine(routine)}
-                    className="btn-play-circle"
-                    title="Iniciar treino com esta rotina"
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      backgroundColor: '#212532',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      boxShadow: 'none'
-                    }}
-                  >
-                    <Play size={14} fill="#FFFFFF" style={{ marginLeft: '2px' }} />
-                  </button>
-
-                  <button
-                    onClick={() => toggleRoutineExpanded(routine.id)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-secondary)',
-                      padding: '6px',
-                      cursor: 'pointer',
-                      borderRadius: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                    title={isExpanded ? 'Ocultar detalhes' : 'Ver exercícios'}
-                  >
-                    {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Ações da Rotina: COMEÇAR ROTINA (1º, azul) e EDITAR ROTINA (2º) */}
-              <div style={{
+                outline: isActive ? '1.5px solid var(--text-primary)' : 'none',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '9px',
-                marginTop: '16px',
-                paddingTop: '14px',
-                borderTop: '1px solid rgba(255, 255, 255, 0.06)'
-              }}>
-                {/* 1º (Cima): Botão COMEÇAR ROTINA (Mesmo padrão de editar rotina, porém azul do site) */}
+                gap: '14px'
+              }}
+            >
+              {/* Topo do Card */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                <div
+                  style={{ flex: 1, cursor: 'pointer' }}
+                  onClick={() => toggleRoutineExpanded(routine.id)}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      {routine.name}
+                    </h3>
+                    {isActive && (
+                      <span className="badge badge-active" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>
+                        Ativa
+                      </span>
+                    )}
+                  </div>
+
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    {routine.days.length} {routine.days.length === 1 ? 'dia' : 'dias'} • {totalExercises} exercícios
+                  </span>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => handlePlayRoutine(routine)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    backgroundColor: 'var(--accent-blue)',
-                    border: 'none',
-                    borderRadius: '12px',
-                    padding: '13px 20px',
-                    color: '#FFFFFF',
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '0.88rem',
-                    fontWeight: 800,
-                    letterSpacing: '0.6px',
-                    textTransform: 'uppercase',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                    boxShadow: '0 2px 10px rgba(41, 121, 255, 0.35)'
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1E6BFF')}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--accent-blue)')}
-                  title="Começar esta rotina agora"
+                  className="btn-play-minimal"
+                  title="Usar e iniciar esta rotina"
                 >
-                  <Play size={17} fill="#FFFFFF" color="#FFFFFF" strokeWidth={2.5} />
-                  COMEÇAR ROTINA
-                </button>
-
-                {/* 2º (Baixo): Botão EDITAR ROTINA */}
-                <button
-                  type="button"
-                  onClick={() => handleEditRoutine(routine)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    backgroundColor: '#434750',
-                    border: 'none',
-                    borderRadius: '12px',
-                    padding: '13px 20px',
-                    color: '#FFFFFF',
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '0.88rem',
-                    fontWeight: 800,
-                    letterSpacing: '0.6px',
-                    textTransform: 'uppercase',
-                    cursor: 'pointer',
-                    transition: 'background-color 0.2s ease',
-                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)'
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#4F5460')}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#434750')}
-                >
-                  <Edit3 size={17} strokeWidth={2.5} />
-                  EDITAR ROTINA
+                  <Play size={16} fill="currentColor" style={{ marginLeft: '2px' }} />
                 </button>
               </div>
 
-              {/* Seção Expandida: Lista de Dias e Exercícios com Ícones e Descrição Muscular */}
+              {/* Barra de Ações da Ficha */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                paddingTop: '12px',
+                borderTop: '1px solid var(--divider)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleEditRoutine(routine)}
+                    className="btn-ghost"
+                    style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+                  >
+                    <Edit3 size={14} />
+                    <span>Editar</span>
+                  </button>
+
+                  {!isActive && (
+                    <button
+                      type="button"
+                      onClick={() => handleSetActive(routine)}
+                      className="btn-ghost"
+                      style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+                    >
+                      <Check size={14} />
+                      <span>Definir como ativa</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRoutine(routine.id, routine.name)}
+                    className="btn-ghost"
+                    style={{ fontSize: '0.8rem', padding: '6px 10px', color: 'var(--text-muted)' }}
+                    title="Excluir rotina"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => toggleRoutineExpanded(routine.id)}
+                  className="btn-ghost"
+                  style={{ fontSize: '0.8rem', padding: '6px 8px' }}
+                >
+                  <span>{isExpanded ? 'Ocultar' : 'Ver dias'}</span>
+                  {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </button>
+              </div>
+
+              {/* Detalhamento dos Dias quando Expandido */}
               {isExpanded && (
-                <div style={{
-                  marginTop: '14px',
-                  paddingTop: '12px',
-                  borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '12px'
-                }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '6px' }}>
                   {routine.days.map((day, dIdx) => (
                     <div
                       key={day.id || dIdx}
                       style={{
-                        backgroundColor: '#111319',
+                        backgroundColor: 'var(--bg-primary)',
                         borderRadius: '12px',
-                        padding: '12px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px'
+                        padding: '14px'
                       }}
                     >
-                      {/* Título do Dia */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{
-                          fontFamily: 'var(--font-display)',
-                          fontSize: '0.85rem',
-                          fontWeight: 800,
-                          color: '#FFFFFF'
-                        }}>
-                          {day.name}
-                        </span>
-                        <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary)' }}>
-                          {day.exercises.length} ex • {day.cardios.length} cardio
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                        <strong style={{ fontFamily: 'var(--font-display)', fontSize: '0.95rem', fontWeight: 700 }}>
+                          {dIdx + 1}. {day.name.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || day.name}
+                        </strong>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          {day.exercises.length} ex
                         </span>
                       </div>
 
-                      {/* Itens de Exercício com Ícones e Músculos Trabalhados */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        {day.exercises.map((cfg, exIdx) => {
-                          const exDef = getExerciseDef(cfg.exerciseId);
-                          const muscleDesc = getMuscleDescription(exDef);
-
+                      <div className="clean-list">
+                        {day.exercises.map((exCfg, eIdx) => {
+                          const def = getExerciseDef(exCfg.exerciseId);
                           return (
                             <div
-                              key={exIdx}
-                              onClick={() => exDef && setInspectingExercise(exDef)}
+                              key={exCfg.exerciseId + '-' + eIdx}
+                              onClick={() => def && setInspectingExercise(def)}
                               style={{
                                 display: 'flex',
+                                justifyContent: 'space-between',
                                 alignItems: 'center',
-                                gap: '10px',
-                                backgroundColor: '#161922',
-                                borderRadius: '8px',
-                                padding: '8px 10px',
-                                cursor: 'pointer',
-                                transition: 'background 0.15s'
+                                padding: '8px 0',
+                                borderBottom: eIdx < day.exercises.length - 1 ? '1px solid var(--divider)' : 'none',
+                                cursor: def ? 'pointer' : 'default',
+                                fontSize: '0.84rem'
                               }}
-                              title="Toque para inspecionar no Mapa 2D"
                             >
-                              {/* Ícone do Exercício */}
-                              <div style={{
-                                width: '32px',
-                                height: '32px',
-                                borderRadius: '6px',
-                                backgroundColor: '#202431',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0
-                              }}>
-                                <ExerciseIcon
-                                  category={exDef?.category}
-                                  equipment={exDef?.equipment}
-                                  size={16}
-                                />
-                              </div>
-
-                              {/* Nome e Descrição dos Músculos Trabalhados */}
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <span style={{
-                                  display: 'block',
-                                  fontSize: '0.82rem',
-                                  fontWeight: 700,
-                                  color: '#FFFFFF',
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis'
-                                }}>
-                                  {exDef?.name || cfg.customName || 'Exercício Personalizado'}
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'block' }}>
+                                  {def?.name || exCfg.exerciseId}
                                 </span>
-                                <span style={{
-                                  display: 'block',
-                                  fontSize: '0.68rem',
-                                  color: 'var(--text-secondary)',
-                                  marginTop: '1px',
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis'
-                                }}>
-                                  {muscleDesc}
+                                <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                                  {getMuscleDescription(def)}
                                 </span>
                               </div>
-
-                              {/* Configuração de Séries x Reps */}
-                              <div style={{
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                backgroundColor: '#1E2330',
-                                color: 'var(--text-secondary)',
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                flexShrink: 0
-                              }}>
-                                {cfg.targetSets}x{cfg.targetReps}
-                              </div>
+                              <span className="tabular-nums" style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8rem', flexShrink: 0 }}>
+                                {exCfg.targetSets} × {exCfg.targetReps}
+                              </span>
                             </div>
                           );
                         })}
-
-                        {/* Cardios do Dia com o Mesmo Layout e Design dos Músculos */}
-                        {day.cardios.map((c, cIdx) => (
-                          <div
-                            key={'cardio-' + cIdx}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '10px',
-                              padding: '8px 10px',
-                              backgroundColor: '#161922',
-                              borderRadius: '8px'
-                            }}
-                          >
-                            <div style={{
-                              width: '28px',
-                              height: '28px',
-                              borderRadius: '6px',
-                              backgroundColor: 'rgba(0, 230, 118, 0.12)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              color: 'var(--accent-green)',
-                              flexShrink: 0
-                            }}>
-                              <CardioIcon type={c.cardioId} name={c.name} size={16} color="var(--accent-green)" />
-                            </div>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <span style={{
-                                display: 'block',
-                                fontSize: '0.82rem',
-                                fontWeight: 700,
-                                color: '#FFFFFF',
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis'
-                              }}>
-                                {c.name}
-                              </span>
-                              <span style={{
-                                display: 'block',
-                                fontSize: '0.68rem',
-                                color: 'var(--text-secondary)',
-                                marginTop: '1px',
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                textTransform: 'capitalize'
-                              }}>
-                                Cardio Aeróbico • Intensidade {c.intensity}
-                              </span>
-                            </div>
-
-                            {/* Configuração de Duração e Km com acento verde */}
-                            <div style={{
-                              padding: '3px 8px',
-                              borderRadius: '6px',
-                              backgroundColor: 'rgba(0, 230, 118, 0.12)',
-                              color: 'var(--accent-green)',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              flexShrink: 0
-                            }}>
-                              {c.durationMinutes} min{c.distanceKm ? ` • ${c.distanceKm} km` : ''}
-                            </div>
-                          </div>
-                        ))}
                       </div>
                     </div>
                   ))}
@@ -560,90 +361,48 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
             </div>
           );
         })}
-      </div>
+      </section>
 
-      {/* 4. Botão Inferior: + IMPORTAR ROTINA (Presets / Templates) */}
-      <div style={{ marginTop: '6px', marginBottom: '24px' }}>
-        <button
-          onClick={() => setIsImportModalOpen(true)}
-          className="btn-outline-create"
-          style={{
-            borderColor: 'rgba(255, 255, 255, 0.08)',
-            backgroundColor: '#151821',
-            color: 'var(--text-secondary)',
-            fontSize: '0.84rem'
-          }}
-        >
-          <Download size={16} />
-          + Importar Modelo de Rotina
-        </button>
-      </div>
-
-      {/* MODAL DE IMPORTAÇÃO DE TEMPLATES PRONTOS */}
+      {/* Modal de Modelos Prontos */}
       {isImportModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+        <div className="modal-overlay" onClick={() => setIsImportModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 800, color: '#FFFFFF' }}>
-                  Modelos de Treino Agon
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem', fontWeight: 800 }}>
+                  Modelos de treino
                 </h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                  Escolha uma divisão consagrada para adicionar à sua lista
-                </span>
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                  Adicione uma ficha pronta e personalize como quiser
+                </p>
               </div>
-              <button
-                onClick={() => setIsImportModalOpen(false)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
-              >
-                ✕
+              <button onClick={() => setIsImportModalOpen(false)} className="icon-btn" style={{ width: '34px', height: '34px' }}>
+                <X size={18} />
               </button>
             </div>
 
-            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingRight: '4px' }}>
-              {PRELOADED_ROUTINE_TEMPLATES.map((template: Routine) => (
-                <div
-                  key={template.id}
-                  style={{
-                    backgroundColor: '#141720',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '12px',
-                    padding: '12px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                      <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '0.92rem', fontWeight: 800, color: '#FFFFFF' }}>
-                        {template.name}
-                      </h4>
-                      <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                        {template.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
-                    <span style={{ fontSize: '0.70rem', color: 'var(--text-muted)' }}>
-                      {template.days.length} dias de treino estruturados
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {PRELOADED_ROUTINE_TEMPLATES.map((tpl) => (
+                <div key={tpl.id} className="surface-block" style={{ padding: '16px' }}>
+                  <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 800, marginBottom: '4px' }}>
+                    {tpl.name}
+                  </h4>
+                  {tpl.description && (
+                    <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+                      {tpl.description}
+                    </p>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                      {tpl.days.length} dias de treino
                     </span>
-
                     <button
-                      onClick={() => handleImportTemplate(template)}
-                      style={{
-                        backgroundColor: 'var(--accent-blue)',
-                        border: 'none',
-                        borderRadius: '8px',
-                        padding: '6px 12px',
-                        color: '#FFFFFF',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
+                      type="button"
+                      onClick={() => handleImportTemplate(tpl)}
+                      className="btn-primary"
+                      style={{ width: 'auto', padding: '8px 16px', fontSize: '0.82rem', borderRadius: '10px' }}
                     >
-                      Importar
+                      Usar modelo
                     </button>
                   </div>
                 </div>
@@ -653,7 +412,6 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
         </div>
       )}
 
-      {/* MODAL DE ANATOMIA 2D QUANDO CLICA EM UM EXERCÍCIO */}
       {inspectingExercise && (
         <ExerciseMuscleModal
           exercise={inspectingExercise}
@@ -661,10 +419,9 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
         />
       )}
 
-      {/* Modal de Confirmações e Avisos Estilizado */}
       <AgonConfirmModal
         modal={modalConfig}
-        onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
+        onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
       />
     </div>
   );
