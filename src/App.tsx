@@ -199,8 +199,6 @@ export function App() {
         {activeTab === 'progresso' && (
           <ProgressTab 
             currentUser={currentUser}
-            theme={theme}
-            onToggleTheme={handleToggleTheme}
             onLogout={handleLogout}
             onDataChanged={triggerRefresh}
           />

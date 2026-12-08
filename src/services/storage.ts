@@ -76,6 +76,7 @@ export function formatRelativeDate(dateStr?: string): string {
 
 export class AgonStorageService {
   private static isHydrated = false;
+  private static hasOnlineListener = false;
 
   // --- TEMA (LIGHT / DARK) ---
   static getTheme(): ThemeMode {
@@ -158,22 +159,64 @@ export class AgonStorageService {
         localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(idbUser));
       }
 
-      // 2. Sincronizar com Supabase Cloud se configurado
+      // Registrar listener automático para sincronizar assim que a internet voltar
+      if (typeof window !== 'undefined' && !this.hasOnlineListener) {
+        this.hasOnlineListener = true;
+        window.addEventListener('online', () => {
+          void this.syncAllToCloud();
+        });
+      }
+
+      // 2. Sincronizar automaticamente com Supabase Cloud (merge sem perder dados offline)
       const currentUser = this.getCurrentUser();
-      if (currentUser && AgonCloudSync.isConfigured()) {
+      if (currentUser && AgonCloudSync.isConfigured() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        await AgonCloudSync.pushUserProfile(currentUser);
         const remote = await AgonCloudSync.pullAllUserData(currentUser.id);
         if (remote) {
-          if (remote.routines && remote.routines.length > 0) {
-            localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(remote.routines));
-            await AgonIndexedDB.putAll('routines', remote.routines);
+          // Merge de rotinas (preserva rotinas criadas offline)
+          const localRoutines = this.getRoutines();
+          const remoteRoutines = remote.routines || [];
+          const remoteRoutineIds = new Set(remoteRoutines.map(r => r.id));
+          const offlineOnlyRoutines = localRoutines.filter(r => !remoteRoutineIds.has(r.id));
+          const mergedRoutines = [...remoteRoutines, ...offlineOnlyRoutines];
+          if (mergedRoutines.length > 0) {
+            localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(mergedRoutines));
+            await AgonIndexedDB.putAll('routines', mergedRoutines);
           }
-          if (remote.sessions && remote.sessions.length > 0) {
-            localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(remote.sessions));
-            await AgonIndexedDB.putAll('sessions', remote.sessions);
+          for (const r of offlineOnlyRoutines) {
+            await AgonCloudSync.pushRoutine(currentUser.id, r);
           }
-          if (remote.bodyweightLogs && remote.bodyweightLogs.length > 0) {
-            localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(remote.bodyweightLogs));
-            await AgonIndexedDB.putAll('bodyweight', remote.bodyweightLogs);
+
+          // Merge de sessões de treino (preserva treinos feitos offline na academia)
+          const localSessions = this.getWorkoutSessions();
+          const remoteSessions = remote.sessions || [];
+          const remoteSessionIds = new Set(remoteSessions.map(s => s.id));
+          const offlineOnlySessions = localSessions.filter(s => !remoteSessionIds.has(s.id));
+          const mergedSessions = [...offlineOnlySessions, ...remoteSessions].sort(
+            (a, b) => new Date(b.startTime || b.date).getTime() - new Date(a.startTime || a.date).getTime()
+          );
+          if (mergedSessions.length > 0) {
+            localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(mergedSessions));
+            await AgonIndexedDB.putAll('sessions', mergedSessions);
+          }
+          for (const s of offlineOnlySessions) {
+            await AgonCloudSync.pushWorkoutSession(s);
+          }
+
+          // Merge de peso corporal (preserva pesagens registradas offline)
+          const localBw = this.getBodyweightLogs();
+          const remoteBw = remote.bodyweightLogs || [];
+          const remoteBwDates = new Set(remoteBw.map(b => b.date));
+          const offlineOnlyBw = localBw.filter(b => !remoteBwDates.has(b.date));
+          const mergedBw = [...remoteBw, ...offlineOnlyBw].sort(
+            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+          );
+          if (mergedBw.length > 0) {
+            localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(mergedBw));
+            await AgonIndexedDB.putAll('bodyweight', mergedBw);
+          }
+          for (const b of offlineOnlyBw) {
+            await AgonCloudSync.pushBodyweight(currentUser.id, b.date, b.weightKg);
           }
         }
       }
@@ -225,6 +268,25 @@ export class AgonStorageService {
     void AgonCloudSync.pushUserProfile(user);
   }
 
+  static async registerUserAsync(name: string, email: string, password: string): Promise<UserProfile> {
+    if (AgonCloudSync.isConfigured()) {
+      const authProfile = await AgonCloudSync.signUpAuth(name, email, password);
+      if (authProfile) {
+        const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
+        const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
+        const userWithAuth = { ...authProfile, passwordHash: password };
+        const filtered = users.filter(u => u.email.toLowerCase() !== authProfile.email.toLowerCase());
+        filtered.push(userWithAuth);
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(filtered));
+        void AgonIndexedDB.put('users', userWithAuth);
+        this.setCurrentUser(authProfile);
+        void this.syncAllToCloud();
+        return authProfile;
+      }
+    }
+    return this.registerUser(name, email, password);
+  }
+
   static registerUser(name: string, email: string, passwordHash: string): UserProfile {
     const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
     const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
@@ -257,6 +319,35 @@ export class AgonStorageService {
   }
 
   static async loginUserAsync(email: string, passwordHash: string): Promise<UserProfile> {
+    // 1. Tenta autenticar direto pelo Supabase Auth (Authentication -> Users)
+    if (AgonCloudSync.isConfigured()) {
+      try {
+        const authProfile = await AgonCloudSync.signInAuth(email, passwordHash);
+        if (authProfile) {
+          const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
+          const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
+          const filtered = users.filter(u => u.email.toLowerCase() !== authProfile.email.toLowerCase());
+          const userWithAuth = { ...authProfile, passwordHash };
+          filtered.push(userWithAuth);
+          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(filtered));
+          void AgonIndexedDB.put('users', userWithAuth);
+          this.setCurrentUser(authProfile);
+          this.isHydrated = false;
+          await this.hydrateFromDatabase();
+          return authProfile;
+        }
+      } catch (err) {
+        // Se for erro explícito de senha ou confirmação de e-mail, propaga
+        if (err instanceof Error && (
+          err.message.includes('incorretos') ||
+          err.message.includes('Confirme seu e-mail')
+        )) {
+          throw err;
+        }
+      }
+    }
+
+    // 2. Fallback local (modo offline ou conta criada antes do Supabase)
     const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
     const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
 
@@ -267,7 +358,7 @@ export class AgonStorageService {
       return profile;
     }
 
-    // Se não encontrou localmente, tenta buscar na nuvem (Supabase)
+    // 3. Fallback na tabela profiles caso exista lá sem Supabase Auth
     if (AgonCloudSync.isConfigured()) {
       const remoteProfile = await AgonCloudSync.fetchUserProfileByEmail(email, passwordHash);
       if (remoteProfile) {
@@ -276,6 +367,7 @@ export class AgonStorageService {
         localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
         void AgonIndexedDB.put('users', userWithAuth);
         this.setCurrentUser(remoteProfile);
+        this.isHydrated = false;
         await this.hydrateFromDatabase();
         return remoteProfile;
       }
@@ -301,6 +393,7 @@ export class AgonStorageService {
   static logoutUser() {
     localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
     void AgonIndexedDB.setMeta('currentUser', null);
+    void AgonCloudSync.signOutAuth();
   }
 
   // --- ROTINAS ---

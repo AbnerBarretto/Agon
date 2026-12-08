@@ -1,9 +1,15 @@
 # ==============================================================================
 # ESTÁGIO 1: BUILD DO FRONTEND PWA (VITE + REACT)
 # ==============================================================================
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
+
+# Variáveis de build do Supabase para o Vite
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
+ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
 
 # Instalar dependências aproveitando cache de camadas
 COPY package*.json ./

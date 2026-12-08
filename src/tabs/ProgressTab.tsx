@@ -1,33 +1,23 @@
 import React, { useState } from 'react';
-import { AgonStorageService, formatDateKey, type ThemeMode } from '../services/storage';
-import { AgonCloudSync, getSupabaseConfig, saveSupabaseConfig } from '../services/supabaseClient';
+import { AgonStorageService, formatDateKey } from '../services/storage';
 import type { UserProfile } from '../types';
 import { 
   Download, 
   Upload, 
   LogOut, 
   ChevronDown, 
-  ChevronUp,
-  Sun,
-  Moon,
-  Database,
-  Check,
-  RefreshCw
+  ChevronUp
 } from 'lucide-react';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
 
 interface ProgressTabProps {
   currentUser: UserProfile;
-  theme: ThemeMode;
-  onToggleTheme: () => void;
   onLogout: () => void;
   onDataChanged: () => void;
 }
 
 export const ProgressTab: React.FC<ProgressTabProps> = ({
   currentUser,
-  theme,
-  onToggleTheme,
   onLogout,
   onDataChanged
 }) => {
@@ -38,46 +28,11 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   const [chartView, setChartView] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
 
-  // Configuração do Supabase na UI
-  const existingCloud = getSupabaseConfig();
-  const [isCloudFormOpen, setIsCloudFormOpen] = useState(false);
-  const [supabaseUrl, setSupabaseUrl] = useState(existingCloud?.url || '');
-  const [supabaseKey, setSupabaseKey] = useState(existingCloud?.anonKey || '');
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [syncMessage, setSyncMessage] = useState<string | null>(null);
-
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,
     title: '',
     message: ''
   });
-
-  const handleSaveCloudConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!supabaseUrl.trim() || !supabaseKey.trim()) {
-      saveSupabaseConfig(null);
-      setSyncMessage('Conexão remota removida. Operando em banco IndexedDB local.');
-      setIsCloudFormOpen(false);
-      return;
-    }
-
-    saveSupabaseConfig({ url: supabaseUrl.trim(), anonKey: supabaseKey.trim() });
-    setIsSyncing(true);
-    const ok = await AgonStorageService.syncAllToCloud();
-    setIsSyncing(false);
-    setIsCloudFormOpen(false);
-    setSyncMessage(ok ? 'Sincronizado com Supabase com sucesso.' : 'Chaves salvas. Verifique se as tabelas foram criadas com supabase/schema.sql.');
-    setTimeout(() => setSyncMessage(null), 5000);
-  };
-
-  const handleManualCloudSync = async () => {
-    setIsSyncing(true);
-    const ok = await AgonStorageService.syncAllToCloud();
-    await AgonStorageService.hydrateFromDatabase(onDataChanged);
-    setIsSyncing(false);
-    setSyncMessage(ok ? 'Dados sincronizados com a nuvem.' : 'Não foi possível conectar ao Supabase no momento.');
-    setTimeout(() => setSyncMessage(null), 4000);
-  };
 
   const handleExportBackup = () => {
     const jsonStr = AgonStorageService.exportDataJSON();
@@ -313,103 +268,11 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         )}
       </section>
 
-      {/* 4. Aparência, Banco de Dados & Conta */}
+      {/* 4. Backup & Conta */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <span className="section-label" style={{ marginBottom: 0 }}>
-          Preferências e banco de dados
+          Dados e conta
         </span>
-
-        {/* Alternador de Tema */}
-        <div className="surface-row interactive" onClick={onToggleTheme}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            {theme === 'light' ? <Sun size={19} /> : <Moon size={19} />}
-            <div>
-              <strong style={{ fontSize: '0.92rem', display: 'block' }}>Tema da interface</strong>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                {theme === 'light' ? 'Modo Claro ativo (Preto no Branco)' : 'Modo Escuro ativo (Branco no Preto)'}
-              </span>
-            </div>
-          </div>
-          <span className="badge badge-active">
-            Alternar
-          </span>
-        </div>
-
-        {/* Status do Banco de Dados (IndexedDB + Supabase Cloud) */}
-        <div className="surface-block" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Database size={19} />
-              <div>
-                <strong style={{ fontSize: '0.92rem', display: 'block' }}>
-                  Banco de Dados Persistente
-                </strong>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  {AgonCloudSync.isConfigured()
-                    ? 'IndexedDB Local + Nuvem Supabase Conectada'
-                    : 'IndexedDB Nativo Ativo (Conectar Supabase opcional)'}
-                </span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '6px' }}>
-              {AgonCloudSync.isConfigured() && (
-                <button
-                  type="button"
-                  onClick={handleManualCloudSync}
-                  disabled={isSyncing}
-                  className="icon-btn"
-                  style={{ backgroundColor: 'var(--bg-primary)', width: '34px', height: '34px' }}
-                  title="Sincronizar agora"
-                >
-                  <RefreshCw size={15} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setIsCloudFormOpen(!isCloudFormOpen)}
-                className="btn-secondary"
-                style={{ padding: '7px 12px', fontSize: '0.78rem', backgroundColor: 'var(--bg-primary)' }}
-              >
-                {isCloudFormOpen ? 'Fechar' : 'Configurar'}
-              </button>
-            </div>
-          </div>
-
-          {syncMessage && (
-            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-emerald)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Check size={14} />
-              <span>{syncMessage}</span>
-            </div>
-          )}
-
-          {isCloudFormOpen && (
-            <form onSubmit={handleSaveCloudConfig} style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '10px', borderTop: '1px solid var(--divider)' }}>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Insira a URL e a Anon Key do seu projeto Supabase (ou defina no arquivo <code>.env</code>). O script das tabelas está em <code>supabase/schema.sql</code>.
-              </p>
-              <input
-                type="url"
-                placeholder="https://seu-projeto.supabase.co"
-                value={supabaseUrl}
-                onChange={(e) => setSupabaseUrl(e.target.value)}
-                className="agon-input"
-                style={{ backgroundColor: 'var(--bg-primary)', fontSize: '0.85rem' }}
-              />
-              <input
-                type="password"
-                placeholder="Supabase Anon Public Key"
-                value={supabaseKey}
-                onChange={(e) => setSupabaseKey(e.target.value)}
-                className="agon-input"
-                style={{ backgroundColor: 'var(--bg-primary)', fontSize: '0.85rem' }}
-              />
-              <button type="submit" className="btn-primary" style={{ padding: '11px', fontSize: '0.86rem' }}>
-                {isSyncing ? 'Sincronizando...' : 'Salvar e sincronizar'}
-              </button>
-            </form>
-          )}
-        </div>
 
         {/* Exportar / Importar Backup */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
