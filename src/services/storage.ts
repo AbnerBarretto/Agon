@@ -206,6 +206,18 @@ export class AgonStorageService {
     } catch {
       return false;
     }
+    // Remove qualquer mock antigo de demonstração ('local-athlete') para obrigar login real
+    const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+    if (raw) {
+      try {
+        const user = JSON.parse(raw);
+        if (user?.id === 'local-athlete') {
+          localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+        }
+      } catch {
+        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+      }
+    }
   }
 
   // --- AUTENTICAÇÃO E PERFIL ---
@@ -213,7 +225,12 @@ export class AgonStorageService {
     const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
     if (!raw) return null;
     try {
-      return JSON.parse(raw);
+      const user = JSON.parse(raw);
+      if (!user || user.id === 'local-athlete') {
+        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+        return null;
+      }
+      return user;
     } catch {
       return null;
     }
@@ -225,11 +242,12 @@ export class AgonStorageService {
     void AgonCloudSync.pushUserProfile(user);
   }
 
-  static registerUser(name: string, email: string, passwordHash: string): UserProfile {
+  static async registerUser(name: string, email: string, passwordPlainOrHash: string, autoLogin: boolean = false): Promise<UserProfile> {
     const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
     const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
 
-    const existing = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    const cleanEmail = email.trim().toLowerCase();
+    const existing = users.find(u => u.email.toLowerCase() === cleanEmail);
     if (existing) {
       throw new Error('Já existe uma conta cadastrada com este e-mail.');
     }
@@ -237,8 +255,8 @@ export class AgonStorageService {
     const { week, year } = getISOWeekNumber(new Date());
     const newUser: UserProfile = {
       id: 'usr_' + Date.now(),
-      email: email.toLowerCase(),
-      name,
+      email: cleanEmail,
+      name: name.trim(),
       currentStreakDays: 0,
       highestStreakDays: 0,
       missesThisWeek: 0,
@@ -288,9 +306,23 @@ export class AgonStorageService {
     const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
     const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
 
-    const found = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash);
+    const cleanEmail = email.trim().toLowerCase();
+    const hashed = await hashPassword(passwordPlain);
+
+    // Permite login com senha criptografada (e compatibilidade retroativa temporária)
+    const found = users.find(u => 
+      u.email.toLowerCase() === cleanEmail && 
+      (u.passwordHash === hashed || u.passwordHash === passwordPlain)
+    );
+
     if (!found) {
       throw new Error('E-mail ou senha incorretos.');
+    }
+
+    // Se a senha estiver em texto claro herdada, atualiza para o hash criptografado
+    if (found.passwordHash === passwordPlain) {
+      found.passwordHash = hashed;
+      localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
     }
 
     const { passwordHash: _, ...profile } = found;
@@ -480,7 +512,151 @@ export class AgonStorageService {
       this.logBodyweight(session.userBodyweightKg, session.date);
     }
 
+    // Atualizar histórico de exercícios e cardios para servir como novos placeholders
+    if (session.exercises) {
+      session.exercises.forEach(ex => {
+        const completedSets = ex.sets.filter(s => s.completed && (s.weightKg > 0 || s.reps > 0));
+        if (completedSets.length > 0) {
+          const sets = completedSets.map(s => ({ weightKg: s.weightKg, reps: s.reps }));
+          const lastSet = sets[sets.length - 1];
+          this.recordExercisePerformance(ex.exerciseId, {
+            exerciseId: ex.exerciseId,
+            lastWeightKg: lastSet.weightKg,
+            lastReps: lastSet.reps,
+            sets,
+            lastCompletedAt: session.date
+          });
+        }
+      });
+    }
+
+    if (session.cardios) {
+      session.cardios.forEach(c => {
+        if (c.completed) {
+          this.recordCardioPerformance(c.cardioId, c.durationMinutes, c.distanceKm || 0);
+        }
+      });
+    }
+
+    this.notify({ type: 'WORKOUT_SAVED', session });
     return session;
+  }
+
+  // --- HISTÓRICO DE PERFORMANCE PARA PLACEHOLDERS ---
+  static getExerciseHistory(exerciseId: string, exerciseName?: string): { exerciseId: string; lastWeightKg: number; lastReps: number; sets: Array<{ weightKg: number; reps: number }>; lastCompletedAt: string } | null {
+    const raw = localStorage.getItem(STORAGE_KEYS.EXERCISE_HISTORY);
+    if (raw) {
+      try {
+        const map = JSON.parse(raw);
+        if (map[exerciseId]) return map[exerciseId];
+        if (exerciseName) {
+          const found = Object.values(map).find((r: any) => r.exerciseId === exerciseId);
+          if (found) return found as any;
+        }
+      } catch {}
+    }
+
+    // Fallback: buscar em sessões finalizadas anteriores
+    const sessions = this.getWorkoutSessions();
+    for (const session of sessions) {
+      if (session.exercises) {
+        const match = session.exercises.find(e => 
+          e.exerciseId === exerciseId || 
+          (exerciseName && e.exerciseName.toLowerCase() === exerciseName.toLowerCase())
+        );
+        if (match) {
+          const completedSets = match.sets.filter(s => s.completed && (s.weightKg > 0 || s.reps > 0));
+          if (completedSets.length > 0) {
+            const sets = completedSets.map(s => ({ weightKg: s.weightKg, reps: s.reps }));
+            const lastSet = sets[sets.length - 1];
+            const record = {
+              exerciseId,
+              lastWeightKg: lastSet.weightKg,
+              lastReps: lastSet.reps,
+              sets,
+              lastCompletedAt: session.date
+            };
+            this.recordExercisePerformance(exerciseId, record);
+            return record;
+          }
+        }
+      }
+    }
+
+    return null;
+  }
+
+  static recordExercisePerformance(exerciseId: string, record: { exerciseId: string; lastWeightKg: number; lastReps: number; sets: Array<{ weightKg: number; reps: number }>; lastCompletedAt: string }) {
+    const raw = localStorage.getItem(STORAGE_KEYS.EXERCISE_HISTORY);
+    const map = raw ? JSON.parse(raw) : {};
+    map[exerciseId] = record;
+    localStorage.setItem(STORAGE_KEYS.EXERCISE_HISTORY, JSON.stringify(map));
+  }
+
+  static recordCompletedSet(exerciseId: string, setNumber: number, weightKg: number, reps: number) {
+    const raw = localStorage.getItem(STORAGE_KEYS.EXERCISE_HISTORY);
+    const map = raw ? JSON.parse(raw) : {};
+    const existing = map[exerciseId] || {
+      exerciseId,
+      lastWeightKg: weightKg,
+      lastReps: reps,
+      sets: [],
+      lastCompletedAt: new Date().toISOString()
+    };
+
+    const sets = existing.sets ? [...existing.sets] : [];
+    sets[setNumber - 1] = { weightKg, reps };
+
+    existing.lastWeightKg = weightKg;
+    existing.lastReps = reps;
+    existing.sets = sets;
+    existing.lastCompletedAt = new Date().toISOString();
+
+    map[exerciseId] = existing;
+    localStorage.setItem(STORAGE_KEYS.EXERCISE_HISTORY, JSON.stringify(map));
+  }
+
+  static getCardioHistory(cardioId: string, cardioName?: string): { cardioId: string; lastMinutes: number; lastDistanceKm: number; lastCompletedAt: string } | null {
+    const raw = localStorage.getItem(STORAGE_KEYS.CARDIO_HISTORY);
+    if (raw) {
+      try {
+        const map = JSON.parse(raw);
+        if (map[cardioId]) return map[cardioId];
+      } catch {}
+    }
+
+    const sessions = this.getWorkoutSessions();
+    for (const session of sessions) {
+      if (session.cardios) {
+        const match = session.cardios.find(c =>
+          c.cardioId === cardioId ||
+          (cardioName && c.name.toLowerCase() === cardioName.toLowerCase())
+        );
+        if (match && match.completed) {
+          const record = {
+            cardioId,
+            lastMinutes: match.durationMinutes || 0,
+            lastDistanceKm: match.distanceKm || 0,
+            lastCompletedAt: session.date
+          };
+          this.recordCardioPerformance(cardioId, record.lastMinutes, record.lastDistanceKm);
+          return record;
+        }
+      }
+    }
+    return null;
+  }
+
+  static recordCardioPerformance(cardioId: string, minutes: number, distanceKm: number) {
+    const raw = localStorage.getItem(STORAGE_KEYS.CARDIO_HISTORY);
+    const map = raw ? JSON.parse(raw) : {};
+    map[cardioId] = {
+      cardioId,
+      lastMinutes: minutes,
+      lastDistanceKm: distanceKm,
+      lastCompletedAt: new Date().toISOString()
+    };
+    localStorage.setItem(STORAGE_KEYS.CARDIO_HISTORY, JSON.stringify(map));
   }
 
   // --- GAMIFICAÇÃO & STREAK (Regra de até 2 faltas por semana) ---

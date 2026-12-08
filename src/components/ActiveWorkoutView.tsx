@@ -84,8 +84,9 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
 
       return {
         exerciseId: cfg.exerciseId,
-        exerciseName: cfg.customName || def?.name || 'Exercício',
+        exerciseName: exName,
         primaryMuscles: def?.primaryMuscles || ['chest'],
+        restSeconds: cfg.restSeconds || 60,
         sets
       };
     });
@@ -200,24 +201,26 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     });
   };
 
-  const updateSetWeight = (exIndex: number, setIndex: number, val: number) => {
+  const updateSetWeight = (exIndex: number, setIndex: number, rawVal: string) => {
     setExercises(prev => {
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
       const sets = [...ex.sets];
-      sets[setIndex] = { ...sets[setIndex], weightKg: val };
+      const val = rawVal.trim() === '' ? null : parseFloat(rawVal);
+      sets[setIndex] = { ...sets[setIndex], weightKg: isNaN(val as any) ? null : val };
       ex.sets = sets;
       copy[exIndex] = ex;
       return copy;
     });
   };
 
-  const updateSetReps = (exIndex: number, setIndex: number, val: number) => {
+  const updateSetReps = (exIndex: number, setIndex: number, rawVal: string) => {
     setExercises(prev => {
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
       const sets = [...ex.sets];
-      sets[setIndex] = { ...sets[setIndex], reps: val };
+      const val = rawVal.trim() === '' ? null : parseInt(rawVal);
+      sets[setIndex] = { ...sets[setIndex], reps: isNaN(val as any) ? null : val };
       ex.sets = sets;
       copy[exIndex] = ex;
       return copy;
@@ -229,12 +232,17 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
       const lastSet = ex.sets[ex.sets.length - 1];
+      const newPlaceholderWeight = lastSet ? (lastSet.weightKg !== null && lastSet.weightKg !== undefined ? lastSet.weightKg : lastSet.placeholderWeight) : 0;
+      const newPlaceholderReps = lastSet ? (lastSet.reps !== null && lastSet.reps !== undefined ? lastSet.reps : lastSet.placeholderReps) : 0;
+
       ex.sets = [
         ...ex.sets,
         {
           setNumber: ex.sets.length + 1,
-          reps: lastSet ? lastSet.reps : 10,
-          weightKg: lastSet ? lastSet.weightKg : 20,
+          weightKg: null,
+          reps: null,
+          placeholderWeight: newPlaceholderWeight,
+          placeholderReps: newPlaceholderReps,
           completed: false
         }
       ];
@@ -258,7 +266,33 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
   const toggleCardioCompleted = (index: number) => {
     setCardios(prev => {
       const copy = [...prev];
-      copy[index] = { ...copy[index], completed: !copy[index].completed };
+      const current = copy[index];
+      const willBeCompleted = !current.completed;
+
+      let newDuration = current.durationMinutes;
+      let newDistance = current.distanceKm;
+
+      if (willBeCompleted) {
+        if (newDuration === null || newDuration === undefined) {
+          newDuration = current.placeholderMinutes;
+        }
+        if (newDistance === null || newDistance === undefined) {
+          newDistance = current.placeholderDistanceKm;
+        }
+
+        AgonStorageService.recordCardioPerformance(
+          current.cardioId,
+          newDuration,
+          newDistance
+        );
+      }
+
+      copy[index] = {
+        ...current,
+        durationMinutes: newDuration,
+        distanceKm: newDistance,
+        completed: willBeCompleted
+      };
       return copy;
     });
   };
@@ -271,10 +305,11 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     });
   };
 
-  const updateCardioDuration = (index: number, durationMinutes: number) => {
+  const updateCardioDuration = (index: number, rawVal: string) => {
     setCardios(prev => {
       const copy = [...prev];
-      copy[index] = { ...copy[index], durationMinutes };
+      const val = rawVal.trim() === '' ? null : parseInt(rawVal);
+      copy[index] = { ...copy[index], durationMinutes: isNaN(val as any) ? null : val };
       return copy;
     });
   };
@@ -283,14 +318,23 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     return exercises.reduce((totalEx, ex) => {
       const exVolume = ex.sets
         .filter(s => s.completed)
-        .reduce((sum, s) => sum + (s.weightKg * s.reps), 0);
+        .reduce((sum, s) => {
+          const w = s.weightKg !== null && s.weightKg !== undefined ? s.weightKg : s.placeholderWeight;
+          const r = s.reps !== null && s.reps !== undefined ? s.reps : s.placeholderReps;
+          return sum + (w * r);
+        }, 0);
       return totalEx + exVolume;
     }, 0);
   };
 
   const totalSetsCount = exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
   const completedSetsCount = exercises.reduce((acc, ex) => acc + ex.sets.filter(s => s.completed).length, 0);
-  const progressPercent = totalSetsCount > 0 ? (completedSetsCount / totalSetsCount) * 100 : 0;
+  const totalCardiosCount = cardios.length;
+  const completedCardiosCount = cardios.filter(c => c.completed).length;
+
+  const totalWorkoutItems = totalSetsCount + totalCardiosCount;
+  const completedWorkoutItems = completedSetsCount + completedCardiosCount;
+  const progressPercent = totalWorkoutItems > 0 ? (completedWorkoutItems / totalWorkoutItems) * 100 : 0;
 
   const handleOpenFinishModal = () => {
     setIsFinishing(true);
@@ -311,6 +355,28 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     const totalVolumeKg = calculateTotalVolume();
     const bw = parseFloat(bodyweightInput.replace(',', '.'));
 
+    const cleanedExercises: WorkoutExerciseLog[] = exercises.map(ex => ({
+      exerciseId: ex.exerciseId,
+      exerciseName: ex.exerciseName,
+      primaryMuscles: ex.primaryMuscles || ['chest'],
+      sets: ex.sets.map(s => ({
+        setNumber: s.setNumber,
+        weightKg: s.weightKg !== null && s.weightKg !== undefined ? s.weightKg : s.placeholderWeight,
+        reps: s.reps !== null && s.reps !== undefined ? s.reps : s.placeholderReps,
+        completed: s.completed,
+        rpe: s.rpe
+      }))
+    }));
+
+    const cleanedCardios: WorkoutCardioLog[] = cardios.map(c => ({
+      cardioId: c.cardioId,
+      name: c.name,
+      durationMinutes: c.durationMinutes !== null && c.durationMinutes !== undefined ? c.durationMinutes : c.placeholderMinutes,
+      distanceKm: c.distanceKm !== null && c.distanceKm !== undefined ? c.distanceKm : c.placeholderDistanceKm,
+      intensity: c.intensity,
+      completed: c.completed
+    }));
+
     const session: WorkoutSession = {
       id: 'session_' + Date.now(),
       userId: user?.id || 'anon',
@@ -322,14 +388,18 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
       startTime: new Date(Date.now() - secondsElapsed * 1000).toISOString(),
       endTime: new Date().toISOString(),
       durationSeconds: secondsElapsed,
-      exercises,
-      cardios,
+      exercises: cleanedExercises,
+      cardios: cleanedCardios,
       totalVolumeKg,
       userBodyweightKg: !isNaN(bw) && bw > 0 ? bw : undefined,
       notes: workoutNotes
     };
 
     AgonStorageService.saveWorkoutSession(session);
+    SupabaseSyncService.pushWorkoutSession(session);
+    if (session.userBodyweightKg && session.userBodyweightKg > 0) {
+      SupabaseSyncService.pushBodyweight(session.userBodyweightKg, session.date);
+    }
     onFinish(session);
   };
 
@@ -650,6 +720,16 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                         <option value="intenso">Intenso</option>
                       </select>
                     </div>
+                    <h4 style={{ 
+                      fontFamily: 'var(--font-display)', 
+                      fontSize: '1rem', 
+                      fontWeight: 800, 
+                      color: '#FFFFFF', 
+                      margin: 0,
+                      lineHeight: 1.2
+                    }}>
+                      {exercises.length + cIdx + 1}. {c.name}
+                    </h4>
                   </div>
 
                   <button
@@ -671,8 +751,117 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                     <Check size={18} />
                   </button>
                 </div>
-              ))}
-            </div>
+
+                {/* Cabeçalho da Tabela sem a coluna ATIVIDADE, distribuindo perfeitamente os conteúdos */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1.2fr 44px',
+                  gap: '8px',
+                  fontSize: '0.68rem',
+                  color: 'var(--text-secondary)',
+                  fontWeight: 800,
+                  letterSpacing: '0.4px',
+                  textAlign: 'center',
+                  alignItems: 'center',
+                  padding: '0 2px'
+                }}>
+                  <span>TEMPO (MIN)</span>
+                  <span>DISTÂNCIA (KM)</span>
+                  <span>INTENSIDADE</span>
+                  <span>CHECK</span>
+                </div>
+
+                {/* Linha de Inputs Ampla e Bem Distribuída */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1.2fr 44px',
+                  gap: '8px',
+                  alignItems: 'center'
+                }}>
+                  {/* 1. Tempo em minutos */}
+                  <input
+                    type="number"
+                    value={c.durationMinutes !== null && c.durationMinutes !== undefined ? c.durationMinutes : ''}
+                    placeholder={String(c.placeholderMinutes)}
+                    onChange={(e) => updateCardioDuration(cIdx, e.target.value)}
+                    className="set-input"
+                    style={{
+                      height: '38px',
+                      padding: '0 8px',
+                      fontSize: '0.92rem',
+                      textAlign: 'center',
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700
+                    }}
+                    title="Tempo em minutos"
+                  />
+
+                  {/* 2. Distância em km */}
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={c.distanceKm !== null && c.distanceKm !== undefined ? c.distanceKm : ''}
+                    placeholder={c.placeholderDistanceKm > 0 ? String(c.placeholderDistanceKm) : '0'}
+                    onChange={(e) => updateCardioDistance(cIdx, e.target.value)}
+                    className="set-input"
+                    style={{
+                      height: '38px',
+                      padding: '0 8px',
+                      fontSize: '0.92rem',
+                      textAlign: 'center',
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700
+                    }}
+                    title="Distância em km"
+                  />
+
+                  {/* 3. Intensidade */}
+                  <select
+                    value={c.intensity}
+                    onChange={(e) => updateCardioIntensity(cIdx, e.target.value as CardioIntensity)}
+                    className="set-input"
+                    style={{
+                      height: '38px',
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                      padding: '0 8px',
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      textTransform: 'capitalize'
+                    }}
+                    title="Intensidade"
+                  >
+                    <option value="leve">Leve</option>
+                    <option value="moderado">Moderado</option>
+                    <option value="intenso">Intenso</option>
+                  </select>
+
+                  {/* 4. Check Concluir */}
+                  <button
+                    type="button"
+                    onClick={() => toggleCardioCompleted(cIdx)}
+                    style={{
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: c.completed ? 'var(--accent-green)' : '#232733',
+                      color: c.completed ? '#0B0C10' : '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      margin: '0 auto',
+                      flexShrink: 0,
+                      transition: 'all 0.15s ease'
+                    }}
+                    title={c.completed ? 'Concluído' : 'Marcar como feito'}
+                  >
+                    <Check size={18} strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

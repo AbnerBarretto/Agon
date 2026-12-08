@@ -463,6 +463,7 @@ export const PRELOADED_CARDIOS: CardioDefinition[] = [
     name: 'Esteira (Caminhada Inclinada / Corrida)',
     type: 'esteira',
     defaultDurationMinutes: 20,
+    defaultDistanceKm: 2.5,
     defaultIntensity: 'moderado'
   },
   {
@@ -470,6 +471,7 @@ export const PRELOADED_CARDIOS: CardioDefinition[] = [
     name: 'Bicicleta Ergométrica',
     type: 'bicicleta',
     defaultDurationMinutes: 20,
+    defaultDistanceKm: 6.0,
     defaultIntensity: 'moderado'
   },
   {
@@ -477,6 +479,7 @@ export const PRELOADED_CARDIOS: CardioDefinition[] = [
     name: 'Simulador de Escada (Stairmaster)',
     type: 'escada',
     defaultDurationMinutes: 15,
+    defaultDistanceKm: 1.0,
     defaultIntensity: 'intenso'
   },
   {
@@ -484,6 +487,7 @@ export const PRELOADED_CARDIOS: CardioDefinition[] = [
     name: 'Elíptico / Transport',
     type: 'eliptico',
     defaultDurationMinutes: 20,
+    defaultDistanceKm: 3.0,
     defaultIntensity: 'moderado'
   },
   {
@@ -491,6 +495,7 @@ export const PRELOADED_CARDIOS: CardioDefinition[] = [
     name: 'Remo Seco (Rowing Machine)',
     type: 'remo',
     defaultDurationMinutes: 15,
+    defaultDistanceKm: 2.0,
     defaultIntensity: 'intenso'
   },
   {
@@ -498,6 +503,7 @@ export const PRELOADED_CARDIOS: CardioDefinition[] = [
     name: 'Pular Corda',
     type: 'pular_corda',
     defaultDurationMinutes: 10,
+    defaultDistanceKm: 0.8,
     defaultIntensity: 'intenso'
   }
 ];

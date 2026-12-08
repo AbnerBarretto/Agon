@@ -1,0 +1,79 @@
+services:
+  # ----------------------------------------------------------------------------
+  # 1. BANCO DE DADOS: PostgreSQL 16 Alpine
+  # ----------------------------------------------------------------------------
+  agon-database:
+    image: postgres:16-alpine
+    container_name: agon-database
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-agon_db}
+      POSTGRES_USER: ${DB_USER:-agon_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-agon_secret_2026}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - agon_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-agon_user} -d ${DB_NAME:-agon_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - agon-network
+
+  # ----------------------------------------------------------------------------
+  # 2. BACKEND: NestJS + Express API
+  # ----------------------------------------------------------------------------
+  agon-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: agon-backend
+    restart: unless-stopped
+    depends_on:
+      agon-database:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${DB_USER:-agon_user}:${DB_PASSWORD:-agon_secret_2026}@agon-database:5432/${DB_NAME:-agon_db}
+      JWT_SECRET: ${JWT_SECRET:-agon_production_jwt_secret_key_ultra_secure_2026}
+      JWT_EXPIRES_IN: 30d
+      CORS_ORIGIN: "*"
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    networks:
+      - agon-network
+
+  # ----------------------------------------------------------------------------
+  # 3. FRONTEND: PWA React + Nginx Reverse Proxy
+  # ----------------------------------------------------------------------------
+  agon-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agon-frontend
+    restart: unless-stopped
+    depends_on:
+      - agon-backend
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    networks:
+      - agon-network
+
+# ------------------------------------------------------------------------------
+# VOLUMES E REDES DEDICADAS
+# ------------------------------------------------------------------------------
+volumes:
+  agon_pgdata:
+    name: agon_pgdata
+    driver: local
+
+networks:
+  agon-network:
+    name: agon-network
+    driver: bridge

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { Routine, RoutineDay, ExerciseDefinition, RoutineExerciseConfig, MuscleGroup } from '../types';
+import type { Routine, RoutineDay, ExerciseDefinition, RoutineExerciseConfig, RoutineSetTarget, MuscleGroup, CardioDefinition } from '../types';
 import { AgonStorageService } from '../services/storage';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
 import { 
@@ -14,6 +14,8 @@ import {
   Check
 } from 'lucide-react';
 import { AgonConfirmModal, type AgonModalState } from './AgonConfirmModal';
+import { ANATOMICAL_MEMBERS, IsolatedMuscleSVG } from './MuscleMap2D';
+import { SupabaseSyncService } from '../services/supabaseSyncService';
 
 interface RoutineEditorPageProps {
   initialRoutine?: Routine | null;
@@ -58,7 +60,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
   const [allExercises, setAllExercises] = useState<ExerciseDefinition[]>(() => AgonStorageService.getAllExercises());
 
   const [routineName, setRoutineName] = useState(initialRoutine?.name || '');
-  const [routineDesc, setRoutineDesc] = useState(initialRoutine?.description || '');
+  const routineDesc = initialRoutine?.description || '';
   const [days, setDays] = useState<RoutineDay[]>(() => {
     if (initialRoutine && initialRoutine.days.length > 0) {
       return JSON.parse(JSON.stringify(initialRoutine.days));
@@ -80,7 +82,10 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogCategory, setCatalogCategory] = useState<string>('todos');
+  const [selectedAnatomicalId, setSelectedAnatomicalId] = useState<string | null>(null);
   const [inspectingExercise, setInspectingExercise] = useState<ExerciseDefinition | null>(null);
+  const [isCardioCatalogOpen, setIsCardioCatalogOpen] = useState(false);
+  const [cardioSearch, setCardioSearch] = useState('');
 
   // Criação rápida de exercício personalizado
   const [isCreatingCustomEx, setIsCreatingCustomEx] = useState(false);

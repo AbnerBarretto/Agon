@@ -55,9 +55,16 @@ export interface CardioDefinition {
   name: string;
   type: CardioType;
   defaultDurationMinutes: number;
+  defaultDistanceKm?: number;
   defaultIntensity: CardioIntensity;
   icon?: string;
   isCustom?: boolean;
+}
+
+export interface RoutineSetTarget {
+  setNumber: number;
+  weightKg?: number;
+  reps?: number;
 }
 
 export interface RoutineExerciseConfig {
@@ -67,12 +74,14 @@ export interface RoutineExerciseConfig {
   targetReps: number;
   targetWeightKg?: number;
   restSeconds?: number;
+  sets?: RoutineSetTarget[];
 }
 
 export interface RoutineCardioConfig {
   cardioId: string;
   name: string;
   durationMinutes: number;
+  distanceKm?: number;
   intensity: CardioIntensity;
   notes?: string;
 }
@@ -111,6 +120,7 @@ export interface WorkoutCardioLog {
   cardioId: string;
   name: string;
   durationMinutes: number;
+  distanceKm?: number;
   intensity: CardioIntensity;
   completed: boolean;
 }

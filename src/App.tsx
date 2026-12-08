@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { AgonStorageService, type ThemeMode } from './services/storage';
 import type { UserProfile } from './types';
+import { maskEmail } from './utils/maskUtils';
 import { AuthModal } from './components/AuthModal';
 import { WorkoutTab } from './tabs/WorkoutTab';
 import { RoutinesTab } from './tabs/RoutinesTab';
@@ -17,6 +18,27 @@ import {
   LogOut
 } from 'lucide-react';
 
+import { PwaInstallBanner } from './components/PwaInstallBanner';
+
+const TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
+  treino: {
+    title: 'Painel de Treino',
+    subtitle: 'Acompanhe seu desempenho semanal e execute suas sessões'
+  },
+  rotinas: {
+    title: 'Biblioteca de Rotinas',
+    subtitle: 'Gerencie suas fichas, exercícios e divisões de treino'
+  },
+  mapa: {
+    title: 'Anatomia e Carga 2D',
+    subtitle: 'Visualização anatômica de volume muscular e fadiga acumulada'
+  },
+  progresso: {
+    title: 'Estatísticas e Evolução',
+    subtitle: 'Histórico de cargas, recordes, peso corporal e gamificação'
+  }
+};
+
 export function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     AgonStorageService.initializeDefaults();
@@ -28,6 +50,7 @@ export function App() {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [, setRefreshKey] = useState<number>(0);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => SupabaseSyncService.getSyncStatus());
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -62,7 +85,7 @@ export function App() {
   };
 
   const handleLogout = () => {
-    AgonStorageService.logoutUser();
+    SupabaseSyncService.logoutUser();
     setCurrentUser(null);
   };
 
@@ -182,15 +205,13 @@ export function App() {
           />
         )}
 
-        {activeTab === 'rotinas' && (
-          <RoutinesTab 
-            onRoutineUpdated={triggerRefresh}
-            onStartRoutineDay={() => {
-              triggerRefresh();
-              setActiveTab('treino');
-            }}
-          />
-        )}
+          <button
+            onClick={() => setActiveTab('mapa')}
+            className={`sidebar-nav-item ${activeTab === 'mapa' ? 'active' : ''}`}
+          >
+            <Activity size={20} />
+            <span>Mapa 2D</span>
+          </button>
 
         {activeTab === 'mapa' && (
           <MuscleMapTab onDataChanged={triggerRefresh} />
