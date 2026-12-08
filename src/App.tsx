@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { AgonStorageService, type ThemeMode } from './services/storage';
 import type { UserProfile } from './types';
 import { AuthModal } from './components/AuthModal';
+import { DownloadPage } from './components/DownloadPage';
 import { WorkoutTab } from './tabs/WorkoutTab';
 import { RoutinesTab } from './tabs/RoutinesTab';
 import { MuscleMapTab } from './tabs/MuscleMapTab';
@@ -24,6 +25,9 @@ export function App() {
   });
 
   const [theme, setTheme] = useState<ThemeMode>(() => AgonStorageService.getTheme());
+  const [isDownloadRoute, setIsDownloadRoute] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/download')
+  );
   const [activeTab, setActiveTab] = useState<'treino' | 'rotinas' | 'mapa' | 'progresso'>('treino');
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -65,6 +69,27 @@ export function App() {
     AgonStorageService.logoutUser();
     setCurrentUser(null);
   };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setIsDownloadRoute(window.location.pathname.toLowerCase().startsWith('/download'));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleOpenAppFromDownload = () => {
+    window.history.pushState({}, '', '/');
+    setIsDownloadRoute(false);
+  };
+
+  if (isDownloadRoute) {
+    return (
+      <div className="agon-app-shell">
+        <DownloadPage onOpenApp={handleOpenAppFromDownload} />
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (
