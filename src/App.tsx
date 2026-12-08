@@ -18,6 +18,17 @@ import {
   LogOut
 } from 'lucide-react';
 
+const checkIsInstallRoute = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  return (
+    params.get('install') === '1' ||
+    path.startsWith('/install') ||
+    path.startsWith('/download')
+  );
+};
+
 export function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     AgonStorageService.initializeDefaults();
@@ -25,9 +36,7 @@ export function App() {
   });
 
   const [theme, setTheme] = useState<ThemeMode>(() => AgonStorageService.getTheme());
-  const [isDownloadRoute, setIsDownloadRoute] = useState<boolean>(() =>
-    typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/download')
-  );
+  const [isDownloadRoute, setIsDownloadRoute] = useState<boolean>(checkIsInstallRoute);
   const [activeTab, setActiveTab] = useState<'treino' | 'rotinas' | 'mapa' | 'progresso'>('treino');
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -72,7 +81,7 @@ export function App() {
 
   useEffect(() => {
     const handlePopState = () => {
-      setIsDownloadRoute(window.location.pathname.toLowerCase().startsWith('/download'));
+      setIsDownloadRoute(checkIsInstallRoute());
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);

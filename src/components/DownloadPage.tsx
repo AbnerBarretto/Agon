@@ -117,17 +117,17 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
           {isInstalled ? (
             <button type="button" onClick={onOpenApp} className="btn-primary">
               <Check size={18} />
-              <span>Agon instalado • Abrir agora</span>
+              <span>Agon instalado • Entrar</span>
             </button>
           ) : (
             <button type="button" onClick={handleInstallClick} className="btn-primary">
               <Download size={18} />
-              <span>Baixar e Instalar Agon</span>
+              <span>Instalar aplicativo</span>
             </button>
           )}
 
           <button type="button" onClick={onOpenApp} className="btn-secondary">
-            <span>Abrir no navegador</span>
+            <span>Já instalei / Entrar</span>
             <ArrowUpRight size={17} />
           </button>
         </div>
