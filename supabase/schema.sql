@@ -19,6 +19,16 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Garante compatibilidade caso a tabela profiles já existisse de uma versão anterior
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS password_hash TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS current_streak_days INTEGER DEFAULT 0;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS highest_streak_days INTEGER DEFAULT 0;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS misses_this_week INTEGER DEFAULT 0;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS current_week_number INTEGER DEFAULT 1;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS current_year INTEGER DEFAULT 2026;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS last_workout_date TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
 -- 2. Tabela de Rotinas e Fichas de Treino
 CREATE TABLE IF NOT EXISTS public.routines (
   id TEXT PRIMARY KEY,
