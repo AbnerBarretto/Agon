@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AgonStorageService } from '../services/storage';
 import type { UserProfile } from '../types';
-import { Shield, Lock, Mail, User, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 interface AuthModalProps {
   onSuccess: (user: UserProfile) => void;
@@ -14,183 +14,148 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     if (!email || !password) {
-      setError('Por favor, preencha o e-mail e a senha.');
+      setError('Preencha seu e-mail e sua senha para continuar.');
       return;
     }
 
+    setIsLoading(true);
     try {
       if (isRegister) {
         if (!name.trim()) {
-          setError('Por favor, digite seu nome ou apelido de treino.');
+          setError('Digite seu nome para identificar seus treinos.');
+          setIsLoading(false);
           return;
         }
         const user = AgonStorageService.registerUser(name.trim(), email.trim(), password);
         onSuccess(user);
       } else {
-        const user = AgonStorageService.loginUser(email.trim(), password);
+        const user = await AgonStorageService.loginUserAsync(email.trim(), password);
         onSuccess(user);
       }
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError('Ocorreu um erro ao processar sua solicitação.');
+        setError('Não foi possível acessar sua conta.');
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <div className="modal-overlay" style={{ alignItems: 'center', padding: '16px' }}>
-      <div 
-        className="modal-content agon-card glow-card" 
-        style={{ 
-          maxWidth: '400px', 
-          margin: 'auto', 
-          borderRadius: '24px',
-          border: '1px solid rgba(255, 51, 75, 0.3)',
-          padding: '28px 24px'
-        }}
-      >
-        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-          <img 
-            src="/app-icon.png" 
-            alt="Agon Logo" 
-            style={{ width: '64px', height: '64px', borderRadius: '16px', marginBottom: '12px', boxShadow: '0 6px 20px rgba(0,0,0,0.5)' }} 
-          />
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.75rem', fontWeight: 800, letterSpacing: '1px' }}>
-            AGON
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginTop: '4px' }}>
-            Entre na arena e domine seus limites.
-          </p>
+    <div style={{
+      minHeight: '100vh',
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'center',
+      padding: '24px 20px',
+      maxWidth: '420px',
+      margin: '0 auto',
+      width: '100%'
+    }}>
+      <div style={{ marginBottom: '32px' }}>
+        <div className="agon-brand-mark" style={{ width: '44px', height: '44px', fontSize: '1.35rem', borderRadius: '12px', marginBottom: '20px' }}>
+          A
         </div>
+        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.6px', color: 'var(--text-primary)' }}>
+          {isRegister ? 'Crie sua conta no Agon' : 'Bem-vindo ao Agon'}
+        </h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', marginTop: '6px' }}>
+          {isRegister
+            ? 'Seus treinos, cargas e evolução salvos com simplicidade.'
+            : 'Acesse seus treinos e continue de onde parou.'}
+        </p>
+      </div>
 
-        {/* Alternador de Abas */}
-        <div style={{ display: 'flex', background: 'var(--bg-primary)', padding: '4px', borderRadius: '12px', marginBottom: '20px', border: '1px solid var(--border-subtle)' }}>
-          <button
-            type="button"
-            onClick={() => { setIsRegister(false); setError(null); }}
-            style={{
-              flex: 1,
-              padding: '8px',
-              border: 'none',
-              borderRadius: '8px',
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: '0.88rem',
-              cursor: 'pointer',
-              background: !isRegister ? 'var(--bg-tertiary)' : 'transparent',
-              color: !isRegister ? '#FFFFFF' : 'var(--text-muted)',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            Entrar
-          </button>
-          <button
-            type="button"
-            onClick={() => { setIsRegister(true); setError(null); }}
-            style={{
-              flex: 1,
-              padding: '8px',
-              border: 'none',
-              borderRadius: '8px',
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: '0.88rem',
-              cursor: 'pointer',
-              background: isRegister ? 'var(--bg-tertiary)' : 'transparent',
-              color: isRegister ? '#FFFFFF' : 'var(--text-muted)',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            Criar Conta
-          </button>
+      {/* Alternador Simples */}
+      <div className="segmented-control" style={{ width: '100%', marginBottom: '24px', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+        <button
+          type="button"
+          onClick={() => { setIsRegister(false); setError(null); }}
+          className={`segmented-item ${!isRegister ? 'active' : ''}`}
+          style={{ padding: '10px' }}
+        >
+          Entrar
+        </button>
+        <button
+          type="button"
+          onClick={() => { setIsRegister(true); setError(null); }}
+          className={`segmented-item ${isRegister ? 'active' : ''}`}
+          style={{ padding: '10px' }}
+        >
+          Criar conta
+        </button>
+      </div>
+
+      {error && (
+        <div style={{
+          backgroundColor: 'var(--bg-surface)',
+          color: 'var(--accent-crimson)',
+          padding: '12px 16px',
+          borderRadius: '12px',
+          fontSize: '0.86rem',
+          fontWeight: 600,
+          marginBottom: '18px'
+        }}>
+          {error}
         </div>
+      )}
 
-        {error && (
-          <div style={{
-            background: 'rgba(255, 51, 75, 0.15)',
-            border: '1px solid rgba(255, 51, 75, 0.3)',
-            color: '#FF667B',
-            padding: '10px 14px',
-            borderRadius: '10px',
-            fontSize: '0.82rem',
-            marginBottom: '16px'
-          }}>
-            {error}
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {isRegister && (
+          <div>
+            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+              Como quer ser chamado?
+            </label>
+            <input
+              type="text"
+              placeholder="Ex: Lucas"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="agon-input"
+            />
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {isRegister && (
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>
-                Nome ou Guerreiro(a)
-              </label>
-              <div style={{ position: 'relative' }}>
-                <User size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '13px' }} />
-                <input
-                  type="text"
-                  placeholder="Ex: Alex Silva"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="agon-input"
-                  style={{ paddingLeft: '38px' }}
-                />
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>
-              E-mail
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Mail size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '13px' }} />
-              <input
-                type="email"
-                placeholder="seuemail@exemplo.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="agon-input"
-                style={{ paddingLeft: '38px' }}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>
-              Senha
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '13px' }} />
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="agon-input"
-                style={{ paddingLeft: '38px' }}
-              />
-            </div>
-          </div>
-
-          <button type="submit" className="btn-primary" style={{ marginTop: '8px' }}>
-            {isRegister ? 'Criar Perfil e Começar' : 'Acessar Treinos'}
-            <ArrowRight size={18} />
-          </button>
-        </form>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center', marginTop: '20px', color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-          <Shield size={14} />
-          <span>Sincronização offline-first garantida</span>
+        <div>
+          <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            E-mail
+          </label>
+          <input
+            type="email"
+            placeholder="seu@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="agon-input"
+          />
         </div>
-      </div>
+
+        <div>
+          <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            Senha
+          </label>
+          <input
+            type="password"
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="agon-input"
+          />
+        </div>
+
+        <button type="submit" disabled={isLoading} className="btn-primary" style={{ marginTop: '10px', opacity: isLoading ? 0.7 : 1 }}>
+          <span>{isLoading ? 'Entrando...' : isRegister ? 'Criar conta e começar' : 'Entrar no Agon'}</span>
+          <ArrowRight size={18} />
+        </button>
+      </form>
     </div>
   );
 };
