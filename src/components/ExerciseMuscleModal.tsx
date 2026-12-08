@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BodyChart, ViewSide, type BodyState, type MuscleId } from 'body-muscles';
 import type { ExerciseDefinition, MuscleGroup } from '../types';
-import { X, Flame, Zap } from 'lucide-react';
+import { X } from 'lucide-react';
 
 interface ExerciseMuscleModalProps {
   exercise: ExerciseDefinition;
@@ -56,7 +56,6 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
   onClose,
   onSelect
 }) => {
-  // Decide se a visão inicial deve ser posterior ou anterior
   const initialViewPosterior = exercise.primaryMuscles.some(m => POSTERIOR_MUSCLES.includes(m));
   const [activeView, setActiveView] = useState<'anterior' | 'posterior'>(
     initialViewPosterior ? 'posterior' : 'anterior'
@@ -69,10 +68,8 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
   useEffect(() => {
     if (!containerRef.current) return;
 
-    // Constrói o estado corporal para este exercício
     const bodyState: BodyState = {};
 
-    // 1. Músculos Primários -> Intensidade 10 (Vermelho Vivo)
     for (const group of exercise.primaryMuscles) {
       const ids = AGON_TO_BODY_MUSCLES[group] || [];
       for (const id of ids) {
@@ -83,7 +80,6 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
       }
     }
 
-    // 2. Músculos Secundários -> Intensidade 5 (Laranja/Âmbar)
     if (exercise.secondaryMuscles) {
       for (const group of exercise.secondaryMuscles) {
         const ids = AGON_TO_BODY_MUSCLES[group] || [];
@@ -130,159 +126,103 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
       <div 
         className="modal-content" 
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '420px', padding: '20px' }}
+        style={{ maxWidth: '420px', padding: '24px' }}
       >
-        {/* Header do Modal */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-              <span className="badge badge-blue" style={{ fontSize: '0.68rem', textTransform: 'uppercase' }}>
-                {exercise.category}
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+              <span className="badge">{exercise.category}</span>
               {exercise.equipment && (
-                <span className="badge" style={{ backgroundColor: '#232733', color: '#B0B8C8', fontSize: '0.68rem' }}>
-                  {exercise.equipment}
-                </span>
+                <span className="badge">{exercise.equipment}</span>
               )}
             </div>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.18rem', fontWeight: 800, color: '#FFFFFF' }}>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
               {exercise.name}
             </h3>
           </div>
 
-          <button
-            onClick={onClose}
-            style={{
-              background: '#1A1D24',
-              border: '1px solid var(--border-medium)',
-              color: 'var(--text-secondary)',
-              borderRadius: '8px',
-              padding: '6px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
+          <button onClick={onClose} className="icon-btn" style={{ width: '34px', height: '34px' }}>
             <X size={18} />
           </button>
         </div>
 
         {/* Alternador Frente / Costas */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <div style={{ display: 'flex', backgroundColor: '#14161D', padding: '3px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+          <div className="segmented-control">
             <button
+              type="button"
               onClick={() => setActiveView('anterior')}
-              style={{
-                backgroundColor: activeView === 'anterior' ? '#232733' : 'transparent',
-                color: activeView === 'anterior' ? '#FFFFFF' : 'var(--text-secondary)',
-                border: activeView === 'anterior' ? '1px solid var(--border-medium)' : 'none',
-                borderRadius: '8px',
-                padding: '5px 14px',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                fontFamily: 'var(--font-display)'
-              }}
+              className={`segmented-item ${activeView === 'anterior' ? 'active' : ''}`}
             >
               Frente
             </button>
             <button
+              type="button"
               onClick={() => setActiveView('posterior')}
-              style={{
-                backgroundColor: activeView === 'posterior' ? '#232733' : 'transparent',
-                color: activeView === 'posterior' ? '#FFFFFF' : 'var(--text-secondary)',
-                border: activeView === 'posterior' ? '1px solid var(--border-medium)' : 'none',
-                borderRadius: '8px',
-                padding: '5px 14px',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                fontFamily: 'var(--font-display)'
-              }}
+              className={`segmented-item ${activeView === 'posterior' ? 'active' : ''}`}
             >
               Costas
             </button>
           </div>
 
-          {/* Legenda */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.7rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#FF334B' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '2px', backgroundColor: '#ef4444' }} />
-              <span style={{ fontWeight: 700 }}>Primário</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
+              <span>Principal</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#FFB800' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '2px', backgroundColor: '#f97316' }} />
-              <span style={{ fontWeight: 700 }}>Secundário</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f97316' }} />
+              <span>Secundário</span>
             </div>
           </div>
         </div>
 
-        {/* Modelo Anatômico SVG (BodyChart) */}
+        {/* Silhueta Anatômica */}
         <div 
+          className="surface-block"
           style={{
-            backgroundColor: '#101217',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: '14px',
             padding: '16px 8px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            minHeight: '340px',
-            position: 'relative'
+            minHeight: '320px',
+            position: 'relative',
+            marginBottom: '16px'
           }}
         >
-          <div ref={containerRef} className="body-chart-container" style={{ minHeight: '320px' }} />
+          <div ref={containerRef} className="body-chart-container" style={{ minHeight: '300px' }} />
 
           {selectedMuscleName && (
-            <div style={{
-              position: 'absolute',
-              bottom: '10px',
-              backgroundColor: 'rgba(20, 22, 29, 0.95)',
-              border: '1px solid var(--border-medium)',
-              borderRadius: '8px',
-              padding: '4px 10px',
-              fontSize: '0.75rem',
-              color: '#FFFFFF',
-              fontWeight: 700
-            }}>
+            <div className="badge badge-active" style={{ position: 'absolute', bottom: '12px' }}>
               {selectedMuscleName}
             </div>
           )}
         </div>
 
-        {/* Lista de Músculos Ativados */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '14px' }}>
-          {/* Músculos Primários */}
-          <div style={{ backgroundColor: '#101217', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-              <Flame size={14} color="#FF334B" />
-              <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Foco Primário (Alvo Principal)
-              </span>
-            </div>
+        {/* Músculos Envolvidos */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: onSelect ? '18px' : '0' }}>
+          <div>
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
+              Foco principal
+            </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {exercise.primaryMuscles.map((m) => (
-                <span key={m} className="badge" style={{ backgroundColor: 'rgba(255, 51, 75, 0.15)', color: '#FF6B7D', border: '1px solid rgba(255, 51, 75, 0.3)', fontSize: '0.75rem', fontWeight: 700 }}>
+              {exercise.primaryMuscles.map(m => (
+                <span key={m} className="badge badge-active">
                   {MUSCLE_LABELS[m] || m}
                 </span>
               ))}
             </div>
           </div>
 
-          {/* Músculos Secundários */}
           {exercise.secondaryMuscles && exercise.secondaryMuscles.length > 0 && (
-            <div style={{ backgroundColor: '#101217', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                <Zap size={14} color="#FFB800" />
-                <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Foco Secundário (Sinergistas)
-                </span>
-              </div>
+            <div>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
+                Sinergistas (secundários)
+              </span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                {exercise.secondaryMuscles.map((m) => (
-                  <span key={m} className="badge" style={{ backgroundColor: 'rgba(255, 184, 0, 0.12)', color: '#FFC833', border: '1px solid rgba(255, 184, 0, 0.25)', fontSize: '0.75rem', fontWeight: 700 }}>
+                {exercise.secondaryMuscles.map(m => (
+                  <span key={m} className="badge">
                     {MUSCLE_LABELS[m] || m}
                   </span>
                 ))}
@@ -291,26 +231,18 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
           )}
         </div>
 
-        {/* Botão de Ação (se tiver onSelect ou Fechar) */}
-        <div style={{ marginTop: '16px', display: 'flex', gap: '10px' }}>
-          {onSelect ? (
-            <button
-              onClick={() => onSelect(exercise)}
-              className="btn-primary"
-              style={{ padding: '12px' }}
-            >
-              Adicionar à Rotina
-            </button>
-          ) : (
-            <button
-              onClick={onClose}
-              className="btn-primary"
-              style={{ padding: '12px', backgroundColor: '#232733', color: '#FFFFFF' }}
-            >
-              Fechar Visualização
-            </button>
-          )}
-        </div>
+        {onSelect && (
+          <button
+            type="button"
+            onClick={() => {
+              onSelect(exercise);
+              onClose();
+            }}
+            className="btn-primary"
+          >
+            Adicionar este exercício
+          </button>
+        )}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { AgonStorageService } from './services/storage';
+import { useState, useEffect, useRef } from 'react';
+import { AgonStorageService, type ThemeMode } from './services/storage';
 import type { UserProfile } from './types';
 import { AuthModal } from './components/AuthModal';
 import { WorkoutTab } from './tabs/WorkoutTab';
@@ -8,12 +8,13 @@ import { MuscleMapTab } from './tabs/MuscleMapTab';
 import { ProgressTab } from './tabs/ProgressTab';
 import { 
   Dumbbell, 
-  Clock, 
+  Layers, 
   Activity, 
   TrendingUp, 
-  Bell, 
-  Wifi, 
-  Battery 
+  Sun, 
+  Moon,
+  User,
+  LogOut
 } from 'lucide-react';
 
 export function App() {
@@ -22,16 +23,42 @@ export function App() {
     return AgonStorageService.getCurrentUser();
   });
 
+  const [theme, setTheme] = useState<ThemeMode>(() => AgonStorageService.getTheme());
   const [activeTab, setActiveTab] = useState<'treino' | 'rotinas' | 'mapa' | 'progresso'>('treino');
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const [, setRefreshKey] = useState<number>(0);
 
-  // Inicializar defaults
   useEffect(() => {
-    AgonStorageService.initializeDefaults();
-  }, []);
+    const handleClickOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    if (isProfileMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isProfileMenuOpen]);
 
   const triggerRefresh = () => {
+    const updatedUser = AgonStorageService.getCurrentUser();
+    if (updatedUser) setCurrentUser(updatedUser);
     setRefreshKey(prev => prev + 1);
+  };
+
+  useEffect(() => {
+    AgonStorageService.initializeDefaults();
+    void AgonStorageService.hydrateFromDatabase(() => {
+      setTheme(AgonStorageService.getTheme());
+      triggerRefresh();
+    });
+  }, []);
+
+  const handleToggleTheme = () => {
+    const next: ThemeMode = theme === 'light' ? 'dark' : 'light';
+    AgonStorageService.setTheme(next);
+    setTheme(next);
   };
 
   const handleLogout = () => {
@@ -39,60 +66,113 @@ export function App() {
     setCurrentUser(null);
   };
 
-  // Se não estiver logado, exibe modal de autenticação obrigatório
   if (!currentUser) {
     return (
-      <div className="mobile-app-container">
+      <div className="agon-app-shell">
         <AuthModal onSuccess={(user) => setCurrentUser(user)} />
       </div>
     );
   }
 
   return (
-    <div className="mobile-app-container">
-      {/* 1. Barra de Status do Smartphone (iOS / Dynamic Island Mockup como no Anexo 1) */}
-      <div className="phone-status-bar">
-        <span>10:09 AM</span>
-        <div className="dynamic-island" />
-        <div className="phone-status-icons">
-          <Wifi size={14} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: '2px', fontSize: '0.72rem' }}>
-            <Battery size={16} />
-            <span>69</span>
+    <div className="agon-app-shell">
+      {/* Topbar Limpa & Nativa (Sem relógio falso ou bordas desnecessárias) */}
+      <header className="agon-topbar">
+        <div className="agon-brand" onClick={() => setActiveTab('treino')} style={{ cursor: 'pointer' }}>
+          <div className="agon-brand-mark">A</div>
+          <span className="agon-brand-title">Agon</span>
+        </div>
+
+        <div className="agon-topbar-actions">
+          <button
+            className="icon-btn"
+            onClick={handleToggleTheme}
+            title={theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'}
+            aria-label="Alternar tema"
+          >
+            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+          </button>
+
+          <div ref={profileMenuRef} style={{ position: 'relative' }}>
+            <button
+              className="icon-btn"
+              onClick={() => setIsProfileMenuOpen(prev => !prev)}
+              title="Meu perfil"
+              aria-label="Abrir menu do perfil"
+              aria-expanded={isProfileMenuOpen}
+            >
+              <User size={18} />
+            </button>
+
+            {isProfileMenuOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 8px)',
+                  right: 0,
+                  width: '180px',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--divider)',
+                  borderRadius: '14px',
+                  padding: '8px',
+                  boxShadow: 'var(--shadow-floating)',
+                  zIndex: 100,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px'
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsProfileMenuOpen(false);
+                    setActiveTab('progresso');
+                  }}
+                  className="btn-secondary"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    fontSize: '0.86rem',
+                    borderRadius: '10px'
+                  }}
+                >
+                  <User size={15} />
+                  <span>Meu perfil</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsProfileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  style={{
+                    width: '100%',
+                    backgroundColor: 'var(--accent-crimson)',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '0.86rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <LogOut size={15} />
+                  <span>Sair</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
-      </div>
-
-      {/* 2. Topbar Fixa (Idêntica ao Anexo 1: GYMTRACK -> AGON com o novo Logo do Anexo 2 e Bell) */}
-      <header className="gymtrack-header">
-        <div className="gymtrack-brand">
-          <img 
-            src="/app-icon.png" 
-            alt="Agon Logo" 
-            style={{ width: '28px', height: '28px', borderRadius: '7px', objectFit: 'cover' }} 
-          />
-          <span className="gymtrack-brand-title">AGON</span>
-        </div>
-
-        <button 
-          className="gymtrack-bell" 
-          title="Notificações e Avisos"
-          onClick={() => setActiveTab('progresso')}
-        >
-          <Bell size={20} />
-          <span style={{
-            position: 'absolute',
-            top: '5px',
-            right: '5px',
-            width: '6px',
-            height: '6px',
-            backgroundColor: '#FF334B',
-            borderRadius: '50%'
-          }} />
-        </button>
       </header>
 
-      {/* 3. Área Principal de Conteúdo */}
+      {/* Conteúdo Principal Fluido */}
       <main className="app-content">
         {activeTab === 'treino' && (
           <WorkoutTab 
@@ -113,61 +193,56 @@ export function App() {
         )}
 
         {activeTab === 'mapa' && (
-          <MuscleMapTab />
+          <MuscleMapTab onDataChanged={triggerRefresh} />
         )}
 
         {activeTab === 'progresso' && (
           <ProgressTab 
             currentUser={currentUser}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
             onLogout={handleLogout}
             onDataChanged={triggerRefresh}
           />
         )}
       </main>
 
-      {/* 4. Barra de Navegação Inferior (Idêntica ao Anexo 1) */}
-      <nav className="gymtrack-bottom-nav">
-        {/* Aba 1: Treino (Azul Ativo no Anexo 1) */}
-        <button
-          onClick={() => setActiveTab('treino')}
-          className={`bottom-nav-item ${activeTab === 'treino' ? 'active' : ''}`}
-        >
-          <Dumbbell size={22} />
-          <span>Treino</span>
-        </button>
+      {/* Navegação Inferior de 4 Abas Claras */}
+      <nav className="agon-bottom-nav" aria-label="Navegação principal">
+        <div className="agon-bottom-nav-inner">
+          <button
+            onClick={() => setActiveTab('treino')}
+            className={`bottom-nav-item ${activeTab === 'treino' ? 'active' : ''}`}
+          >
+            <Dumbbell size={21} />
+            <span>Hoje</span>
+          </button>
 
-        {/* Aba 2: Rotinas (Ícone de Relógio/Histórico do Anexo 1) */}
-        <button
-          onClick={() => setActiveTab('rotinas')}
-          className={`bottom-nav-item ${activeTab === 'rotinas' ? 'active' : ''}`}
-        >
-          <Clock size={22} />
-          <span>Rotinas</span>
-        </button>
+          <button
+            onClick={() => setActiveTab('rotinas')}
+            className={`bottom-nav-item ${activeTab === 'rotinas' ? 'active' : ''}`}
+          >
+            <Layers size={21} />
+            <span>Rotinas</span>
+          </button>
 
-        {/* Aba 3: Mapa 2D */}
-        <button
-          onClick={() => setActiveTab('mapa')}
-          className={`bottom-nav-item ${activeTab === 'mapa' ? 'active' : ''}`}
-        >
-          <Activity size={22} />
-          <span>Mapa 2D</span>
-        </button>
+          <button
+            onClick={() => setActiveTab('mapa')}
+            className={`bottom-nav-item ${activeTab === 'mapa' ? 'active' : ''}`}
+          >
+            <Activity size={21} />
+            <span>Corpo</span>
+          </button>
 
-        {/* Aba 4: Progresso (Gráfico de Linha do Anexo 1) */}
-        <button
-          onClick={() => setActiveTab('progresso')}
-          className={`bottom-nav-item ${activeTab === 'progresso' ? 'active' : ''}`}
-        >
-          <TrendingUp size={22} />
-          <span>Progresso</span>
-        </button>
+          <button
+            onClick={() => setActiveTab('progresso')}
+            className={`bottom-nav-item ${activeTab === 'progresso' ? 'active' : ''}`}
+          >
+            <TrendingUp size={21} />
+            <span>Evolução</span>
+          </button>
+        </div>
       </nav>
-
-      {/* Linha Indicadora do iOS (Anexo 1) */}
-      <div style={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: '440px', zIndex: 55, pointerEvents: 'none', background: '#0B0C10' }}>
-        <div className="ios-home-indicator" />
-      </div>
     </div>
   );
 }

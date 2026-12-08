@@ -1,59 +1,82 @@
 import React, { useState } from 'react';
-import { AgonStorageService, formatDateKey } from '../services/storage';
+import { AgonStorageService, formatDateKey, type ThemeMode } from '../services/storage';
+import { AgonCloudSync, getSupabaseConfig, saveSupabaseConfig } from '../services/supabaseClient';
 import type { UserProfile } from '../types';
 import { 
-  TrendingUp, 
-  Flame,
-  Shield,
-  Scale, 
-  Calendar, 
   Download, 
   Upload, 
   LogOut, 
   ChevronDown, 
-  ChevronUp 
+  ChevronUp,
+  Sun,
+  Moon,
+  Database,
+  Check,
+  RefreshCw
 } from 'lucide-react';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
 
 interface ProgressTabProps {
   currentUser: UserProfile;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onLogout: () => void;
   onDataChanged: () => void;
 }
 
-export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout, onDataChanged }) => {
+export const ProgressTab: React.FC<ProgressTabProps> = ({
+  currentUser,
+  theme,
+  onToggleTheme,
+  onLogout,
+  onDataChanged
+}) => {
   const volumeMetrics = AgonStorageService.getVolumeMetrics();
   const streakStatus = AgonStorageService.getStreakStatus();
   const sessions = AgonStorageService.getWorkoutSessions();
-  const bodyweightLogs = AgonStorageService.getBodyweightLogs();
 
-  // Comutador de gráfico (diário, semanal, mensal)
   const [chartView, setChartView] = useState<'daily' | 'weekly' | 'monthly'>('daily');
-
-  // Registro de peso corporal
-  const [quickWeightInput, setQuickWeightInput] = useState('');
-  const [weightSaveSuccess, setWeightSaveSuccess] = useState(false);
-
-  // Sessão expandida
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
 
-  // Modal customizado para avisos e confirmações elegantes
+  // Configuração do Supabase na UI
+  const existingCloud = getSupabaseConfig();
+  const [isCloudFormOpen, setIsCloudFormOpen] = useState(false);
+  const [supabaseUrl, setSupabaseUrl] = useState(existingCloud?.url || '');
+  const [supabaseKey, setSupabaseKey] = useState(existingCloud?.anonKey || '');
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,
     title: '',
     message: ''
   });
 
-  const handleSaveBodyweight = (e: React.FormEvent) => {
+  const handleSaveCloudConfig = async (e: React.FormEvent) => {
     e.preventDefault();
-    const val = parseFloat(quickWeightInput.replace(',', '.'));
-    if (!isNaN(val) && val > 0) {
-      AgonStorageService.logBodyweight(val, formatDateKey());
-      setQuickWeightInput('');
-      setWeightSaveSuccess(true);
-      setTimeout(() => setWeightSaveSuccess(false), 3000);
-      onDataChanged();
+    if (!supabaseUrl.trim() || !supabaseKey.trim()) {
+      saveSupabaseConfig(null);
+      setSyncMessage('Conexão remota removida. Operando em banco IndexedDB local.');
+      setIsCloudFormOpen(false);
+      return;
     }
+
+    saveSupabaseConfig({ url: supabaseUrl.trim(), anonKey: supabaseKey.trim() });
+    setIsSyncing(true);
+    const ok = await AgonStorageService.syncAllToCloud();
+    setIsSyncing(false);
+    setIsCloudFormOpen(false);
+    setSyncMessage(ok ? 'Sincronizado com Supabase com sucesso.' : 'Chaves salvas. Verifique se as tabelas foram criadas com supabase/schema.sql.');
+    setTimeout(() => setSyncMessage(null), 5000);
+  };
+
+  const handleManualCloudSync = async () => {
+    setIsSyncing(true);
+    const ok = await AgonStorageService.syncAllToCloud();
+    await AgonStorageService.hydrateFromDatabase(onDataChanged);
+    setIsSyncing(false);
+    setSyncMessage(ok ? 'Dados sincronizados com a nuvem.' : 'Não foi possível conectar ao Supabase no momento.');
+    setTimeout(() => setSyncMessage(null), 4000);
   };
 
   const handleExportBackup = () => {
@@ -80,8 +103,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
           setModalConfig({
             isOpen: true,
             type: 'success',
-            title: 'Backup Restaurado!',
-            message: 'Seus treinos, rotinas e histórico foram importados com sucesso.',
+            title: 'Dados restaurados',
+            message: 'Suas rotinas, histórico e registros foram importados para o banco de dados.',
             confirmText: 'Continuar'
           });
           onDataChanged();
@@ -89,9 +112,9 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
           setModalConfig({
             isOpen: true,
             type: 'danger',
-            title: 'Erro na Importação',
-            message: 'O formato do arquivo de backup selecionado é inválido.',
-            confirmText: 'Entendido'
+            title: 'Arquivo inválido',
+            message: 'Não foi possível ler o arquivo selecionado.',
+            confirmText: 'Entendi'
           });
         }
       }
@@ -100,7 +123,6 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
     e.target.value = '';
   };
 
-  // Dados do gráfico
   const currentChartData = chartView === 'daily'
     ? volumeMetrics.recentDailyTrends.map(d => ({ label: d.label, val: d.volumeKg }))
     : chartView === 'weekly'
@@ -110,217 +132,177 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
   const maxChartVal = Math.max(...currentChartData.map(d => d.val), 100);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* 1. STATUS DE GAMIFICAÇÃO & STREAK (Cards Padronizados GymTrack) */}
-      <div className="workout-routine-card" style={{ padding: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#232733', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Flame size={20} color="var(--accent-lime)" />
-            </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>
-                Gamificação & Streak
-              </span>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800, color: '#FFFFFF' }}>
-                {streakStatus.currentStreakDays} {streakStatus.currentStreakDays === 1 ? 'dia' : 'dias'} consecutivos
-              </div>
-            </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+      {/* 1. Cabeçalho & Resumo Geral de Volume */}
+      <section>
+        <h1 className="page-title">Evolução</h1>
+        <p className="page-subtitle" style={{ marginBottom: '20px' }}>
+          Histórico de cargas, consistência e configurações da conta
+        </p>
+
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gap: '12px',
+          paddingTop: '16px',
+          borderTop: '1px solid var(--divider)'
+        }}>
+          <div>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
+              Sequência atual
+            </span>
+            <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+              {streakStatus.currentStreakDays} {streakStatus.currentStreakDays === 1 ? 'dia' : 'dias'}
+            </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#101217', padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-            <Shield size={16} color={streakStatus.shieldsRemaining > 0 ? 'var(--accent-lime)' : '#FF334B'} />
-            <span style={{ fontSize: '0.78rem', color: streakStatus.shieldsRemaining > 0 ? 'var(--accent-lime)' : '#FF334B', fontWeight: 700 }}>
-              {streakStatus.shieldsRemaining}/2 folgas
+          <div>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
+              Volume na semana
+            </span>
+            <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+              {volumeMetrics.weeklyVolumeKg.toLocaleString('pt-BR')} kg
+            </span>
+          </div>
+
+          <div>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
+              Volume no mês
+            </span>
+            <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+              {volumeMetrics.monthlyVolumeKg.toLocaleString('pt-BR')} kg
             </span>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 2. VOLUME DE CARGAS (3 COLUNAS ESTILO ANEXO 1) */}
-      <div className="workout-routine-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '12px', padding: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <TrendingUp size={18} color="var(--accent-blue)" />
-          <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 800, color: '#FFFFFF' }}>
-            Volume Total de Cargas
-          </h3>
-        </div>
-
-        <div className="weekly-stats-grid" style={{ marginTop: '4px' }}>
-          {/* Diário */}
-          <div className="weekly-stat-col">
-            <span className="weekly-stat-label">Hoje:</span>
-            <span className="weekly-stat-value" style={{ fontSize: '1.15rem' }}>
-              {volumeMetrics.dailyVolumeKg.toLocaleString('pt-BR')}kg
+      {/* 2. Gráfico Minimalista de Volume */}
+      <section className="surface-block">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '8px' }}>
+          <div>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 800 }}>
+              Volume movimentado
+            </h3>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+              Total acumulado: {volumeMetrics.totalAllTimeVolumeKg.toLocaleString('pt-BR')} kg
             </span>
           </div>
 
-          {/* Semanal */}
-          <div className="weekly-stat-col">
-            <span className="weekly-stat-label">Esta Semana:</span>
-            <span className="weekly-stat-value" style={{ fontSize: '1.15rem', color: 'var(--accent-blue)' }}>
-              {volumeMetrics.weeklyVolumeKg.toLocaleString('pt-BR')}kg
-            </span>
-          </div>
-
-          {/* Mensal */}
-          <div className="weekly-stat-col">
-            <span className="weekly-stat-label">Este Mês:</span>
-            <span className="weekly-stat-value" style={{ fontSize: '1.15rem' }}>
-              {volumeMetrics.monthlyVolumeKg.toLocaleString('pt-BR')}kg
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. GRÁFICO DE EVOLUÇÃO DE CARGAS */}
-      <div className="workout-routine-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '12px', padding: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-            Evolução de Tonelagem
-          </span>
-
-          <div style={{ display: 'flex', backgroundColor: '#101217', padding: '2px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+          <div className="segmented-control" style={{ backgroundColor: 'var(--bg-primary)' }}>
             {(['daily', 'weekly', 'monthly'] as const).map(v => (
               <button
                 key={v}
+                type="button"
                 onClick={() => setChartView(v)}
-                style={{
-                  backgroundColor: chartView === v ? 'var(--accent-blue)' : 'transparent',
-                  color: chartView === v ? '#FFFFFF' : 'var(--text-secondary)',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '4px 8px',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
+                className={`segmented-item ${chartView === v ? 'active' : ''}`}
               >
-                {v === 'daily' ? 'Diário' : v === 'weekly' ? 'Semanal' : 'Mensal'}
+                {v === 'daily' ? '7 dias' : v === 'weekly' ? 'Semanas' : 'Meses'}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Barras em SVG */}
-        <div style={{ height: '140px', display: 'flex', alignItems: 'flex-end', gap: '8px', padding: '12px 4px 0' }}>
+        <div style={{ height: '148px', display: 'flex', alignItems: 'flex-end', gap: '10px', padding: '12px 4px 0' }}>
           {currentChartData.map((bar, bIdx) => {
-            const heightPercent = Math.max(6, (bar.val / maxChartVal) * 100);
+            const heightPercent = bar.val > 0 ? Math.max(10, (bar.val / maxChartVal) * 100) : 4;
             return (
-              <div key={bIdx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: '6px' }}>
-                <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                  {bar.val > 0 ? `${Math.round(bar.val / 1000)}k` : '0'}
+              <div
+                key={bIdx}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  height: '100%',
+                  justifyContent: 'flex-end',
+                  gap: '6px'
+                }}
+              >
+                <span className="tabular-nums" style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                  {bar.val >= 1000 ? `${(bar.val / 1000).toFixed(1)}t` : bar.val > 0 ? `${bar.val}` : ''}
                 </span>
                 <div
                   style={{
                     width: '100%',
+                    maxWidth: '38px',
                     height: `${heightPercent}%`,
-                    backgroundColor: bar.val > 0 ? 'var(--accent-blue)' : '#232733',
-                    borderRadius: '4px 4px 2px 2px',
-                    transition: 'height 0.3s ease'
+                    backgroundColor: bar.val > 0 ? 'var(--accent-primary)' : 'var(--divider)',
+                    borderRadius: '6px 6px 2px 2px',
+                    transition: 'height 0.25s ease'
                   }}
                 />
-                <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <span className="tabular-nums" style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                   {bar.label}
                 </span>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* 4. PESAGEM CORPORAL (Weigh-in) */}
-      <div className="workout-routine-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '12px', padding: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Scale size={18} color="var(--accent-blue)" />
-          <div>
-            <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '0.98rem', fontWeight: 800, color: '#FFFFFF' }}>
-              Peso Corporal na Balança
-            </h4>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-              {bodyweightLogs.length > 0 
-                ? `Último registro: ${bodyweightLogs[bodyweightLogs.length - 1].weightKg} kg` 
-                : 'Nenhum peso registrado ainda'}
-            </span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSaveBodyweight} style={{ display: 'flex', gap: '8px' }}>
-          <input
-            type="text"
-            placeholder="Registrar peso de hoje (kg)..."
-            value={quickWeightInput}
-            onChange={(e) => setQuickWeightInput(e.target.value)}
-            className="agon-input"
-            style={{ flex: 1, padding: '10px 14px', fontSize: '0.88rem' }}
-          />
-          <button type="submit" className="btn-primary" style={{ width: 'auto', padding: '10px 18px', fontSize: '0.85rem' }}>
-            Salvar
-          </button>
-        </form>
-
-        {weightSaveSuccess && (
-          <span style={{ fontSize: '0.75rem', color: 'var(--accent-lime)', fontWeight: 600 }}>
-            ✓ Peso salvo no histórico com sucesso!
-          </span>
-        )}
-      </div>
-
-      {/* 5. HISTÓRICO DE SESSÕES */}
-      <div className="workout-routine-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '12px', padding: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Calendar size={18} color="var(--accent-blue)" />
-          <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '0.98rem', fontWeight: 800, color: '#FFFFFF' }}>
-            Histórico de Treinos ({sessions.length})
-          </h4>
-        </div>
+      {/* 3. Histórico Real de Sessões */}
+      <section>
+        <span className="section-label">
+          Histórico de sessões ({sessions.length})
+        </span>
 
         {sessions.length === 0 ? (
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', textAlign: 'center', padding: '12px 0' }}>
-            Nenhum treino finalizado ainda. Inicie um treino na aba Treino!
-          </p>
+          <div className="surface-block" style={{ textAlign: 'center', padding: '28px 20px' }}>
+            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+              Suas sessões finalizadas aparecerão aqui com todas as cargas e séries registradas.
+            </p>
+          </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {sessions.slice(0, 10).map((s) => {
+          <div className="clean-list">
+            {sessions.slice(0, 15).map((s) => {
               const isExpanded = expandedSessionId === s.id;
               return (
-                <div key={s.id} style={{ backgroundColor: '#101217', borderRadius: '10px', border: '1px solid var(--border-subtle)', padding: '12px' }}>
+                <div
+                  key={s.id}
+                  style={{
+                    padding: '14px 0',
+                    borderBottom: '1px solid var(--divider)'
+                  }}
+                >
                   <div 
                     onClick={() => setExpandedSessionId(isExpanded ? null : s.id)}
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', gap: '12px' }}
                   >
                     <div>
-                      <h5 style={{ fontFamily: 'var(--font-display)', fontSize: '0.92rem', fontWeight: 800, color: '#FFFFFF' }}>
-                        {s.dayName}
-                      </h5>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                        {s.date.split('-').reverse().join('/')} • {Math.round(s.durationSeconds / 60)} min
+                      <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {s.dayName.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || s.dayName}
+                      </h4>
+                      <span className="tabular-nums" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        {s.date.split('-').reverse().join('/')} • {Math.max(1, Math.round(s.durationSeconds / 60))} min
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontFamily: 'var(--font-display)', fontSize: '0.95rem', fontWeight: 800, color: 'var(--accent-blue)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem' }}>
                         {s.totalVolumeKg.toLocaleString('pt-BR')} kg
                       </span>
-                      {isExpanded ? <ChevronUp size={16} color="var(--text-secondary)" /> : <ChevronDown size={16} color="var(--text-secondary)" />}
+                      {isExpanded ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
                     </div>
                   </div>
 
                   {isExpanded && (
-                    <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                      {s.exercises.map((ex, exIdx) => {
-                        const completed = ex.sets.filter(st => st.completed);
+                    <div className="surface-block" style={{ marginTop: '12px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {s.exercises.map((ex, idx) => {
+                        const completedSets = ex.sets.filter(st => st.completed);
+                        if (completedSets.length === 0) return null;
                         return (
-                          <div key={exIdx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                            <span>{ex.exerciseName}</span>
-                            <span style={{ fontWeight: 600 }}>{completed.length} séries</span>
+                          <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', gap: '8px' }}>
+                            <span style={{ fontWeight: 600 }}>{ex.exerciseName}</span>
+                            <span className="tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                              {completedSets.map(st => `${st.weightKg}kg×${st.reps}`).join(', ')}
+                            </span>
                           </div>
                         );
                       })}
                       {s.notes && (
-                        <div style={{ fontSize: '0.75rem', color: 'var(--accent-lime)', fontStyle: 'italic', marginTop: '4px' }}>
-                          "{s.notes}"
-                        </div>
+                        <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px', paddingTop: '8px', borderTop: '1px solid var(--divider)' }}>
+                          Nota: {s.notes}
+                        </p>
                       )}
                     </div>
                   )}
@@ -329,82 +311,149 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ currentUser, onLogout,
             })}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 6. PERFIL DO USUÁRIO & BACKUP */}
-      <div className="workout-routine-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '14px', padding: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      {/* 4. Aparência, Banco de Dados & Conta */}
+      <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <span className="section-label" style={{ marginBottom: 0 }}>
+          Preferências e banco de dados
+        </span>
+
+        {/* Alternador de Tema */}
+        <div className="surface-row interactive" onClick={onToggleTheme}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {theme === 'light' ? <Sun size={19} /> : <Moon size={19} />}
+            <div>
+              <strong style={{ fontSize: '0.92rem', display: 'block' }}>Tema da interface</strong>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                {theme === 'light' ? 'Modo Claro ativo (Preto no Branco)' : 'Modo Escuro ativo (Branco no Preto)'}
+              </span>
+            </div>
+          </div>
+          <span className="badge badge-active">
+            Alternar
+          </span>
+        </div>
+
+        {/* Status do Banco de Dados (IndexedDB + Supabase Cloud) */}
+        <div className="surface-block" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Database size={19} />
+              <div>
+                <strong style={{ fontSize: '0.92rem', display: 'block' }}>
+                  Banco de Dados Persistente
+                </strong>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  {AgonCloudSync.isConfigured()
+                    ? 'IndexedDB Local + Nuvem Supabase Conectada'
+                    : 'IndexedDB Nativo Ativo (Conectar Supabase opcional)'}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px' }}>
+              {AgonCloudSync.isConfigured() && (
+                <button
+                  type="button"
+                  onClick={handleManualCloudSync}
+                  disabled={isSyncing}
+                  className="icon-btn"
+                  style={{ backgroundColor: 'var(--bg-primary)', width: '34px', height: '34px' }}
+                  title="Sincronizar agora"
+                >
+                  <RefreshCw size={15} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsCloudFormOpen(!isCloudFormOpen)}
+                className="btn-secondary"
+                style={{ padding: '7px 12px', fontSize: '0.78rem', backgroundColor: 'var(--bg-primary)' }}
+              >
+                {isCloudFormOpen ? 'Fechar' : 'Configurar'}
+              </button>
+            </div>
+          </div>
+
+          {syncMessage && (
+            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-emerald)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Check size={14} />
+              <span>{syncMessage}</span>
+            </div>
+          )}
+
+          {isCloudFormOpen && (
+            <form onSubmit={handleSaveCloudConfig} style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '10px', borderTop: '1px solid var(--divider)' }}>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                Insira a URL e a Anon Key do seu projeto Supabase (ou defina no arquivo <code>.env</code>). O script das tabelas está em <code>supabase/schema.sql</code>.
+              </p>
+              <input
+                type="url"
+                placeholder="https://seu-projeto.supabase.co"
+                value={supabaseUrl}
+                onChange={(e) => setSupabaseUrl(e.target.value)}
+                className="agon-input"
+                style={{ backgroundColor: 'var(--bg-primary)', fontSize: '0.85rem' }}
+              />
+              <input
+                type="password"
+                placeholder="Supabase Anon Public Key"
+                value={supabaseKey}
+                onChange={(e) => setSupabaseKey(e.target.value)}
+                className="agon-input"
+                style={{ backgroundColor: 'var(--bg-primary)', fontSize: '0.85rem' }}
+              />
+              <button type="submit" className="btn-primary" style={{ padding: '11px', fontSize: '0.86rem' }}>
+                {isSyncing ? 'Sincronizando...' : 'Salvar e sincronizar'}
+              </button>
+            </form>
+          )}
+        </div>
+
+        {/* Exportar / Importar Backup */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <button type="button" onClick={handleExportBackup} className="btn-secondary">
+            <Download size={16} />
+            <span>Exportar dados</span>
+          </button>
+
+          <label className="btn-secondary" style={{ cursor: 'pointer' }}>
+            <Upload size={16} />
+            <span>Importar dados</span>
+            <input type="file" accept=".json" onChange={handleImportBackup} style={{ display: 'none' }} />
+          </label>
+        </div>
+
+        {/* Conta e Logout */}
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingTop: '16px',
+          marginTop: '8px',
+          borderTop: '1px solid var(--divider)'
+        }}>
           <div>
-            <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '1rem', fontWeight: 800, color: '#FFFFFF' }}>
-              {currentUser.name}
-            </h4>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-              {currentUser.email}
-            </span>
+            <strong style={{ fontSize: '0.9rem', display: 'block' }}>{currentUser.name}</strong>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{currentUser.email}</span>
           </div>
 
           <button
-            onClick={() => {
-              setModalConfig({
-                isOpen: true,
-                type: 'warning',
-                title: 'Encerrar Sessão?',
-                message: 'Deseja realmente sair da sua conta?',
-                confirmText: 'Sair',
-                cancelText: 'Permanecer',
-                onConfirm: onLogout
-              });
-            }}
-            style={{
-              background: '#232733',
-              border: '1px solid var(--border-medium)',
-              color: '#FF667B',
-              borderRadius: '8px',
-              padding: '6px 12px',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              cursor: 'pointer'
-            }}
+            type="button"
+            onClick={onLogout}
+            className="btn-ghost"
+            style={{ color: 'var(--accent-crimson)' }}
           >
-            <LogOut size={14} />
-            Sair
+            <LogOut size={16} />
+            <span>Sair da conta</span>
           </button>
         </div>
+      </section>
 
-        {/* Backup de Dados */}
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            onClick={handleExportBackup}
-            className="btn-outline-create"
-            style={{ flex: 1, padding: '10px', fontSize: '0.78rem' }}
-          >
-            <Download size={14} />
-            Exportar Backup
-          </button>
-
-          <label
-            className="btn-outline-create"
-            style={{ flex: 1, padding: '10px', fontSize: '0.78rem', cursor: 'pointer', textAlign: 'center' }}
-          >
-            <Upload size={14} />
-            Importar Backup
-            <input
-              type="file"
-              accept=".json"
-              onChange={handleImportBackup}
-              style={{ display: 'none' }}
-            />
-          </label>
-        </div>
-      </div>
-
-      {/* Modal de Confirmações e Avisos Estilizado */}
       <AgonConfirmModal
         modal={modalConfig}
-        onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
+        onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
       />
     </div>
   );

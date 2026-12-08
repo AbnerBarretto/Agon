@@ -1,24 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import type { RoutineDay, WorkoutSession, WorkoutExerciseLog, WorkoutCardioLog, CardioIntensity } from '../types';
+import type { RoutineDay, WorkoutSession, WorkoutExerciseLog, WorkoutCardioLog, CardioIntensity, ExerciseDefinition } from '../types';
 import { AgonStorageService, formatDateKey } from '../services/storage';
-import { RestTimerModal } from './RestTimerModal';
+import SoundService from '../utils/audio';
 import { 
   Timer, 
   Check, 
   Plus, 
-  Dumbbell, 
-  HeartPulse, 
-  Bell, 
-  Award, 
-  Scale, 
-  ChevronRight,
   ArrowLeft,
-  Activity
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
 import { AgonConfirmModal, type AgonModalState } from './AgonConfirmModal';
-import type { ExerciseDefinition } from '../types';
 
 interface ActiveWorkoutViewProps {
   routineDay: RoutineDay;
@@ -27,34 +23,64 @@ interface ActiveWorkoutViewProps {
   onCancel: () => void;
 }
 
+interface PreviousExerciseRef {
+  date: string;
+  bestWeightKg: number;
+  bestReps: number;
+}
+
 export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
   routineDay,
   routineName,
   onFinish,
   onCancel
 }) => {
-  // Timer geral do treino
   const [secondsElapsed, setSecondsElapsed] = useState(0);
-  const [isRestTimerOpen, setIsRestTimerOpen] = useState(false);
 
-  // Modal customizado para confirmações elegantes
+  // Barra Flutuante Automática de Descanso
+  const [restSecondsLeft, setRestSecondsLeft] = useState<number>(0);
+  const [restTargetSeconds, setRestTargetSeconds] = useState<number>(60);
+  const [isRestRunning, setIsRestRunning] = useState<boolean>(false);
+
+  // Controle de exercícios colapsados (quando todas as séries terminam, colapsa automaticamente)
+  const [collapsedExercises, setCollapsedExercises] = useState<Record<number, boolean>>({});
+
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,
     title: '',
     message: ''
   });
 
-  // Inicializar exercícios
   const catalog = AgonStorageService.getAllExercises();
+
+  // Memória da última carga de cada exercício
+  const [previousRefs] = useState<Record<string, PreviousExerciseRef | null>>(() => {
+    const map: Record<string, PreviousExerciseRef | null> = {};
+    for (const cfg of routineDay.exercises) {
+      const perf = AgonStorageService.getLastExercisePerformance(cfg.exerciseId);
+      map[cfg.exerciseId] = perf
+        ? { date: perf.date, bestWeightKg: perf.bestWeightKg, bestReps: perf.bestReps }
+        : null;
+    }
+    return map;
+  });
+
+  // Inicializar exercícios preenchendo automaticamente com a última sessão realizada
   const [exercises, setExercises] = useState<WorkoutExerciseLog[]>(() => {
     return routineDay.exercises.map(cfg => {
       const def = catalog.find(e => e.id === cfg.exerciseId);
-      const sets = Array.from({ length: cfg.targetSets || 3 }, (_, i) => ({
-        setNumber: i + 1,
-        reps: cfg.targetReps || 10,
-        weightKg: cfg.targetWeightKg || 20,
-        completed: false
-      }));
+      const lastPerf = AgonStorageService.getLastExercisePerformance(cfg.exerciseId);
+      const targetSetsCount = cfg.targetSets || 3;
+
+      const sets = Array.from({ length: targetSetsCount }, (_, i) => {
+        const prevSet = lastPerf?.sets[i] || lastPerf?.sets[lastPerf.sets.length - 1];
+        return {
+          setNumber: i + 1,
+          reps: prevSet ? prevSet.reps : (cfg.targetReps || 10),
+          weightKg: prevSet ? prevSet.weightKg : (cfg.targetWeightKg ?? 20),
+          completed: false
+        };
+      });
 
       return {
         exerciseId: cfg.exerciseId,
@@ -65,7 +91,6 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     });
   });
 
-  // Inicializar cardios
   const [cardios, setCardios] = useState<WorkoutCardioLog[]>(() => {
     return routineDay.cardios.map(c => ({
       cardioId: c.cardioId,
@@ -76,7 +101,6 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     }));
   });
 
-  // Modal de celebração e finalização
   const [isFinishing, setIsFinishing] = useState(false);
   const [bodyweightInput, setBodyweightInput] = useState<string>('');
   const [workoutNotes, setWorkoutNotes] = useState<string>('');
@@ -99,13 +123,50 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     }
   };
 
-  // Contador geral do treino
+  // Cronômetro geral da sessão
   useEffect(() => {
     const interval = setInterval(() => {
       setSecondsElapsed(prev => prev + 1);
     }, 1000);
     return () => clearInterval(interval);
   }, []);
+
+  // Cronômetro regressivo automático de descanso
+  useEffect(() => {
+    if (!isRestRunning) return;
+
+    const timer = setInterval(() => {
+      setRestSecondsLeft(prev => {
+        if (prev <= 1) {
+          setIsRestRunning(false);
+          SoundService.playFinishAlert();
+          return 0;
+        }
+        if (prev <= 4) {
+          SoundService.playTick();
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isRestRunning]);
+
+  const startAutoRestTimer = (exIndex: number) => {
+    const cfg = routineDay.exercises[exIndex];
+    const duration = cfg?.restSeconds || 60;
+    setRestTargetSeconds(duration);
+    setRestSecondsLeft(duration);
+    setIsRestRunning(true);
+  };
+
+  const adjustRestTime = (deltaSeconds: number) => {
+    setRestSecondsLeft(prev => {
+      const next = Math.max(0, prev + deltaSeconds);
+      if (next === 0) setIsRestRunning(false);
+      return next;
+    });
+  };
 
   const formatTimer = (totalSec: number) => {
     const hrs = Math.floor(totalSec / 3600);
@@ -117,15 +178,24 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  // Manipulação de séries
   const toggleSetCompleted = (exIndex: number, setIndex: number) => {
     setExercises(prev => {
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
       const sets = [...ex.sets];
-      sets[setIndex] = { ...sets[setIndex], completed: !sets[setIndex].completed };
+      const nextCompleted = !sets[setIndex].completed;
+      sets[setIndex] = { ...sets[setIndex], completed: nextCompleted };
       ex.sets = sets;
       copy[exIndex] = ex;
+
+      if (nextCompleted) {
+        startAutoRestTimer(exIndex);
+        // Se todas as séries deste exercício foram concluídas, colapsa suavemente para focar no próximo
+        const allDone = sets.every(s => s.completed);
+        if (allDone) {
+          setCollapsedExercises(c => ({ ...c, [exIndex]: true }));
+        }
+      }
       return copy;
     });
   };
@@ -171,9 +241,20 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
       copy[exIndex] = ex;
       return copy;
     });
+    setCollapsedExercises(c => ({ ...c, [exIndex]: false }));
   };
 
-  // Manipulação de cardio
+  const removeLastSet = (exIndex: number) => {
+    setExercises(prev => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      if (ex.sets.length <= 1) return prev;
+      ex.sets = ex.sets.slice(0, -1);
+      copy[exIndex] = ex;
+      return copy;
+    });
+  };
+
   const toggleCardioCompleted = (index: number) => {
     setCardios(prev => {
       const copy = [...prev];
@@ -198,7 +279,6 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     });
   };
 
-  // Cálculo da tonelagem total levantada
   const calculateTotalVolume = (): number => {
     return exercises.reduce((totalEx, ex) => {
       const exVolume = ex.sets
@@ -216,13 +296,13 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     setIsFinishing(true);
     try {
       confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.6 },
-        colors: ['#2979FF', '#B8F500', '#00E676', '#FFFFFF']
+        particleCount: 60,
+        spread: 55,
+        origin: { y: 0.65 },
+        colors: ['#09090B', '#10B981', '#71717A']
       });
     } catch {
-      // fallback
+      // ignore
     }
   };
 
@@ -253,310 +333,317 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     onFinish(session);
   };
 
+  const cleanDayTitle = routineDay.name.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || routineDay.name;
+
+  // Identificar o índice do primeiro exercício ainda incompleto para destaque sutil
+  const activeFocusIndex = exercises.findIndex(ex => ex.sets.some(s => !s.completed));
+
   return (
-    <div style={{ paddingBottom: '32px' }}>
-      {/* 1. Header Fixo de Treino Ativo no Estilo GymTrack */}
+    <div style={{ paddingBottom: isRestRunning ? '110px' : '40px' }}>
+      {/* 1. Barra Superior Fixa da Sessão */}
       <div 
         style={{
           position: 'sticky',
           top: '0',
           zIndex: 40,
-          backgroundColor: '#0B0C10',
-          borderBottom: '1px solid var(--border-subtle)',
-          padding: '10px 0 14px',
-          marginBottom: '18px'
+          backgroundColor: 'var(--bg-primary)',
+          padding: '8px 0 16px',
+          marginBottom: '20px',
+          borderBottom: '1px solid var(--divider)'
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
           <button
             onClick={() => {
               setModalConfig({
                 isOpen: true,
                 type: 'danger',
-                title: 'Cancelar Treino?',
-                message: 'Deseja realmente cancelar este treino? Todas as séries registradas nesta sessão serão descartadas.',
-                confirmText: 'Sim, Cancelar',
-                cancelText: 'Continuar Treinando',
+                title: 'Descartar treino?',
+                message: 'As séries marcadas nesta sessão não serão salvas.',
+                confirmText: 'Descartar sessão',
+                cancelText: 'Continuar treinando',
                 onConfirm: onCancel
               });
             }}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-secondary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              cursor: 'pointer',
-              fontSize: '0.82rem',
-              fontWeight: 600
-            }}
+            className="btn-ghost"
+            style={{ padding: '6px 8px', marginLeft: '-8px' }}
           >
-            <ArrowLeft size={16} />
-            Cancelar
+            <ArrowLeft size={18} />
+            <span>Sair</span>
           </button>
 
-          {/* Cronômetro Geral da Sessão */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#181A22', padding: '6px 14px', borderRadius: '10px', border: '1px solid var(--border-medium)' }}>
-            <Timer size={15} color="var(--accent-blue)" />
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1rem', color: '#FFFFFF', letterSpacing: '0.5px' }}>
-              {formatTimer(secondsElapsed)}
-            </span>
+          {/* Cronômetro Geral Tabular */}
+          <div className="tabular-nums" style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontFamily: 'var(--font-display)',
+            fontWeight: 800,
+            fontSize: '1.1rem',
+            color: 'var(--text-primary)'
+          }}>
+            <Timer size={16} />
+            <span>{formatTimer(secondsElapsed)}</span>
           </div>
 
-          {/* Botão Manual do Cronômetro de Descanso */}
           <button
-            onClick={() => setIsRestTimerOpen(true)}
-            style={{
-              background: 'var(--bg-button)',
-              border: '1px solid var(--border-medium)',
-              color: '#FFFFFF',
-              padding: '6px 12px',
-              borderRadius: '10px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontFamily: 'var(--font-display)',
-              fontWeight: 700,
-              fontSize: '0.78rem',
-              cursor: 'pointer'
+            type="button"
+            onClick={() => {
+              if (isRestRunning) {
+                setIsRestRunning(false);
+              } else {
+                setRestSecondsLeft(restTargetSeconds);
+                setIsRestRunning(true);
+              }
             }}
+            className="btn-secondary"
+            style={{ padding: '7px 12px', fontSize: '0.8rem', borderRadius: '999px' }}
           >
-            <Bell size={14} color="var(--accent-blue)" />
-            Descanso
+            {isRestRunning ? `Descanso ${formatTimer(restSecondsLeft)}` : 'Descanso 60s'}
           </button>
         </div>
 
-        {/* Barra de Progresso de Séries */}
-        <div style={{ marginTop: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: '5px' }}>
-            <span style={{ fontWeight: 600, color: '#FFFFFF' }}>
-              {routineDay.name.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || routineDay.name}
-            </span>
-            <span>{completedSetsCount} de {totalSetsCount} séries ({Math.round(progressPercent)}%)</span>
-          </div>
-          <div style={{ width: '100%', height: '5px', backgroundColor: '#1C1F28', borderRadius: '4px', overflow: 'hidden' }}>
-            <div 
-              style={{ 
-                width: `${progressPercent}%`, 
-                height: '100%', 
-                backgroundColor: 'var(--accent-blue)', 
-                transition: 'width 0.3s ease'
-              }} 
-            />
-          </div>
+        {/* Título e Barra de Progresso Minimalista */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
+          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            {cleanDayTitle}
+          </h1>
+          <span className="tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+            {completedSetsCount}/{totalSetsCount} séries
+          </span>
+        </div>
+
+        <div style={{ width: '100%', height: '4px', backgroundColor: 'var(--bg-surface)', borderRadius: '999px', overflow: 'hidden' }}>
+          <div 
+            style={{ 
+              width: `${progressPercent}%`, 
+              height: '100%', 
+              backgroundColor: 'var(--accent-primary)', 
+              transition: 'width 0.25s ease'
+            }} 
+          />
         </div>
       </div>
 
-      {/* 2. Lista de Exercícios (Caixas de Treino Aprimoradas) */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        {exercises.map((ex, exIdx) => (
-          <div 
-            key={ex.exerciseId + '-' + exIdx} 
-            className="workout-routine-card"
-            style={{ flexDirection: 'column', alignItems: 'stretch', gap: '12px', padding: '16px' }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div 
-                  onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
-                  style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#232733', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                  title="Ver ativação muscular 2D"
-                >
-                  <Dumbbell size={15} color="var(--accent-blue)" />
+      {/* 2. Lista Inteligente de Exercícios */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {exercises.map((ex, exIdx) => {
+          const doneCount = ex.sets.filter(s => s.completed).length;
+          const allSetsDone = doneCount === ex.sets.length && ex.sets.length > 0;
+          const isCollapsed = !!collapsedExercises[exIdx];
+          const isFocused = exIdx === activeFocusIndex;
+          const prevRef = previousRefs[ex.exerciseId];
+
+          return (
+            <div 
+              key={ex.exerciseId + '-' + exIdx} 
+              className="surface-block"
+              style={{
+                padding: isCollapsed ? '14px 18px' : '18px',
+                opacity: allSetsDone && isCollapsed ? 0.72 : 1,
+                outline: isFocused && !isCollapsed ? '1.5px solid var(--text-primary)' : 'none',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              {/* Cabeçalho do Exercício */}
+              <div 
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '10px',
+                  cursor: 'pointer'
+                }}
+                onClick={() => setCollapsedExercises(c => ({ ...c, [exIdx]: !c[exIdx] }))}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span className="tabular-nums" style={{
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      color: allSetsDone ? 'var(--accent-emerald)' : 'var(--text-muted)'
+                    }}>
+                      {allSetsDone ? '✓' : `0${exIdx + 1}`}
+                    </span>
+                    <h3 style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: '1.05rem',
+                      fontWeight: 800,
+                      color: 'var(--text-primary)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }}>
+                      {ex.exerciseName}
+                    </h3>
+                  </div>
+
+                  {/* Memória da Última Carga */}
+                  {!isCollapsed && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '3px' }}>
+                      <span className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                        {prevRef
+                          ? `Última sessão: ${prevRef.bestWeightKg} kg × ${prevRef.bestReps} reps`
+                          : 'Primeira vez registrando este exercício'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenMuscleModal(ex.exerciseId, ex.exerciseName);
+                        }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--text-muted)',
+                          fontSize: '0.74rem',
+                          fontWeight: 600,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <Activity size={12} />
+                        <span>Músculos</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <h4 
-                    onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
-                    style={{ fontFamily: 'var(--font-display)', fontSize: '0.98rem', fontWeight: 800, color: '#FFFFFF', cursor: 'pointer' }}
-                    title="Toque para ver os músculos 2D ativados"
-                  >
-                    {exIdx + 1}. {ex.exerciseName}
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
-                    style={{ background: 'none', border: 'none', color: 'var(--accent-blue)', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center' }}
-                    title="Ver mapa anatômico 2D deste exercício"
-                  >
-                    <Activity size={14} />
-                  </button>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                  <span className="tabular-nums" style={{
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: allSetsDone ? 'var(--accent-emerald)' : 'var(--text-secondary)'
+                  }}>
+                    {doneCount}/{ex.sets.length}
+                  </span>
+                  {isCollapsed ? <ChevronDown size={18} color="var(--text-muted)" /> : <ChevronUp size={18} color="var(--text-muted)" />}
                 </div>
               </div>
 
-              <span className="badge badge-blue">
-                {ex.sets.filter(s => s.completed).length}/{ex.sets.length} séries
-              </span>
-            </div>
-
-            {/* Cabeçalho da Tabela de Séries */}
-            <div className="set-table-header">
-              <span>SET</span>
-              <span>CARGA (KG)</span>
-              <span>REPS</span>
-              <span>CHECK</span>
-            </div>
-
-            {/* Linhas de Séries */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
-              {ex.sets.map((s, sIdx) => (
-                <div
-                  key={s.setNumber}
-                  className="set-table-row"
-                  style={{
-                    backgroundColor: s.completed ? 'rgba(41, 121, 255, 0.08)' : '#101217',
-                    borderColor: s.completed ? 'rgba(41, 121, 255, 0.4)' : 'var(--border-subtle)'
-                  }}
-                >
-                  <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.85rem', color: s.completed ? 'var(--accent-blue)' : 'var(--text-secondary)', textAlign: 'center' }}>
-                    {s.setNumber}
-                  </span>
-
-                  <input
-                    type="number"
-                    value={s.weightKg}
-                    onChange={(e) => updateSetWeight(exIdx, sIdx, parseFloat(e.target.value) || 0)}
-                    className="set-input"
-                  />
-
-                  <input
-                    type="number"
-                    value={s.reps}
-                    onChange={(e) => updateSetReps(exIdx, sIdx, parseInt(e.target.value) || 0)}
-                    className="set-input"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => toggleSetCompleted(exIdx, sIdx)}
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: s.completed ? 'var(--accent-blue)' : '#232733',
-                      color: '#FFFFFF',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      margin: '0 auto',
-                      flexShrink: 0,
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    <Check size={18} strokeWidth={2.5} />
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            {/* Botão + Adicionar Série */}
-            <button
-              type="button"
-              onClick={() => addExtraSet(exIdx)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--accent-blue)',
-                fontFamily: 'var(--font-display)',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                marginTop: '4px',
-                cursor: 'pointer'
-              }}
-            >
-              <Plus size={14} />
-              Adicionar Série
-            </button>
-          </div>
-        ))}
-
-        {/* 3. Seção de Cardio */}
-        {cardios.length > 0 && (
-          <div className="workout-routine-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <HeartPulse size={16} color="var(--accent-lime)" />
-              <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '0.98rem', fontWeight: 800, color: '#FFFFFF' }}>
-                Cardio Programado
-              </h4>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {cardios.map((c, cIdx) => (
-                <div
-                  key={c.cardioId + '-' + cIdx}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px',
-                    backgroundColor: c.completed ? 'rgba(184, 245, 0, 0.08)' : '#101217',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '10px',
-                    padding: '10px 12px'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#FFFFFF' }}>{c.name}</span>
-                    <button
-                      onClick={() => toggleCardioCompleted(cIdx)}
-                      style={{
-                        background: c.completed ? 'var(--accent-lime)' : '#232733',
-                        color: c.completed ? '#0B0C10' : 'var(--text-secondary)',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '5px 10px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        cursor: 'pointer',
-                        fontSize: '0.75rem',
-                        fontWeight: 700
-                      }}
-                    >
-                      <Check size={13} strokeWidth={2.5} />
-                      {c.completed ? 'Feito' : 'Concluir'}
-                    </button>
+              {/* Tabela de Séries (Visível quando expandido) */}
+              {!isCollapsed && (
+                <div style={{ marginTop: '16px' }}>
+                  <div className="set-table-header">
+                    <span>SÉRIE</span>
+                    <span>KG</span>
+                    <span>REPS</span>
+                    <span>FEITO</span>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Minutos:</label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {ex.sets.map((s, sIdx) => (
+                      <div
+                        key={s.setNumber}
+                        className={`set-table-row ${s.completed ? 'completed' : ''}`}
+                      >
+                        <span className="tabular-nums" style={{
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 700,
+                          fontSize: '0.88rem',
+                          color: s.completed ? 'var(--accent-emerald)' : 'var(--text-muted)',
+                          textAlign: 'center'
+                        }}>
+                          {s.setNumber}
+                        </span>
+
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          value={s.weightKg}
+                          onChange={(e) => updateSetWeight(exIdx, sIdx, parseFloat(e.target.value) || 0)}
+                          className="set-input"
+                          aria-label={`Carga da série ${s.setNumber}`}
+                        />
+
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          value={s.reps}
+                          onChange={(e) => updateSetReps(exIdx, sIdx, parseInt(e.target.value) || 0)}
+                          className="set-input"
+                          aria-label={`Repetições da série ${s.setNumber}`}
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => toggleSetCompleted(exIdx, sIdx)}
+                          style={{
+                            width: '38px',
+                            height: '38px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            backgroundColor: s.completed ? 'var(--accent-primary)' : 'var(--bg-input)',
+                            color: s.completed ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            margin: '0 auto',
+                            transition: 'all 0.15s ease'
+                          }}
+                          aria-label={`Marcar série ${s.setNumber} como concluída`}
+                        >
+                          <Check size={18} strokeWidth={2.6} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Ações rápidas de série (+ Série / - Série) */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--divider)' }}>
+                    <button
+                      type="button"
+                      onClick={() => addExtraSet(exIdx)}
+                      className="btn-ghost"
+                      style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+                    >
+                      <Plus size={14} />
+                      <span>Adicionar série</span>
+                    </button>
+
+                    {ex.sets.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeLastSet(exIdx)}
+                        className="btn-ghost"
+                        style={{ fontSize: '0.78rem', padding: '6px 10px', color: 'var(--text-muted)' }}
+                      >
+                        Remover última
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {/* Cardios se houver na rotina */}
+        {cardios.length > 0 && (
+          <div className="surface-block">
+            <span className="section-label">Cardio complementar</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {cardios.map((c, idx) => (
+                <div key={c.cardioId + idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                  <div>
+                    <strong style={{ fontSize: '0.95rem', display: 'block' }}>{c.name}</strong>
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '6px', alignItems: 'center' }}>
                       <input
                         type="number"
                         value={c.durationMinutes}
-                        onChange={(e) => updateCardioDuration(cIdx, parseInt(e.target.value) || 0)}
-                        style={{
-                          width: '54px',
-                          background: '#191C24',
-                          border: '1px solid var(--border-medium)',
-                          borderRadius: '6px',
-                          color: '#FFFFFF',
-                          padding: '4px',
-                          textAlign: 'center',
-                          fontSize: '0.82rem',
-                          outline: 'none'
-                        }}
+                        onChange={(e) => updateCardioDuration(idx, parseInt(e.target.value) || 0)}
+                        className="set-input"
+                        style={{ width: '70px', padding: '6px' }}
                       />
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Intensidade:</label>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>min</span>
                       <select
                         value={c.intensity}
-                        onChange={(e) => updateCardioIntensity(cIdx, e.target.value as CardioIntensity)}
-                        style={{
-                          background: '#191C24',
-                          border: '1px solid var(--border-medium)',
-                          borderRadius: '6px',
-                          color: '#FFFFFF',
-                          padding: '4px 8px',
-                          fontSize: '0.8rem',
-                          outline: 'none'
-                        }}
+                        onChange={(e) => updateCardioIntensity(idx, e.target.value as CardioIntensity)}
+                        className="set-input"
+                        style={{ width: 'auto', padding: '6px 10px', fontSize: '0.8rem' }}
                       >
                         <option value="leve">Leve</option>
                         <option value="moderado">Moderado</option>
@@ -564,128 +651,209 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                       </select>
                     </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleCardioCompleted(idx)}
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      backgroundColor: c.completed ? 'var(--accent-primary)' : 'var(--bg-input)',
+                      color: c.completed ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <Check size={18} />
+                  </button>
                 </div>
               ))}
             </div>
           </div>
         )}
+      </div>
 
-        {/* 4. Botão Finalizar Treino */}
+      {/* 3. Botão Principal de Concluir Treino */}
+      <div style={{ marginTop: '28px' }}>
         <button
           type="button"
           onClick={handleOpenFinishModal}
           className="btn-primary"
-          style={{ padding: '16px', fontSize: '1rem', marginTop: '6px' }}
+          style={{ padding: '17px 24px', fontSize: '1rem' }}
         >
-          <Award size={18} />
-          FINALIZAR TREINO E SALVAR CARGAS
-          <ChevronRight size={18} />
+          <Check size={20} strokeWidth={2.5} />
+          <span>Finalizar treino ({calculateTotalVolume().toLocaleString('pt-BR')} kg)</span>
         </button>
       </div>
 
-      {/* Cronômetro Manual de Descanso */}
-      <RestTimerModal
-        isOpen={isRestTimerOpen}
-        onClose={() => setIsRestTimerOpen(false)}
-      />
-
-      {/* Modal de Conclusão */}
-      {isFinishing && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ textAlign: 'center' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: '#232733', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
-              <Award size={32} color="var(--accent-blue)" />
+      {/* 4. Barra Flutuante Automática de Descanso (Não bloqueia a visão do treino) */}
+      {isRestRunning && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 'calc(76px + var(--safe-bottom))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'calc(100% - 32px)',
+            maxWidth: '480px',
+            backgroundColor: 'var(--accent-primary)',
+            color: 'var(--accent-contrast)',
+            borderRadius: '18px',
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            boxShadow: 'var(--shadow-floating)',
+            zIndex: 60
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Timer size={18} />
+            <div>
+              <span style={{ fontSize: '0.7rem', opacity: 0.75, display: 'block', lineHeight: 1 }}>
+                Descanso ativo
+              </span>
+              <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800 }}>
+                {formatTimer(restSecondsLeft)}
+              </span>
             </div>
+          </div>
 
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 800, color: '#FFFFFF' }}>
-              Treino Finalizado!
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginTop: '4px' }}>
-              Seu esforço e tonelagem foram registrados com sucesso.
-            </p>
-
-            {/* Destaque da Tonelagem Total */}
-            <div 
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <button
+              type="button"
+              onClick={() => adjustRestTime(-15)}
               style={{
-                backgroundColor: '#101217',
-                border: '1px solid var(--border-medium)',
-                borderRadius: '14px',
-                padding: '16px',
-                margin: '20px 0'
+                background: 'rgba(128,128,128,0.22)',
+                color: 'inherit',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '6px 10px',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer'
               }}
             >
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 700 }}>
-                Volume Total de Carga
-              </span>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: '2.2rem', fontWeight: 900, color: '#FFFFFF', marginTop: '4px' }}>
-                {calculateTotalVolume().toLocaleString('pt-BR')} <span style={{ fontSize: '1.1rem', color: 'var(--accent-blue)' }}>kg</span>
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                <Timer size={14} color="var(--accent-blue)" />
-                <span>Duração Total: {formatTimer(secondsElapsed)}</span>
-              </div>
-            </div>
+              -15s
+            </button>
+            <button
+              type="button"
+              onClick={() => adjustRestTime(15)}
+              style={{
+                background: 'rgba(128,128,128,0.22)',
+                color: 'inherit',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '6px 10px',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            >
+              +15s
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsRestRunning(false)}
+              style={{
+                background: 'transparent',
+                color: 'inherit',
+                border: 'none',
+                padding: '6px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center'
+              }}
+              title="Pular descanso"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+      )}
 
-            {/* Campo Opcional de Pesagem Diária */}
-            <div style={{ textAlign: 'left', marginBottom: '16px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>
-                <Scale size={15} color="var(--accent-blue)" />
-                Registrar peso corporal de hoje (opcional)
-              </label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  type="text"
-                  placeholder="Ex: 78.5"
-                  value={bodyweightInput}
-                  onChange={(e) => setBodyweightInput(e.target.value)}
-                  className="agon-input"
-                  style={{ paddingRight: '40px' }}
-                />
-                <span style={{ position: 'absolute', right: '14px', top: '12px', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.85rem' }}>
-                  kg
+      {/* 5. Modal Limpo de Resumo e Finalização do Treino */}
+      {isFinishing && (
+        <div className="modal-overlay" onClick={() => setIsFinishing(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', fontWeight: 800, marginBottom: '4px' }}>
+              Treino concluído
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '24px' }}>
+              {cleanDayTitle} • {formatTimer(secondsElapsed)} de duração
+            </p>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '12px',
+              marginBottom: '24px'
+            }}>
+              <div className="surface-block" style={{ padding: '14px' }}>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>
+                  Volume total
+                </span>
+                <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+                  {calculateTotalVolume().toLocaleString('pt-BR')} kg
+                </span>
+              </div>
+
+              <div className="surface-block" style={{ padding: '14px' }}>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>
+                  Séries feitas
+                </span>
+                <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+                  {completedSetsCount} de {totalSetsCount}
                 </span>
               </div>
             </div>
 
-            {/* Observações */}
-            <div style={{ textAlign: 'left', marginBottom: '22px' }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>
-                Observações do Treino (opcional)
-              </label>
-              <textarea
-                placeholder="Ex: Ótima intensidade, progressão de carga no supino."
-                value={workoutNotes}
-                onChange={(e) => setWorkoutNotes(e.target.value)}
-                className="agon-input"
-                rows={2}
-                style={{ resize: 'none' }}
-              />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '24px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                  Peso corporal hoje (opcional, em kg)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Ex: 78.5"
+                  value={bodyweightInput}
+                  onChange={(e) => setBodyweightInput(e.target.value)}
+                  className="agon-input"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                  Observações da sessão (opcional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Como você se sentiu no treino?"
+                  value={workoutNotes}
+                  onChange={(e) => setWorkoutNotes(e.target.value)}
+                  className="agon-input"
+                />
+              </div>
             </div>
 
-            {/* Ações */}
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={() => setIsFinishing(false)}
-                className="btn-secondary"
-                style={{ flex: 1 }}
-              >
-                Voltar
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button type="button" onClick={handleConfirmFinish} className="btn-primary">
+                Salvar treino no histórico
               </button>
-              <button
-                type="button"
-                onClick={handleConfirmFinish}
-                className="btn-primary"
-                style={{ flex: 2 }}
-              >
-                Salvar Sessão
+              <button type="button" onClick={() => setIsFinishing(false)} className="btn-secondary">
+                Voltar ao treino
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal de Anatomia 2D do Exercício */}
+      {/* Modal de Anatomia do Exercício */}
       {activeMuscleExercise && (
         <ExerciseMuscleModal
           exercise={activeMuscleExercise}
@@ -693,10 +861,10 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
         />
       )}
 
-      {/* Modal de Confirmações e Avisos Estilizado */}
+      {/* Modal de Confirmação */}
       <AgonConfirmModal
         modal={modalConfig}
-        onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
+        onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
       />
     </div>
   );

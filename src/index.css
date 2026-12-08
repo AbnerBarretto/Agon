@@ -1,39 +1,70 @@
-:root {
-  /* Paleta Base Estilo GymTrack / Agon (Imagem 1) */
-  --bg-primary: #0B0C10;
-  --bg-surface: #14161D;
-  --bg-card: #181A22;
-  --bg-card-hover: #1E212B;
-  --bg-button: #232630;
-  --bg-button-hover: #2B2F3D;
-  --bg-input: #101217;
-  
-  /* Cores de Acento */
-  --accent-blue: #2979FF;
-  --accent-blue-glow: rgba(41, 121, 255, 0.25);
-  --accent-lime: #B8F500;
-  --accent-lime-glow: rgba(184, 245, 0, 0.25);
-  --accent-crimson: #FF334B;
-  --accent-gold: #FFB800;
-  --accent-emerald: #00E676;
-  
-  /* Bordas e Divisores */
-  --border-subtle: #242733;
-  --border-medium: #2F3342;
-  --border-active: #3D4456;
-  
-  /* Tipografia */
+:root,
+[data-theme="light"] {
+  --bg-primary: #FFFFFF;
+  --bg-surface: #F5F5F7;
+  --bg-surface-hover: #EBEBEF;
+  --bg-card: #F5F5F7;
+  --bg-card-hover: #ECECF0;
+  --bg-elevated: #FFFFFF;
+  --bg-input: #EFEFF3;
+  --bg-button: #EFEFF3;
+  --bg-button-hover: #E4E4EA;
+
+  --text-primary: #09090B;
+  --text-secondary: #52525B;
+  --text-muted: #8E8E99;
+
+  --accent-primary: #09090B;
+  --accent-contrast: #FFFFFF;
+  --accent-blue: #09090B;
+  --accent-lime: #10B981;
+  --accent-emerald: #10B981;
+  --accent-crimson: #E11D48;
+
+  --divider: rgba(9, 9, 11, 0.07);
+  --border-subtle: transparent;
+  --border-medium: rgba(9, 9, 11, 0.08);
+  --border-active: #09090B;
+
+  --shadow-floating: 0 12px 32px rgba(0, 0, 0, 0.08);
+  --overlay-backdrop: rgba(9, 9, 11, 0.45);
+
   --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  
-  /* Textos */
-  --text-primary: #FFFFFF;
-  --text-secondary: #8E94A2;
-  --text-muted: #5C6272;
-  
-  /* Safe Areas para Mobile */
+
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+[data-theme="dark"] {
+  --bg-primary: #09090B;
+  --bg-surface: #141417;
+  --bg-surface-hover: #1C1C21;
+  --bg-card: #141417;
+  --bg-card-hover: #1C1C21;
+  --bg-elevated: #18181C;
+  --bg-input: #1E1E24;
+  --bg-button: #1E1E24;
+  --bg-button-hover: #27272F;
+
+  --text-primary: #FAFAFA;
+  --text-secondary: #A1A1AA;
+  --text-muted: #63636B;
+
+  --accent-primary: #FFFFFF;
+  --accent-contrast: #09090B;
+  --accent-blue: #FFFFFF;
+  --accent-lime: #10B981;
+  --accent-emerald: #10B981;
+  --accent-crimson: #F43F5E;
+
+  --divider: rgba(255, 255, 255, 0.07);
+  --border-subtle: transparent;
+  --border-medium: rgba(255, 255, 255, 0.08);
+  --border-active: #FFFFFF;
+
+  --shadow-floating: 0 14px 36px rgba(0, 0, 0, 0.55);
+  --overlay-backdrop: rgba(0, 0, 0, 0.72);
 }
 
 * {
@@ -44,7 +75,7 @@
 }
 
 html, body {
-  background-color: #050608;
+  background-color: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 16px;
@@ -52,387 +83,202 @@ html, body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  height: 100%;
+  min-height: 100%;
   width: 100%;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 #root {
-  min-height: 100%;
-  display: flex;
-  justify-content: center;
-  background-color: #050608;
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--bg-primary);
 }
 
-/* Container Smartphone Frame (Idêntico ao primeiro anexo) */
-.mobile-app-container {
+/* Container Principal Nativo & Responsivo (Sem bordas artificiais no fundo) */
+.agon-app-shell {
   width: 100%;
-  max-width: 440px;
+  max-width: 720px;
+  margin: 0 auto;
   min-height: 100vh;
   background-color: var(--bg-primary);
   display: flex;
   flex-direction: column;
   position: relative;
-  border-left: 1px solid #1A1D24;
-  border-right: 1px solid #1A1D24;
-  overflow-x: hidden;
 }
 
-/* Barra de Status do Smartphone (iOS / Dynamic Island Mockup) */
-.phone-status-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 24px 6px;
-  font-family: var(--font-body);
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #FFFFFF;
-  letter-spacing: -0.2px;
-  background-color: var(--bg-primary);
-  z-index: 60;
-}
-
-.dynamic-island {
-  width: 92px;
-  height: 22px;
-  background-color: #000000;
-  border-radius: 20px;
-  margin: 0 auto;
-}
-
-.phone-status-icons {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Header Superior Fixo Estilo GymTrack */
-.gymtrack-header {
+/* Header Limpo & Minimalista */
+.agon-topbar {
   position: sticky;
   top: 0;
   z-index: 50;
-  padding: 10px 22px 14px;
+  padding: calc(14px + var(--safe-top)) 20px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(11, 12, 16, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background-color: var(--bg-primary);
 }
 
-.gymtrack-brand {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+.agon-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
-.gymtrack-brand-title {
+.agon-brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background-color: var(--accent-primary);
+  color: var(--accent-contrast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 0.95rem;
+  letter-spacing: -0.5px;
+}
+
+.agon-brand-title {
   font-family: var(--font-display);
   font-size: 1.15rem;
-  font-weight: 900;
-  letter-spacing: 2px;
-  color: #C8CDD8;
-  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: var(--text-primary);
 }
 
-.gymtrack-bell {
-  margin-left: auto;
-  background: none;
+.agon-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: var(--bg-surface);
   border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  position: relative;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
-  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
-.gymtrack-bell:hover {
-  color: #FFFFFF;
+.icon-btn:hover {
+  background-color: var(--bg-surface-hover);
 }
 
-/* Conteúdo Rolável */
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+/* Área de Conteúdo Principal */
 .app-content {
   flex: 1;
-  padding: 8px 20px calc(88px + var(--safe-bottom));
-  overflow-y: auto;
+  padding: 8px 20px calc(96px + var(--safe-bottom));
+  width: 100%;
 }
 
-/* Seção Resumo da Semana (3 colunas estilo Anexo 1) */
-.weekly-summary-section {
-  margin-bottom: 24px;
+@media (min-width: 640px) {
+  .agon-topbar {
+    padding: 20px 32px 16px;
+  }
+  .app-content {
+    padding: 12px 32px 110px;
+  }
 }
 
-.greeting-title {
+/* Tipografia Utilitária e Números Tabulares */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.page-title {
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: 1.75rem;
   font-weight: 800;
-  color: #FFFFFF;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  letter-spacing: -0.5px;
+  color: var(--text-primary);
+  line-height: 1.15;
 }
 
-.greeting-subtitle {
-  font-size: 0.88rem;
+.page-subtitle {
+  font-size: 0.92rem;
   color: var(--text-secondary);
   margin-top: 4px;
-  margin-bottom: 14px;
 }
 
-.weekly-stats-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 12px;
-  background: transparent;
-}
-
-.weekly-stat-col {
-  display: flex;
-  flex-direction: column;
-}
-
-.weekly-stat-label {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-  margin-bottom: 2px;
-}
-
-.weekly-stat-value {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: #FFFFFF;
-}
-
-/* Botão + TREINO RÁPIDO (Começar Novo Treino) */
-.start-section-title {
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #FFFFFF;
-  margin-bottom: 10px;
-}
-
-.btn-quick-workout {
-  width: 100%;
-  background-color: var(--bg-button);
-  border: 1px solid var(--border-medium);
-  border-radius: 12px;
-  padding: 13px 20px;
-  color: #FFFFFF;
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  margin-bottom: 28px;
-}
-
-.btn-quick-workout:hover {
-  background-color: var(--bg-button-hover);
-  border-color: var(--border-active);
-}
-
-.btn-quick-workout:active {
-  transform: scale(0.98);
-}
-
-/* Seção Meus Treinos (Anexo 1) */
-.workouts-section-title {
-  font-family: var(--font-display);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  margin-bottom: 12px;
-}
-
-.workout-cards-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.workout-routine-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 14px;
-  padding: 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  transition: border-color 0.2s ease;
-}
-
-.workout-routine-card:hover {
-  border-color: var(--border-medium);
-}
-
-.workout-card-left {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.workout-card-title {
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 800;
-  color: #FFFFFF;
-}
-
-.workout-card-subtitle {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  line-height: 1.4;
-}
-
-.workout-card-icons {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-  color: var(--text-secondary);
-}
-
-/* Botão Circular de Play (Anexo 1) */
-.btn-play-circle {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background-color: #232733;
-  border: 1px solid var(--border-medium);
-  color: #C0C6D4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.2s ease;
-}
-
-.btn-play-circle:hover {
-  background-color: var(--accent-blue);
-  color: #FFFFFF;
-  border-color: var(--accent-blue);
-}
-
-.btn-play-circle:active {
-  transform: scale(0.92);
-}
-
-/* Botão + Criar Nova Rotina (Pill Outline) */
-.btn-outline-create {
-  width: 100%;
-  background-color: transparent;
-  border: 1px solid var(--border-medium);
-  border-radius: 12px;
-  padding: 13px 20px;
-  color: #DDE2EC;
-  font-family: var(--font-display);
-  font-size: 0.92rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-outline-create:hover {
-  background-color: rgba(255, 255, 255, 0.04);
-  border-color: var(--border-active);
-}
-
-.btn-outline-create:active {
-  transform: scale(0.98);
-}
-
-/* Barra de Navegação Inferior (Exatamente como Anexo 1) */
-.gymtrack-bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 440px;
-  z-index: 50;
-  background-color: #0B0C10;
-  border-top: 1px solid #1C1F28;
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  padding: 8px 8px 4px;
-}
-
-.bottom-nav-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  background: none;
-  border: none;
-  color: #6C7280;
-  font-family: var(--font-display);
-  font-size: 0.72rem;
+.section-label {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
   font-weight: 600;
-  cursor: pointer;
-  padding: 4px 10px;
-  transition: color 0.15s ease;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+  display: block;
 }
 
-.bottom-nav-item.active {
-  color: var(--accent-blue);
-}
-
-.bottom-nav-item.active svg {
-  color: var(--accent-blue);
-  stroke-width: 2.5;
-}
-
-/* Barra Home Indicator do iOS */
-.ios-home-indicator {
-  width: 134px;
-  height: 4px;
-  background-color: #FFFFFF;
-  border-radius: 10px;
-  margin: 6px auto 2px;
-  opacity: 0.6;
-}
-
-/* Cards e Componentes Gerais */
-.agon-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+/* Superfícies Silenciosas (Sem bordas pesadas) */
+.surface-block {
+  background-color: var(--bg-surface);
   border-radius: 16px;
-  padding: 16px;
-  position: relative;
-  overflow: hidden;
+  padding: 18px;
+  border: none;
+  transition: background-color 0.15s ease;
 }
 
-.btn-primary {
-  background-color: var(--accent-blue);
-  color: #FFFFFF;
+.surface-row {
+  background-color: var(--bg-surface);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
   border: none;
-  padding: 14px 20px;
-  border-radius: 12px;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.surface-row.interactive {
+  cursor: pointer;
+}
+
+.surface-row.interactive:hover {
+  background-color: var(--bg-surface-hover);
+}
+
+.surface-row.interactive:active {
+  transform: scale(0.99);
+}
+
+/* Lista Limpa Separada por Linha Sutil (Sem Caixas) */
+.clean-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.clean-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--divider);
+  gap: 14px;
+}
+
+.clean-list-item:last-child {
+  border-bottom: none;
+}
+
+/* Botões Monocromáticos Diretos */
+.btn-primary {
+  background-color: var(--accent-primary);
+  color: var(--accent-contrast);
+  border: none;
+  padding: 15px 22px;
+  border-radius: 14px;
   font-family: var(--font-display);
   font-size: 0.95rem;
   font-weight: 700;
@@ -442,7 +288,11 @@ html, body {
   gap: 8px;
   cursor: pointer;
   width: 100%;
-  transition: all 0.2s ease;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
 }
 
 .btn-primary:active {
@@ -450,27 +300,123 @@ html, body {
 }
 
 .btn-secondary {
-  background-color: var(--bg-button);
+  background-color: var(--bg-surface);
   color: var(--text-primary);
-  border: 1px solid var(--border-medium);
-  padding: 12px 18px;
-  border-radius: 12px;
+  border: none;
+  padding: 14px 20px;
+  border-radius: 14px;
   font-family: var(--font-display);
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
 .btn-secondary:hover {
-  background-color: var(--bg-button-hover);
+  background-color: var(--bg-surface-hover);
 }
 
-/* Reset de Spinners em Inputs de Número */
+.btn-secondary:active {
+  transform: scale(0.98);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-ghost:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+}
+
+.btn-play-minimal {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background-color: var(--accent-primary);
+  color: var(--accent-contrast);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-play-minimal:hover {
+  opacity: 0.88;
+}
+
+.btn-play-minimal:active {
+  transform: scale(0.92);
+}
+
+/* Barra de Navegação Inferior Fluida */
+.agon-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background-color: var(--bg-primary);
+  border-top: 1px solid var(--divider);
+  padding: 8px 16px calc(10px + var(--safe-bottom));
+  display: flex;
+  justify-content: center;
+}
+
+.agon-bottom-nav-inner {
+  width: 100%;
+  max-width: 520px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.bottom-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 4px;
+  border-radius: 12px;
+  transition: color 0.15s ease;
+}
+
+.bottom-nav-item.active {
+  color: var(--text-primary);
+}
+
+.bottom-nav-item.active svg {
+  stroke-width: 2.4;
+}
+
+/* Inputs Limpos Sem Bordas Agressivas */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -480,173 +426,193 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-/* Tabela de Séries com Redimensionamento Perfeito (Sem Overflow e 100% Centralizado) */
-.set-table-header {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 40px;
-  gap: 8px;
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-  text-align: center;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+.agon-input {
   width: 100%;
-  box-sizing: border-box;
-  padding: 0 8px;
-  align-items: center;
+  background-color: var(--bg-input);
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  padding: 13px 16px;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.set-table-header span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.agon-input:focus {
+  border-color: var(--text-primary);
+  background-color: var(--bg-primary);
+}
+
+.agon-input::placeholder {
+  color: var(--text-muted);
+}
+
+/* Tabela de Séries Limpa (Active Workout) */
+.set-table-header {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 10px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
   text-align: center;
+  font-weight: 600;
+  width: 100%;
+  padding: 0 6px 6px;
+  align-items: center;
 }
 
 .set-table-row {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 40px;
-  gap: 8px;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 10px;
   align-items: center;
-  padding: 6px 8px;
-  border-radius: 10px;
+  padding: 8px 6px;
+  border-radius: 12px;
   width: 100%;
-  box-sizing: border-box;
-  background-color: #101217;
-  border: 1px solid var(--border-subtle);
-  transition: all 0.15s ease;
+  background-color: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.set-table-row.completed {
+  background-color: rgba(16, 185, 129, 0.08);
 }
 
 .set-input {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  box-sizing: border-box !important;
-  background-color: #191C24;
-  border: 1px solid var(--border-medium);
-  color: #FFFFFF;
-  border-radius: 8px;
-  padding: 8px 6px;
+  width: 100%;
+  min-width: 0;
+  background-color: var(--bg-input);
+  border: 1.5px solid transparent;
+  color: var(--text-primary);
+  border-radius: 10px;
+  padding: 10px 6px;
   text-align: center;
   font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 1rem;
   outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .set-input:focus {
-  border-color: var(--accent-blue);
-  background-color: #1D212C;
+  border-color: var(--text-primary);
+  background-color: var(--bg-primary);
 }
 
-/* Estilos para o Gráfico Anatômico SVG (Body Muscles Dark Mode) */
+/* Pílulas / Segmented Controls */
+.segmented-control {
+  display: inline-flex;
+  background-color: var(--bg-surface);
+  padding: 4px;
+  border-radius: 12px;
+  gap: 2px;
+}
+
+.segmented-item {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.segmented-item.active {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* Badge Minimalista */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.badge-active {
+  background-color: var(--accent-primary);
+  color: var(--accent-contrast);
+}
+
+/* Gráfico Anatômico SVG */
 .body-chart-container {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 380px;
+  min-height: 360px;
   position: relative;
 }
 
 .body-chart-svg {
-  filter: drop-shadow(0 4px 20px rgba(0, 0, 0, 0.6)) !important;
-  max-height: 400px !important;
+  max-height: 390px !important;
   width: 100% !important;
-  max-width: 280px !important;
+  max-width: 260px !important;
 }
 
 .body-chart-muscle {
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: opacity 0.2s ease;
 }
 
-.body-chart-muscle:hover {
-  filter: brightness(1.25) drop-shadow(0 0 6px rgba(41, 121, 255, 0.6));
-}
-
-.agon-input {
-  width: 100%;
-  background-color: var(--bg-input);
-  border: 1px solid var(--border-medium);
-  border-radius: 10px;
-  color: var(--text-primary);
-  font-family: var(--font-body);
-  font-size: 0.92rem;
-  padding: 12px 14px;
-  outline: none;
-}
-
-.agon-input:focus {
-  border-color: var(--accent-blue);
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.badge-blue {
-  background: rgba(41, 121, 255, 0.15);
-  color: #64A0FF;
-  border: 1px solid rgba(41, 121, 255, 0.3);
-}
-
-.badge-lime {
-  background: rgba(184, 245, 0, 0.15);
-  color: #C6FF00;
-  border: 1px solid rgba(184, 245, 0, 0.3);
-}
-
-/* Modais */
+/* Modais Limpos */
 .modal-overlay {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--overlay-backdrop);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
 }
 
-@media (min-width: 441px) {
+@media (min-width: 520px) {
   .modal-overlay {
     align-items: center;
   }
 }
 
 .modal-content {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-medium);
-  border-radius: 20px 20px 0 0;
+  background: var(--bg-primary);
+  border-radius: 24px 24px 0 0;
   width: 100%;
-  max-width: 440px;
+  max-width: 480px;
   max-height: 90vh;
   overflow-y: auto;
-  padding: 24px 20px 32px;
+  padding: 28px 24px calc(32px + var(--safe-bottom));
+  box-shadow: var(--shadow-floating);
 }
 
-@media (min-width: 441px) {
+@media (min-width: 520px) {
   .modal-content {
-    border-radius: 20px;
+    border-radius: 24px;
     margin: 20px;
+    padding: 28px;
   }
 }
 
-/* Custom Scrollbar */
+/* Scrollbar Discreta */
 ::-webkit-scrollbar {
   width: 4px;
+  height: 4px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--bg-primary);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border-medium);
@@ -660,4 +626,3 @@ input[type="number"] {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-
