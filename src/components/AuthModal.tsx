@@ -33,7 +33,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
           setIsLoading(false);
           return;
         }
-        const user = AgonStorageService.registerUser(name.trim(), email.trim(), password);
+        const user = await AgonStorageService.registerUserAsync(name.trim(), email.trim(), password);
         onSuccess(user);
       } else {
         const user = await AgonStorageService.loginUserAsync(email.trim(), password);

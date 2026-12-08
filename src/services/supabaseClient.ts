@@ -72,6 +72,115 @@ export class AgonCloudSync {
     return getSupabaseClient() !== null;
   }
 
+  static async signUpAuth(name: string, email: string, password: string): Promise<UserProfile | null> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return null;
+
+    const { data, error } = await supabase.auth.signUp({
+      email: email.toLowerCase(),
+      password,
+      options: {
+        data: { name }
+      }
+    });
+
+    if (error) {
+      throw new Error(error.message === 'User already registered'
+        ? 'Já existe uma conta cadastrada com este e-mail.'
+        : error.message);
+    }
+
+    if (!data.user) return null;
+
+    const now = new Date();
+    const startOfYear = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
+    const week = Math.ceil((((now.getTime() - startOfYear.getTime()) / 86400000) + 1) / 7);
+
+    const profile: UserProfile = {
+      id: data.user.id,
+      email: (data.user.email || email).toLowerCase(),
+      name,
+      currentStreakDays: 0,
+      highestStreakDays: 0,
+      missesThisWeek: 0,
+      currentWeekNumber: week,
+      currentYear: now.getUTCFullYear(),
+      createdAt: data.user.created_at || new Date().toISOString()
+    };
+
+    await this.pushUserProfile(profile);
+    return profile;
+  }
+
+  static async signInAuth(email: string, password: string): Promise<UserProfile | null> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return null;
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.toLowerCase(),
+      password
+    });
+
+    if (error) {
+      if (error.message.toLowerCase().includes('invalid login credentials')) {
+        throw new Error('E-mail ou senha incorretos.');
+      }
+      if (error.message.toLowerCase().includes('email not confirmed')) {
+        throw new Error('Confirme seu e-mail no link enviado pelo Supabase antes de entrar.');
+      }
+      throw new Error(error.message);
+    }
+
+    if (!data.user) return null;
+
+    // Buscar perfil na tabela profiles ou criar automaticamente a partir do Auth
+    const { data: existingProfile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', data.user.id)
+      .maybeSingle();
+
+    if (existingProfile) {
+      return {
+        id: String(existingProfile.id),
+        email: String(existingProfile.email || data.user.email || email),
+        name: String(existingProfile.name || data.user.user_metadata?.name || 'Atleta'),
+        currentStreakDays: Number(existingProfile.current_streak_days || 0),
+        highestStreakDays: Number(existingProfile.highest_streak_days || 0),
+        missesThisWeek: Number(existingProfile.misses_this_week || 0),
+        currentWeekNumber: Number(existingProfile.current_week_number || 1),
+        currentYear: Number(existingProfile.current_year || 2026),
+        lastWorkoutDate: existingProfile.last_workout_date ? String(existingProfile.last_workout_date) : undefined,
+        createdAt: String(existingProfile.created_at || data.user.created_at || new Date().toISOString())
+      };
+    }
+
+    const fallbackProfile: UserProfile = {
+      id: data.user.id,
+      email: (data.user.email || email).toLowerCase(),
+      name: String(data.user.user_metadata?.name || email.split('@')[0]),
+      currentStreakDays: 0,
+      highestStreakDays: 0,
+      missesThisWeek: 0,
+      currentWeekNumber: 1,
+      currentYear: new Date().getUTCFullYear(),
+      createdAt: data.user.created_at || new Date().toISOString()
+    };
+
+    await this.pushUserProfile(fallbackProfile);
+    return fallbackProfile;
+  }
+
+  static async signOutAuth(): Promise<void> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // ignore
+    }
+  }
+
   static async pushUserProfile(user: UserProfile, passwordHash?: string): Promise<void> {
     const supabase = getSupabaseClient();
     if (!supabase) return;
@@ -91,9 +200,20 @@ export class AgonCloudSync {
       if (passwordHash) {
         payload.password_hash = passwordHash;
       }
-      await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
-    } catch {
-      // Silencioso em modo offline
+      const { error } = await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
+      if (error) {
+        console.error('[Agon Cloud] Erro ao salvar perfil no Supabase:', error.message);
+        // Fallback caso a coluna password_hash ainda não exista na tabela antiga
+        if (error.message.includes('password_hash')) {
+          delete payload.password_hash;
+          const retry = await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
+          if (retry.error) {
+            console.error('[Agon Cloud] Erro no retry ao salvar perfil:', retry.error.message);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[Agon Cloud] Falha de rede ao salvar perfil:', err);
     }
   }
 
