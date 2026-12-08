@@ -41,9 +41,9 @@ const MUSCLE_NAMES: Record<MuscleGroup, string> = {
   calves: 'Panturrilhas'
 };
 
-export const RoutinesTab: React.FC<RoutinesTabProps> = ({
+export const RoutinesTab: React.FC<RoutinesTabProps> = ({ 
   onRoutineUpdated,
-  onStartRoutineDay
+  onStartRoutineDay 
 }) => {
   const [routines, setRoutines] = useState<Routine[]>(() => AgonStorageService.getRoutines());
   const allExercises = AgonStorageService.getAllExercises();
@@ -338,7 +338,6 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                                 cursor: def ? 'pointer' : 'default',
                                 fontSize: '0.84rem'
                               }}
-                              title="Toque para inspecionar no Mapa 2D"
                             >
                               <div style={{ minWidth: 0, flex: 1 }}>
                                 <span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'block' }}>

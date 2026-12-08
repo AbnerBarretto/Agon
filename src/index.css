@@ -101,7 +101,8 @@ html, body {
   margin: 0 auto;
   min-height: 100vh;
   background-color: var(--bg-primary);
-  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
   position: relative;
 }
 
@@ -421,7 +422,6 @@ input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-
 input[type="number"] {
   -moz-appearance: textfield;
 }
@@ -611,21 +611,18 @@ input[type="number"] {
   width: 4px;
   height: 4px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
   background: var(--border-medium);
   border-radius: 4px;
 }
 
-/* ==========================================================================
-   DASHBOARD WORKOUT & MUSCLE MAP: RESPONSIVO TOTAL (DESKTOP & MOBILE)
-   ========================================================================== */
-
-/* Seção Resumo da Semana no Workout */
-.greeting-header {
-  margin-bottom: 12px;
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

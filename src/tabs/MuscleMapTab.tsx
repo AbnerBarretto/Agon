@@ -37,11 +37,6 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
     }
   };
 
-  // Músculo mais trabalhado
-  const topMuscle = trainedMuscles.length > 0
-    ? [...trainedMuscles].sort((a, b) => b[1].totalVolumeKg - a[1].totalVolumeKg)[0]
-    : null;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
       {/* 1. Cabeçalho & Seletor de Período */}

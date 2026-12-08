@@ -10,10 +10,10 @@ interface WorkoutTabProps {
   onNavigateToRoutines: () => void;
 }
 
-export const WorkoutTab: React.FC<WorkoutTabProps> = ({
-  currentUser,
-  onWorkoutCompleted,
-  onNavigateToRoutines
+export const WorkoutTab: React.FC<WorkoutTabProps> = ({ 
+  currentUser, 
+  onWorkoutCompleted, 
+  onNavigateToRoutines 
 }) => {
   const activeRoutine: Routine | undefined = AgonStorageService.getActiveRoutine();
   const sessions = AgonStorageService.getWorkoutSessions();
@@ -30,10 +30,10 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   const weekSessions = sessions.filter(s => new Date(s.date + 'T12:00:00') >= startOfWeek);
   const weeklyWorkoutsCount = weekSessions.length;
   const weeklyTotalSeconds = weekSessions.reduce((sum, s) => sum + s.durationSeconds, 0);
-
+  
   const weeklyHours = Math.floor(weeklyTotalSeconds / 3600);
   const weeklyMins = Math.floor((weeklyTotalSeconds % 3600) / 60);
-  const formattedWeeklyTime = weeklyHours > 0
+  const formattedWeeklyTime = weeklyHours > 0 
     ? `${weeklyHours}h ${weeklyMins}m`
     : `${weeklyMins}m`;
 
@@ -336,4 +336,3 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
     </div>
   );
 };
-

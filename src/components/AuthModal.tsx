@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { SupabaseSyncService } from '../services/supabaseSyncService';
+import { AgonStorageService } from '../services/storage';
 import type { UserProfile } from '../types';
 import { ArrowRight } from 'lucide-react';
 
@@ -12,10 +12,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
 
@@ -36,48 +33,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
           setIsLoading(false);
           return;
         }
-        if (password.length < 6) {
-          setError('A senha deve conter no mínimo 6 caracteres.');
-          setIsLoading(false);
-          return;
-        }
-        if (password !== confirmPassword) {
-          setError('As senhas digitadas não coincidem. Verifique e tente novamente.');
-          setIsLoading(false);
-          return;
-        }
-
-        // Realiza o cadastro na nuvem (Supabase Auth) e salva metadados
-        const newUser = await SupabaseSyncService.registerUser(name.trim(), cleanEmail, password);
-
-        // Login automático imediato: grava no aplicativo e inicia a sessão
-        onSuccess(newUser);
+        const user = AgonStorageService.registerUser(name.trim(), email.trim(), password);
+        onSuccess(user);
       } else {
         const user = await AgonStorageService.loginUserAsync(email.trim(), password);
         onSuccess(user);
       }
     } catch (err: unknown) {
       if (err instanceof Error) {
-        const msg = err.message.toLowerCase();
-        if (msg.includes('rate limit') || msg.includes('over_email_send_rate_limit')) {
-          setError('Limite de envio de e-mails atingido pelo Supabase. Desmarque a opção "Confirm email" em Authentication -> Providers -> Email no painel do Supabase para cadastros ilimitados instantâneos.');
-        } else {
-          setError(err.message);
-        }
+        setError(err.message);
       } else {
         setError('Não foi possível acessar sua conta.');
       }
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleSwitchTab = (toRegister: boolean) => {
-    setIsRegister(toRegister);
-    setError(null);
-    setSuccessMessage(null);
-    setPassword('');
-    setConfirmPassword('');
   };
 
   return (

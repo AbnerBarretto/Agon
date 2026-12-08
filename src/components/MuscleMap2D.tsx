@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BodyChart, ViewSide, FRONT_MUSCLES, BACK_MUSCLES, type BodyState, type MuscleId } from 'body-muscles';
+import { BodyChart, ViewSide, type BodyState, type MuscleId } from 'body-muscles';
 import type { MuscleGroup, MuscleFatigueVolume } from '../types';
 import { formatRelativeDate } from '../services/storage';
 
