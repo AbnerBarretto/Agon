@@ -99,7 +99,8 @@ export class AgonStorageService {
   private static syncDocumentTheme(theme: ThemeMode) {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.style.colorScheme = theme;
+    const schemeValue = theme === 'light' ? 'only light' : 'dark';
+    document.documentElement.style.colorScheme = schemeValue;
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
@@ -107,7 +108,7 @@ export class AgonStorageService {
     }
     const schemeMeta = document.querySelector('meta[name="color-scheme"]');
     if (schemeMeta) {
-      schemeMeta.setAttribute('content', theme);
+      schemeMeta.setAttribute('content', schemeValue);
     }
   }
 
