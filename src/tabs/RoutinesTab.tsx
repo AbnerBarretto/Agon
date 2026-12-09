@@ -210,7 +210,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
               key={routine.id}
               className="surface-block"
               style={{
-                outline: isActive ? '1.5px solid var(--text-primary)' : 'none',
+                border: '1px solid var(--border-medium)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '14px'

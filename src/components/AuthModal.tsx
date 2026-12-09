@@ -62,9 +62,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
       width: '100%'
     }}>
       <div style={{ marginBottom: '32px' }}>
-        <div className="agon-brand-mark" style={{ width: '44px', height: '44px', fontSize: '1.35rem', borderRadius: '12px', marginBottom: '20px' }}>
-          A
-        </div>
+        <img
+          src={AgonStorageService.getTheme() === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
+          alt="Agon"
+          style={{ width: '56px', height: '56px', borderRadius: '14px', objectFit: 'cover', marginBottom: '18px' }}
+        />
         <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.6px', color: 'var(--text-primary)' }}>
           {isRegister ? 'Crie sua conta no Agon' : 'Bem-vindo ao Agon'}
         </h1>

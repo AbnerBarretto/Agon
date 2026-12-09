@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agon-pwa-cache-v3';
+const CACHE_NAME = 'agon-pwa-cache-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -6,6 +6,8 @@ const STATIC_ASSETS = [
   '/favicon.png',
   '/favicon-32.png',
   '/favicon.ico',
+  '/logo-light.png',
+  '/logo-dark.png',
   '/app-icon.png',
   '/app-icon-192.png',
   '/app-icon-512.png'

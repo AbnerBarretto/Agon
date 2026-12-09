@@ -70,8 +70,8 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
           borderTop: '1px solid var(--divider)'
         }}>
           <div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-              Músculos ativos
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
+              Músculos
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {trainedMuscles.length}/16
@@ -79,8 +79,8 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
           </div>
 
           <div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-              Séries no período
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
+              Séries
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {totalSetsInPeriod}
@@ -88,8 +88,8 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
           </div>
 
           <div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-              Peso atual
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
+              Peso
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {latestWeight ? `${latestWeight.weightKg} kg` : '—'}

@@ -103,8 +103,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           borderTop: '1px solid var(--divider)'
         }}>
           <div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-              Sequência atual
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
+              Sequência
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {streakStatus.currentStreakDays} {streakStatus.currentStreakDays === 1 ? 'dia' : 'dias'}
@@ -112,8 +112,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           </div>
 
           <div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-              Volume na semana
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
+              Semana
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {volumeMetrics.weeklyVolumeKg.toLocaleString('pt-BR')} kg
@@ -121,8 +121,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           </div>
 
           <div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-              Volume no mês
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
+              Mês
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {volumeMetrics.monthlyVolumeKg.toLocaleString('pt-BR')} kg

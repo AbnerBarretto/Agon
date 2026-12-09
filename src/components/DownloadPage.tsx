@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Download, ArrowUpRight, Check, Smartphone } from 'lucide-react';
+import { AgonStorageService } from '../services/storage';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -75,9 +76,11 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
       {/* Topo */}
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div className="agon-brand-mark" style={{ width: '34px', height: '34px', fontSize: '1.05rem', borderRadius: '10px' }}>
-            A
-          </div>
+          <img
+            src={AgonStorageService.getTheme() === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
+            alt="Agon"
+            style={{ width: '36px', height: '36px', borderRadius: '10px', objectFit: 'cover' }}
+          />
           <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 800, letterSpacing: '-0.3px' }}>
             Agon
           </span>
