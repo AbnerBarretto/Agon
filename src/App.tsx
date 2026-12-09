@@ -113,7 +113,11 @@ export function App() {
       {/* Topbar Limpa & Nativa (Sem relógio falso ou bordas desnecessárias) */}
       <header className="agon-topbar">
         <div className="agon-brand" onClick={() => setActiveTab('treino')} style={{ cursor: 'pointer' }}>
-          <div className="agon-brand-mark">A</div>
+          <img
+            src={theme === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
+            alt="Agon"
+            style={{ width: '32px', height: '32px', borderRadius: '8px', objectFit: 'cover' }}
+          />
           <span className="agon-brand-title">Agon</span>
         </div>
 
