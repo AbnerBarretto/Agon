@@ -174,8 +174,8 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           borderTop: '1px solid var(--divider)'
         }}>
           <div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-              Treinos na semana
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
+              Treinos
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {weeklyWorkoutsCount}
@@ -183,8 +183,8 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           </div>
 
           <div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-              Tempo ativo
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
+              Tempo
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {formattedWeeklyTime}
@@ -192,8 +192,8 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           </div>
 
           <div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-              Volume semanal
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
+              Volume
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {weeklyCargas}
