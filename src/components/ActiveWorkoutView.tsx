@@ -10,7 +10,9 @@ import {
   Activity,
   ChevronDown,
   ChevronUp,
-  X
+  X,
+  Flame,
+  Trash2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
@@ -44,6 +46,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
 
   // Controle de exercícios colapsados (quando todas as séries terminam, colapsa automaticamente)
   const [collapsedExercises, setCollapsedExercises] = useState<Record<number, boolean>>({});
+  const [setMenuTarget, setSetMenuTarget] = useState<{ exIdx: number; setIdx: number } | null>(null);
 
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,
@@ -224,24 +227,73 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     });
   };
 
-  const addExtraSet = (exIndex: number) => {
+  const renumberSets = (sets: WorkoutExerciseLog['sets']) => {
+    let workingCounter = 1;
+    return sets.map(s => ({
+      ...s,
+      setNumber: s.isWarmup ? 0 : workingCounter++
+    }));
+  };
+
+  const addExtraSet = (exIndex: number, afterSetIndex?: number) => {
     setExercises(prev => {
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
-      const lastSet = ex.sets[ex.sets.length - 1];
-      ex.sets = [
-        ...ex.sets,
-        {
-          setNumber: ex.sets.length + 1,
-          reps: lastSet ? lastSet.reps : 10,
-          weightKg: lastSet ? lastSet.weightKg : 20,
-          completed: false
-        }
-      ];
+      const refIdx = afterSetIndex !== undefined ? afterSetIndex : ex.sets.length - 1;
+      const refSet = ex.sets[refIdx] || ex.sets[ex.sets.length - 1];
+      const newSet = {
+        setNumber: ex.sets.length + 1,
+        reps: refSet ? refSet.reps : 10,
+        weightKg: refSet ? refSet.weightKg : 20,
+        completed: false,
+        isWarmup: false
+      };
+      const nextSets = [...ex.sets];
+      if (afterSetIndex !== undefined) {
+        nextSets.splice(afterSetIndex + 1, 0, newSet);
+      } else {
+        nextSets.push(newSet);
+      }
+      ex.sets = renumberSets(nextSets);
       copy[exIndex] = ex;
       return copy;
     });
     setCollapsedExercises(c => ({ ...c, [exIndex]: false }));
+  };
+
+  const addWarmupSet = (exIndex: number, atSetIndex?: number) => {
+    setExercises(prev => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      const refSet = (atSetIndex !== undefined ? ex.sets[atSetIndex] : ex.sets[0]) || ex.sets[0];
+      const warmupWeight = refSet && refSet.weightKg > 0 ? Math.max(2, Math.round((refSet.weightKg * 0.5) / 2) * 2) : 10;
+      const warmupSet = {
+        setNumber: 0,
+        reps: refSet ? Math.max(8, refSet.reps) : 12,
+        weightKg: warmupWeight,
+        completed: false,
+        isWarmup: true
+      };
+      const nextSets = [...ex.sets];
+      const insertIdx = atSetIndex !== undefined ? atSetIndex : 0;
+      nextSets.splice(insertIdx, 0, warmupSet);
+      ex.sets = renumberSets(nextSets);
+      copy[exIndex] = ex;
+      return copy;
+    });
+    setCollapsedExercises(c => ({ ...c, [exIndex]: false }));
+  };
+
+  const removeSpecificSet = (exIndex: number, setIndex: number) => {
+    setExercises(prev => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      if (ex.sets.length <= 1) return prev;
+      const nextSets = ex.sets.filter((_, idx) => idx !== setIndex);
+      ex.sets = renumberSets(nextSets);
+      copy[exIndex] = ex;
+      return copy;
+    });
   };
 
   const removeLastSet = (exIndex: number) => {
@@ -249,7 +301,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
       if (ex.sets.length <= 1) return prev;
-      ex.sets = ex.sets.slice(0, -1);
+      ex.sets = renumberSets(ex.sets.slice(0, -1));
       copy[exIndex] = ex;
       return copy;
     });
@@ -536,18 +588,39 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {ex.sets.map((s, sIdx) => (
                       <div
-                        key={s.setNumber}
+                        key={`${exIdx}-${sIdx}-${s.isWarmup ? 'w' : s.setNumber}`}
                         className={`set-table-row ${s.completed ? 'completed' : ''}`}
                       >
-                        <span className="tabular-nums" style={{
-                          fontFamily: 'var(--font-display)',
-                          fontWeight: 700,
-                          fontSize: '0.88rem',
-                          color: s.completed ? 'var(--accent-emerald)' : 'var(--text-muted)',
-                          textAlign: 'center'
-                        }}>
-                          {s.setNumber}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSetMenuTarget({ exIdx, setIdx: sIdx })}
+                          className="tabular-nums"
+                          title="Opções da série"
+                          style={{
+                            width: '32px',
+                            height: '34px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            backgroundColor: s.isWarmup
+                              ? 'rgba(245, 158, 11, 0.14)'
+                              : 'var(--bg-input)',
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 800,
+                            fontSize: '0.86rem',
+                            color: s.completed
+                              ? 'var(--accent-emerald)'
+                              : s.isWarmup
+                                ? '#D97706'
+                                : 'var(--text-primary)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            margin: '0 auto',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {s.isWarmup ? 'A' : s.setNumber}
+                        </button>
 
                         <input
                           type="number"
@@ -852,6 +925,95 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Popup de Ações da Série (Add Série, Aquecimento, Excluir, Cancelar) */}
+      {setMenuTarget && exercises[setMenuTarget.exIdx]?.sets[setMenuTarget.setIdx] && (() => {
+        const targetEx = exercises[setMenuTarget.exIdx];
+        const targetSet = targetEx.sets[setMenuTarget.setIdx];
+        const canDelete = targetEx.sets.length > 1;
+        return (
+          <div className="modal-overlay" onClick={() => setSetMenuTarget(null)}>
+            <div
+              className="modal-content"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: '420px', padding: '24px 20px calc(28px + var(--safe-bottom))' }}
+            >
+              <div style={{ marginBottom: '18px' }}>
+                <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
+                  {targetEx.exerciseName}
+                </span>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  {targetSet.isWarmup ? 'Série de aquecimento' : `Série ${targetSet.setNumber}`}
+                </h3>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    addExtraSet(setMenuTarget.exIdx, setMenuTarget.setIdx);
+                    setSetMenuTarget(null);
+                  }}
+                  className="surface-row interactive"
+                  style={{ width: '100%', justifyContent: 'flex-start' }}
+                >
+                  <Plus size={18} />
+                  <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+                    Adicionar outra série
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    addWarmupSet(setMenuTarget.exIdx, setMenuTarget.setIdx);
+                    setSetMenuTarget(null);
+                  }}
+                  className="surface-row interactive"
+                  style={{ width: '100%', justifyContent: 'flex-start' }}
+                >
+                  <Flame size={18} color="#D97706" />
+                  <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+                    Adicionar série de aquecimento
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!canDelete}
+                  onClick={() => {
+                    if (!canDelete) return;
+                    removeSpecificSet(setMenuTarget.exIdx, setMenuTarget.setIdx);
+                    setSetMenuTarget(null);
+                  }}
+                  className="surface-row interactive"
+                  style={{
+                    width: '100%',
+                    justifyContent: 'flex-start',
+                    color: canDelete ? 'var(--accent-crimson)' : 'var(--text-muted)',
+                    opacity: canDelete ? 1 : 0.45,
+                    cursor: canDelete ? 'pointer' : 'not-allowed'
+                  }}
+                >
+                  <Trash2 size={18} />
+                  <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+                    {canDelete ? 'Excluir série' : 'Excluir série (mínimo 1 série)'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSetMenuTarget(null)}
+                  className="btn-secondary"
+                  style={{ width: '100%', marginTop: '6px' }}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Modal de Anatomia do Exercício */}
       {activeMuscleExercise && (
