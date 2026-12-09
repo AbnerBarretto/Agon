@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Download, ArrowUpRight, Check, Smartphone } from 'lucide-react';
 import { AgonStorageService } from '../services/storage';
+import logoLight from '../assets/logo-light.png';
+import logoDark from '../assets/logo-dark.png';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -77,7 +79,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <img
-            src={AgonStorageService.getTheme() === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
+            src={AgonStorageService.getTheme() === 'dark' ? logoDark : logoLight}
             alt="Agon"
             style={{ width: '36px', height: '36px', borderRadius: '10px', objectFit: 'cover' }}
           />

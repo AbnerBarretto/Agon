@@ -3,6 +3,8 @@ import { AgonStorageService, type ThemeMode } from './services/storage';
 import type { UserProfile } from './types';
 import { AuthModal } from './components/AuthModal';
 import { DownloadPage } from './components/DownloadPage';
+import logoLight from './assets/logo-light.png';
+import logoDark from './assets/logo-dark.png';
 import { WorkoutTab } from './tabs/WorkoutTab';
 import { RoutinesTab } from './tabs/RoutinesTab';
 import { MuscleMapTab } from './tabs/MuscleMapTab';
@@ -114,7 +116,7 @@ export function App() {
       <header className="agon-topbar">
         <div className="agon-brand" onClick={() => setActiveTab('treino')} style={{ cursor: 'pointer' }}>
           <img
-            src={theme === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
+            src={theme === 'dark' ? logoDark : logoLight}
             alt="Agon"
             style={{ width: '32px', height: '32px', borderRadius: '8px', objectFit: 'cover' }}
           />
