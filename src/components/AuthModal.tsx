@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { AgonStorageService } from '../services/storage';
 import type { UserProfile } from '../types';
 import { ArrowRight } from 'lucide-react';
+import logoLight from '../assets/logo-light.png';
+import logoDark from '../assets/logo-dark.png';
 
 interface AuthModalProps {
   onSuccess: (user: UserProfile) => void;
@@ -63,7 +65,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
     }}>
       <div style={{ marginBottom: '32px' }}>
         <img
-          src={AgonStorageService.getTheme() === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
+          src={AgonStorageService.getTheme() === 'dark' ? logoDark : logoLight}
           alt="Agon"
           style={{ width: '56px', height: '56px', borderRadius: '14px', objectFit: 'cover', marginBottom: '18px' }}
         />
