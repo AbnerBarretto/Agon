@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { Routine, RoutineDay, WorkoutSession, UserProfile } from '../types';
 import { AgonStorageService, formatRelativeDate } from '../services/storage';
 import { ActiveWorkoutView } from '../components/ActiveWorkoutView';
+import { AgonConfirmModal } from '../components/AgonConfirmModal';
 import { Play, Plus, ArrowUpRight, Check } from 'lucide-react';
 
 interface WorkoutTabProps {
@@ -42,6 +43,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
     : '0 kg';
 
   const [activeDay, setActiveDay] = useState<RoutineDay | null>(null);
+  const [pendingDayToStart, setPendingDayToStart] = useState<RoutineDay | null>(null);
 
   if (activeDay && activeRoutine) {
     return (
@@ -205,7 +207,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         <section>
           <span className="section-label">Próximo treino sugerido</span>
           <div
-            onClick={() => setActiveDay(suggestedDay)}
+            onClick={() => setPendingDayToStart(suggestedDay)}
             style={{
               backgroundColor: 'var(--accent-primary)',
               color: 'var(--accent-contrast)',
@@ -286,7 +288,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                 <div
                   key={dayItem.id || idx}
                   className="clean-list-item"
-                  onClick={() => setActiveDay(dayItem)}
+                  onClick={() => setPendingDayToStart(dayItem)}
                   style={{ cursor: 'pointer' }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: 1 }}>
@@ -319,7 +321,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setActiveDay(dayItem);
+                      setPendingDayToStart(dayItem);
                     }}
                     className="icon-btn"
                     title="Iniciar treino"
@@ -333,6 +335,27 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           </div>
         </section>
       )}
+
+      <AgonConfirmModal
+        modal={{
+          isOpen: !!pendingDayToStart,
+          type: 'info',
+          title: pendingDayToStart ? `Iniciar ${cleanDayName(pendingDayToStart.name)}?` : '',
+          message: pendingDayToStart
+            ? `${pendingDayToStart.exercises.length} ${pendingDayToStart.exercises.length === 1 ? 'exercício configurado' : 'exercícios configurados'}. Ao continuar, o cronômetro do treino começará a contar.`
+            : '',
+          confirmText: 'Continuar',
+          cancelText: 'Cancelar',
+          onConfirm: () => {
+            if (pendingDayToStart) {
+              setActiveDay(pendingDayToStart);
+              setPendingDayToStart(null);
+            }
+          },
+          onCancel: () => setPendingDayToStart(null)
+        }}
+        onClose={() => setPendingDayToStart(null)}
+      />
     </div>
   );
 };
