@@ -87,13 +87,28 @@ export class AgonStorageService {
 
   static setTheme(theme: ThemeMode) {
     localStorage.setItem(STORAGE_KEYS.THEME, theme);
-    document.documentElement.setAttribute('data-theme', theme);
+    this.syncDocumentTheme(theme);
     void AgonIndexedDB.setMeta('theme', theme);
   }
 
   static applySavedTheme() {
     const theme = this.getTheme();
+    this.syncDocumentTheme(theme);
+  }
+
+  private static syncDocumentTheme(theme: ThemeMode) {
+    if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme;
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', theme === 'dark' ? '#09090B' : '#FFFFFF');
+    }
+    const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+    if (schemeMeta) {
+      schemeMeta.setAttribute('content', theme);
+    }
   }
 
   // --- INICIALIZAÇÃO & HIDRATAÇÃO (INDEXEDDB + SUPABASE) ---
