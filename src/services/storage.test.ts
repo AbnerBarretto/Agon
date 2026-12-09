@@ -1,0 +1,181 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import {
+  AgonStorageService,
+  formatDateKey,
+  formatRelativeDate,
+  getISOWeekNumber,
+  getStartOfWeek
+} from './storage';
+import { AgonCloudSync } from './supabaseClient';
+import type { WorkoutSession } from '../types';
+
+beforeEach(() => {
+  vi.spyOn(AgonCloudSync, 'isConfigured').mockReturnValue(false);
+});
+
+describe('Date helpers', () => {
+  it('formats date keys as YYYY-MM-DD', () => {
+    const d = new Date(2026, 9, 5); // Oct 5, 2026
+    expect(formatDateKey(d)).toBe('2026-10-05');
+  });
+
+  it('formats relative dates for today, yesterday, past, and empty', () => {
+    expect(formatRelativeDate(undefined)).toBe('Ainda não realizado');
+    expect(formatRelativeDate(formatDateKey(new Date()))).toBe('Treinado hoje');
+
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    expect(formatRelativeDate(formatDateKey(yesterday))).toBe('Treinado ontem');
+
+    expect(formatRelativeDate('2026-05-14')).toBe('Último: 14/05');
+  });
+
+  it('computes ISO week number and Monday start of week', () => {
+    const wed = new Date(2026, 11, 9); // Wed Dec 9, 2026
+    const iso = getISOWeekNumber(wed);
+    expect(iso.year).toBe(2026);
+    expect(iso.week).toBeGreaterThan(45);
+
+    const monday = getStartOfWeek(wed);
+    expect(monday.getDay()).toBe(1);
+    expect(monday.getHours()).toBe(0);
+  });
+});
+
+describe('AgonStorageService', () => {
+  it('manages light/dark theme and syncs document attributes', () => {
+    document.head.innerHTML = '<meta name="theme-color" content="#FFFFFF"><meta name="color-scheme" content="only light">';
+    expect(AgonStorageService.getTheme()).toBe('light');
+
+    AgonStorageService.setTheme('dark');
+    expect(AgonStorageService.getTheme()).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#09090B');
+
+    AgonStorageService.setTheme('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('only light');
+  });
+
+  it('registers, logs in, rejects invalid credentials, and logs out users', () => {
+    const user = AgonStorageService.registerUser('Lucas', 'Lucas@Agon.app', 'secret123');
+    expect(user.email).toBe('lucas@agon.app');
+    expect(AgonStorageService.getCurrentUser()?.name).toBe('Lucas');
+
+    expect(() => AgonStorageService.registerUser('Outro', 'lucas@agon.app', '123')).toThrow();
+
+    AgonStorageService.logoutUser();
+    expect(AgonStorageService.getCurrentUser()).toBeNull();
+
+    expect(() => AgonStorageService.loginUser('lucas@agon.app', 'wrong')).toThrow();
+
+    const logged = AgonStorageService.loginUser('lucas@agon.app', 'secret123');
+    expect(logged.id).toBe(user.id);
+  });
+
+  it('creates, activates, updates, and deletes routines', () => {
+    AgonStorageService.initializeDefaults();
+    const initial = AgonStorageService.getRoutines();
+    expect(initial.length).toBeGreaterThan(0);
+
+    const custom = {
+      id: 'r_custom',
+      name: 'Upper Lower',
+      days: [{ id: 'd1', name: 'Upper', exercises: [], cardios: [] }],
+      isActive: false,
+      createdAt: new Date().toISOString()
+    };
+
+    AgonStorageService.saveRoutine(custom);
+    AgonStorageService.setActiveRoutine('r_custom');
+    expect(AgonStorageService.getActiveRoutine()?.id).toBe('r_custom');
+
+    const afterDelete = AgonStorageService.deleteRoutine('r_custom');
+    expect(afterDelete.some(r => r.id === 'r_custom')).toBe(false);
+    expect(afterDelete.some(r => r.isActive)).toBe(true);
+  });
+
+  it('saves workout sessions, updates streak, computes volume, muscle map, and last performance', () => {
+    AgonStorageService.registerUser('Abner', 'abner@agon.app', '123456');
+    const todayKey = formatDateKey(new Date());
+
+    const session: WorkoutSession = {
+      id: 'sess_1',
+      userId: 'u1',
+      routineDayId: 'day_a',
+      dayName: 'Peito & Tríceps',
+      date: todayKey,
+      startTime: new Date().toISOString(),
+      endTime: new Date().toISOString(),
+      durationSeconds: 1800,
+      exercises: [
+        {
+          exerciseId: 'supino-reto-barra',
+          exerciseName: 'Supino Reto',
+          primaryMuscles: ['chest'],
+          sets: [
+            { setNumber: 0, reps: 12, weightKg: 30, completed: true, isWarmup: true },
+            { setNumber: 1, reps: 10, weightKg: 60, completed: true, isWarmup: false },
+            { setNumber: 2, reps: 8, weightKg: 70, completed: true, isWarmup: false }
+          ]
+        }
+      ],
+      cardios: [],
+      totalVolumeKg: 30 * 12 + 60 * 10 + 70 * 8,
+      userBodyweightKg: 78.5
+    };
+
+    AgonStorageService.saveWorkoutSession(session);
+
+    const perf = AgonStorageService.getLastExercisePerformance('supino-reto-barra');
+    expect(perf).not.toBeNull();
+    expect(perf?.bestWeightKg).toBe(70);
+    expect(perf?.bestReps).toBe(8);
+
+    const daySess = AgonStorageService.getLastDaySession('day_a');
+    expect(daySess?.id).toBe('sess_1');
+
+    const metrics = AgonStorageService.getVolumeMetrics();
+    expect(metrics.dailyVolumeKg).toBe(session.totalVolumeKg);
+    expect(metrics.weeklyVolumeKg).toBe(session.totalVolumeKg);
+    expect(metrics.monthlyVolumeKg).toBe(session.totalVolumeKg);
+
+    const fatigue = AgonStorageService.getMuscleFatigueMap('today');
+    expect(fatigue.chest.totalSets).toBe(3);
+    expect(fatigue.chest.intensityScore).toBe(1);
+
+    const streak = AgonStorageService.getStreakStatus();
+    expect(streak.currentStreakDays).toBe(1);
+    expect(streak.daysTrainedThisWeek).toBeGreaterThanOrEqual(1);
+
+    const bw = AgonStorageService.getBodyweightLogs();
+    expect(bw[0].weightKg).toBe(78.5);
+  });
+
+  it('adds custom exercises/cardios and exports/imports JSON backups', () => {
+    const ex = AgonStorageService.addCustomExercise({
+      name: 'Remada Cavalinho',
+      category: 'costas',
+      primaryMuscles: ['lats'],
+      defaultSets: 4,
+      defaultReps: 10
+    });
+    expect(AgonStorageService.getAllExercises().some(e => e.id === ex.id)).toBe(true);
+
+    const cardio = AgonStorageService.addCustomCardio({
+      name: 'Escada Rápida',
+      type: 'escada',
+      defaultDurationMinutes: 20,
+      defaultIntensity: 'intenso'
+    });
+    expect(AgonStorageService.getAllCardios().some(c => c.id === cardio.id)).toBe(true);
+
+    AgonStorageService.logBodyweight(80, '2026-12-01');
+    const json = AgonStorageService.exportDataJSON();
+    localStorage.clear();
+
+    expect(AgonStorageService.importDataJSON(json)).toBe(true);
+    expect(AgonStorageService.getBodyweightLogs()).toHaveLength(1);
+    expect(AgonStorageService.importDataJSON('{invalid')).toBe(false);
+  });
+});
