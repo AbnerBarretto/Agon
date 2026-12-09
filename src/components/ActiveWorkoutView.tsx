@@ -387,9 +387,6 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
 
   const cleanDayTitle = routineDay.name.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || routineDay.name;
 
-  // Identificar o índice do primeiro exercício ainda incompleto para destaque sutil
-  const activeFocusIndex = exercises.findIndex(ex => ex.sets.some(s => !s.completed));
-
   return (
     <div style={{ paddingBottom: isRestRunning ? '110px' : '40px' }}>
       {/* 1. Barra Superior Fixa da Sessão */}
@@ -483,7 +480,6 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           const doneCount = ex.sets.filter(s => s.completed).length;
           const allSetsDone = doneCount === ex.sets.length && ex.sets.length > 0;
           const isCollapsed = !!collapsedExercises[exIdx];
-          const isFocused = exIdx === activeFocusIndex;
           const prevRef = previousRefs[ex.exerciseId];
 
           return (
@@ -493,7 +489,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
               style={{
                 padding: isCollapsed ? '14px 18px' : '18px',
                 opacity: allSetsDone && isCollapsed ? 0.72 : 1,
-                outline: isFocused && !isCollapsed ? '1.5px solid var(--text-primary)' : 'none',
+                border: '1px solid var(--border-medium)',
                 transition: 'all 0.2s ease'
               }}
             >
