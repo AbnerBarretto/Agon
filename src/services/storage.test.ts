@@ -57,7 +57,7 @@ describe('AgonStorageService', () => {
     expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('only light');
   });
 
-  it('forces light theme in standalone PWA mode even if dark was saved or requested', () => {
+  it('defaults to light theme in standalone PWA mode and allows explicit dark/light selection', () => {
     document.head.innerHTML = '<meta name="theme-color" content="#FFFFFF"><meta name="color-scheme" content="only light">';
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = ((query: string) => ({
@@ -72,10 +72,15 @@ describe('AgonStorageService', () => {
     })) as typeof window.matchMedia;
 
     try {
-      localStorage.setItem('agon_theme', 'dark');
+      localStorage.removeItem('agon_theme');
       expect(AgonStorageService.getTheme()).toBe('light');
 
       AgonStorageService.setTheme('dark');
+      expect(AgonStorageService.getTheme()).toBe('dark');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#09090B');
+
+      AgonStorageService.setTheme('light');
       expect(AgonStorageService.getTheme()).toBe('light');
       expect(document.documentElement.getAttribute('data-theme')).toBe('light');
       expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#FFFFFF');

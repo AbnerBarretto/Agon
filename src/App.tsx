@@ -319,8 +319,21 @@ function AppShell() {
             currentUser={currentUser}
             onLogout={handleLogout}
             onDataChanged={triggerRefresh}
+            theme={theme}
+            onChangeTheme={(next) => {
+              AgonStorageService.setTheme(next);
+              setTheme(next);
+            }}
             isSettingsOpen={isSettingsOpen}
             onCloseSettings={() => setIsSettingsOpen(false)}
+            onOpenPrivacyPolicy={() => {
+              setIsSettingsOpen(false);
+              navigate('/privacidade');
+            }}
+            onOpenDownload={!isNativePlatform() && !isStandalonePwa() ? () => {
+              setIsSettingsOpen(false);
+              navigate('/download');
+            } : undefined}
           />
         )}
       </main>

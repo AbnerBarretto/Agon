@@ -119,12 +119,30 @@ describe('App full History API (pushState + popstate) navigation', () => {
     const settingsBtn = screen.getByRole('button', { name: /Configurações/i });
     fireEvent.click(settingsBtn);
 
+    // Instagram-style Settings page opens with Appearance (Light/Dark), Privacy, and Support topics
+    expect(screen.getByRole('heading', { name: /Configurações e atividade/i })).toBeInTheDocument();
+    expect(screen.getByText(/Política de Privacidade/i)).toBeInTheDocument();
+    expect(screen.getByText(/Armazenamento local e offline/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ajuda e importação/i)).toBeInTheDocument();
+
+    // Switch theme inside Settings page (Dark -> Light)
+    fireEvent.click(screen.getByRole('button', { name: 'Escuro' }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Claro' }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+
     // Language dropdown inside Settings: click current language -> dropbar opens -> pick English (US)
     fireEvent.click(screen.getByRole('button', { name: /Idioma: Português \(BR\)/i }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: /English \(US\)/i }));
     expect(screen.getByRole('heading', { name: 'Progress' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Settings and activity/i })).toBeInTheDocument();
 
-    // Browser Back closes Settings modal first, then returns to /app (Today)
+    // Allow history layer shrink reconciliation for the closed language dropdown to settle
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 25));
+    });
+
+    // Browser Back closes Settings page first, then returns to /app (Today)
     await triggerBack();
     expect(window.location.pathname).toBe('/app/evolucao');
     await triggerBack();
