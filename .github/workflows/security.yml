@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -75,7 +76,6 @@ jobs:
   dependency-audit:
     name: Dependency Vulnerability Audit
     runs-on: ubuntu-latest
-    continue-on-error: true
 
     steps:
       - name: Checkout repository
@@ -88,4 +88,5 @@ jobs:
           cache: 'npm'
 
       - name: Audit npm dependencies (high & critical)
+        continue-on-error: true
         run: npm audit --audit-level=high
