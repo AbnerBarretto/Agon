@@ -1,6 +1,7 @@
 :root,
 [data-theme="light"] {
   color-scheme: only light;
+  forced-color-adjust: none;
   --bg-primary: #FFFFFF;
   --bg-surface: #F5F5F7;
   --bg-surface-hover: #EBEBEF;
@@ -67,6 +68,18 @@
 
   --shadow-floating: 0 14px 36px rgba(0, 0, 0, 0.55);
   --overlay-backdrop: rgba(0, 0, 0, 0.72);
+}
+
+/* Impede navegadores mobile (Android Auto Dark / Samsung Internet / Force Dark) de acinzentar o tema claro */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="dark"]),
+  html:not([data-theme="dark"]),
+  html:not([data-theme="dark"]) body,
+  html:not([data-theme="dark"]) #root {
+    color-scheme: only light !important;
+    forced-color-adjust: none !important;
+    background-color: #FFFFFF !important;
+  }
 }
 
 * {

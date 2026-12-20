@@ -257,14 +257,16 @@ function AppShell() {
             </span>
           )}
 
-          <button
-            className="icon-btn"
-            onClick={handleToggleTheme}
-            title={theme === 'light' ? t('common.topbar.enableDark') : t('common.topbar.enableLight')}
-            aria-label={t('common.topbar.toggleTheme')}
-          >
-            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-          </button>
+          {!isStandalonePwa() && (
+            <button
+              className="icon-btn"
+              onClick={handleToggleTheme}
+              title={theme === 'light' ? t('common.topbar.enableDark') : t('common.topbar.enableLight')}
+              aria-label={t('common.topbar.toggleTheme')}
+            >
+              {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+            </button>
+          )}
 
           {activeTab === 'progresso' ? (
             <button
