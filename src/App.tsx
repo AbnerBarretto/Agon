@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { AgonStorageService, type ThemeMode } from './services/storage';
 import type { UserProfile } from './types';
 import { AuthModal } from './components/AuthModal';
@@ -34,7 +34,7 @@ import {
   Sun,
   Moon,
   User,
-  LogOut,
+  Settings,
   WifiOff
 } from 'lucide-react';
 
@@ -52,7 +52,7 @@ export function App() {
 }
 
 function AppShell() {
-  const { lang, setLang, t } = useI18n();
+  const { t } = useI18n();
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     AgonStorageService.initializeDefaults();
     return AgonStorageService.getCurrentUser();
@@ -64,11 +64,10 @@ function AppShell() {
   );
   const route = navState.route;
   const activeTab = navState.tab;
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false
   );
-  const profileMenuRef = useRef<HTMLDivElement>(null);
   const [, setRefreshKey] = useState<number>(0);
   const [sharedImportModal, setSharedImportModal] = useState<AgonModalState>({
     isOpen: false,
@@ -76,7 +75,7 @@ function AppShell() {
     message: ''
   });
 
-  useHistoryLayer(isProfileMenuOpen, () => setIsProfileMenuOpen(false), 'profile-menu');
+  useHistoryLayer(activeTab === 'progresso' && isSettingsOpen, () => setIsSettingsOpen(false), 'profile-settings');
 
   const navigate = useCallback((path: string) => {
     const next = agonHistory.navigate(path, getHistoryEnvOptions());
@@ -87,6 +86,7 @@ function AppShell() {
   }, []);
 
   const selectTab = useCallback((tab: AppTab) => {
+    setIsSettingsOpen(false);
     const next = agonHistory.navigateTab(tab, getHistoryEnvOptions());
     setNavState(next);
     if (typeof window !== 'undefined') {
@@ -125,18 +125,6 @@ function AppShell() {
     });
     return () => cleanup();
   }, []);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
-        setIsProfileMenuOpen(false);
-      }
-    };
-    if (isProfileMenuOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isProfileMenuOpen]);
 
   const triggerRefresh = useCallback(() => {
     const updatedUser = AgonStorageService.getCurrentUser();
@@ -278,110 +266,26 @@ function AppShell() {
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
 
-          <div ref={profileMenuRef} style={{ position: 'relative' }}>
+          {activeTab === 'progresso' ? (
             <button
               className="icon-btn"
-              onClick={() => setIsProfileMenuOpen(prev => !prev)}
+              onClick={() => setIsSettingsOpen(true)}
+              title={t('common.topbar.settings')}
+              aria-label={t('common.topbar.settings')}
+              aria-expanded={isSettingsOpen}
+            >
+              <Settings size={18} />
+            </button>
+          ) : (
+            <button
+              className="icon-btn"
+              onClick={() => selectTab('progresso')}
               title={t('common.topbar.myProfile')}
-              aria-label={t('common.topbar.openProfileMenu')}
-              aria-expanded={isProfileMenuOpen}
+              aria-label={t('common.topbar.myProfile')}
             >
               <User size={18} />
             </button>
-
-            {isProfileMenuOpen && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 8px)',
-                  right: 0,
-                  width: '192px',
-                  backgroundColor: 'var(--bg-elevated)',
-                  border: '1px solid var(--divider)',
-                  borderRadius: '14px',
-                  padding: '8px',
-                  boxShadow: 'var(--shadow-floating)',
-                  zIndex: 100,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px'
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsProfileMenuOpen(false);
-                    selectTab('progresso');
-                  }}
-                  className="btn-secondary"
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    fontSize: '0.86rem',
-                    borderRadius: '10px'
-                  }}
-                >
-                  <User size={15} />
-                  <span>{t('common.topbar.myProfile')}</span>
-                </button>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: '4px',
-                    padding: '2px',
-                    backgroundColor: 'var(--bg-surface)',
-                    borderRadius: '10px'
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setLang('pt-BR')}
-                    className={`segmented-item ${lang === 'pt-BR' ? 'active' : ''}`}
-                    style={{ fontSize: '0.76rem', padding: '6px 4px', borderRadius: '8px' }}
-                  >
-                    PT-BR
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLang('en-US')}
-                    className={`segmented-item ${lang === 'en-US' ? 'active' : ''}`}
-                    style={{ fontSize: '0.76rem', padding: '6px 4px', borderRadius: '8px' }}
-                  >
-                    EN-US
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsProfileMenuOpen(false);
-                    handleLogout();
-                  }}
-                  style={{
-                    width: '100%',
-                    backgroundColor: 'var(--accent-crimson)',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    borderRadius: '10px',
-                    padding: '10px 12px',
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '0.86rem',
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <LogOut size={15} />
-                  <span>{t('common.topbar.signOut')}</span>
-                </button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       </header>
 
@@ -413,6 +317,8 @@ function AppShell() {
             currentUser={currentUser}
             onLogout={handleLogout}
             onDataChanged={triggerRefresh}
+            isSettingsOpen={isSettingsOpen}
+            onCloseSettings={() => setIsSettingsOpen(false)}
           />
         )}
       </main>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { AgonStorageService, formatDateKey } from '../services/storage';
 import type { UserProfile } from '../types';
 import { 
@@ -10,23 +10,33 @@ import {
   ChevronUp,
   FileSpreadsheet,
   FileJson,
+  Check,
   X
 } from 'lucide-react';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
 import { useHistoryLayer } from '../utils/historyStack';
 import { exportTextFile } from '../utils/nativeBridge';
-import { useI18n } from '../i18n';
+import { useI18n, type SupportedLanguage } from '../i18n';
+
+const LANGUAGE_OPTIONS: Array<{ code: SupportedLanguage; label: string }> = [
+  { code: 'pt-BR', label: 'Português (BR)' },
+  { code: 'en-US', label: 'English (US)' }
+];
 
 interface ProgressTabProps {
   currentUser: UserProfile;
   onLogout: () => void;
   onDataChanged: () => void;
+  isSettingsOpen?: boolean;
+  onCloseSettings?: () => void;
 }
 
 export const ProgressTab: React.FC<ProgressTabProps> = ({
   currentUser,
   onLogout,
-  onDataChanged
+  onDataChanged,
+  isSettingsOpen,
+  onCloseSettings
 }) => {
   const { lang, setLang, t, formatNumber } = useI18n();
   const volumeMetrics = AgonStorageService.getVolumeMetrics();
@@ -36,8 +46,22 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   const [chartView, setChartView] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement>(null);
 
   useHistoryLayer(isExportModalOpen, () => setIsExportModalOpen(false), 'export-options-modal');
+  useHistoryLayer(isLangMenuOpen, () => setIsLangMenuOpen(false), 'language-dropdown');
+
+  useEffect(() => {
+    if (!isLangMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setIsLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isLangMenuOpen]);
 
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,
@@ -160,6 +184,193 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
       : volumeMetrics.recentMonthlyTrends.map(m => ({ label: m.monthLabel, val: m.volumeKg }));
 
   const maxChartVal = Math.max(...currentChartData.map(d => d.val), 100);
+  const currentLangLabel =
+    LANGUAGE_OPTIONS.find((opt) => opt.code === lang)?.label || 'Português (BR)';
+
+  const renderSettingsContent = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Preferências (Dropdown de Idioma) */}
+      <section
+        className="surface-block"
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px'
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <span className="section-label" style={{ marginBottom: '2px' }}>
+            {t('body.progress.preferencesSection')}
+          </span>
+          <strong style={{ fontSize: '0.95rem', display: 'block' }}>{t('body.progress.languageTitle')}</strong>
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'block' }}>
+            {t('body.progress.languageDesc')}
+          </span>
+        </div>
+
+        <div ref={langMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={() => setIsLangMenuOpen((prev) => !prev)}
+            className="btn-secondary"
+            aria-label={`${t('body.progress.languageTitle')}: ${currentLangLabel}`}
+            aria-haspopup="menu"
+            aria-expanded={isLangMenuOpen}
+            style={{
+              padding: '9px 12px',
+              fontSize: '0.84rem',
+              gap: '8px',
+              minWidth: '152px',
+              justifyContent: 'space-between'
+            }}
+          >
+            <span>{currentLangLabel}</span>
+            {isLangMenuOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          </button>
+
+          {isLangMenuOpen && (
+            <div
+              role="menu"
+              aria-label={t('body.progress.languageTitle')}
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 6px)',
+                right: 0,
+                minWidth: '100%',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--divider)',
+                borderRadius: '12px',
+                padding: '4px',
+                boxShadow: 'var(--shadow-floating)',
+                zIndex: 120,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '2px'
+              }}
+            >
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const isSelected = lang === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isSelected}
+                    onClick={() => {
+                      setLang(opt.code);
+                      setIsLangMenuOpen(false);
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      padding: '9px 10px',
+                      border: 'none',
+                      borderRadius: '8px',
+                      backgroundColor: isSelected ? 'var(--bg-surface)' : 'transparent',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.84rem',
+                      fontWeight: isSelected ? 700 : 500,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    <span>{opt.label}</span>
+                    {isSelected && <Check size={14} color="var(--accent-primary)" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Backup & Conta */}
+      <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <span className="section-label" style={{ marginBottom: 0 }}>
+          {t('body.progress.dataAndAccount')}
+        </span>
+
+        {/* Exportar / Importar Backup e Planilha (Hevy / Agon) */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <button type="button" onClick={() => setIsExportModalOpen(true)} className="btn-secondary">
+            <Download size={16} />
+            <span>{t('body.progress.exportBtn')}</span>
+          </button>
+
+          <label className="btn-secondary" style={{ cursor: 'pointer' }}>
+            <Upload size={16} />
+            <span>{t('body.progress.importBtn')}</span>
+            <input type="file" accept=".json,.csv,text/csv,application/json" onChange={handleImportBackup} style={{ display: 'none' }} />
+          </label>
+        </div>
+
+        {/* Conta, Logout e Exclusão de Conta (Obrigatório Google Play) */}
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          paddingTop: '16px',
+          marginTop: '8px',
+          borderTop: '1px solid var(--divider)'
+        }}>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px'
+          }}>
+            <div>
+              <strong style={{ fontSize: '0.9rem', display: 'block' }}>{currentUser.name}</strong>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{currentUser.email}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onLogout}
+              className="btn-ghost"
+              style={{ color: 'var(--accent-crimson)' }}
+            >
+              <LogOut size={16} />
+              <span>{t('body.progress.signOutBtn')}</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setModalConfig({
+                isOpen: true,
+                type: 'danger',
+                title: t('body.progress.deleteAccountTitle'),
+                message: t('body.progress.deleteAccountMsg'),
+                confirmText: t('body.progress.deleteAccountConfirm'),
+                cancelText: t('common.actions.cancel'),
+                onConfirm: () => {
+                  void AgonStorageService.deleteCurrentAccountAsync().then(() => {
+                    onLogout();
+                  });
+                }
+              });
+            }}
+            className="btn-secondary"
+            style={{
+              width: '100%',
+              color: 'var(--accent-crimson)',
+              borderColor: 'rgba(239, 68, 68, 0.35)'
+            }}
+          >
+            <Trash2 size={15} />
+            <span>{t('body.progress.deleteAccountBtn')}</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
@@ -347,116 +558,34 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         )}
       </section>
 
-      {/* 4. Preferências (Idioma) */}
-      <section className="surface-block" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-        <div>
-          <span className="section-label" style={{ marginBottom: '4px' }}>
-            {t('body.progress.preferencesSection')}
-          </span>
-          <strong style={{ fontSize: '0.95rem', display: 'block' }}>{t('body.progress.languageTitle')}</strong>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-            {t('body.progress.languageDesc')}
-          </span>
-        </div>
+      {/* Quando isSettingsOpen é controlado pelo App (engrenagem no topbar), exibe Configurações em modal; caso contrário, mantém inline */}
+      {isSettingsOpen === undefined && renderSettingsContent()}
 
-        <div className="segmented-control" style={{ backgroundColor: 'var(--bg-primary)' }} role="group" aria-label={t('body.progress.languageTitle')}>
-          <button
-            type="button"
-            onClick={() => setLang('pt-BR')}
-            className={`segmented-item ${lang === 'pt-BR' ? 'active' : ''}`}
+      {isSettingsOpen && (
+        <div className="modal-overlay" onClick={() => onCloseSettings?.()}>
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: '460px', padding: '24px 20px calc(28px + var(--safe-bottom))' }}
           >
-            Português (BR)
-          </button>
-          <button
-            type="button"
-            onClick={() => setLang('en-US')}
-            className={`segmented-item ${lang === 'en-US' ? 'active' : ''}`}
-          >
-            English (US)
-          </button>
-        </div>
-      </section>
-
-      {/* 5. Backup & Conta */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <span className="section-label" style={{ marginBottom: 0 }}>
-          {t('body.progress.dataAndAccount')}
-        </span>
-
-        {/* Exportar / Importar Backup e Planilha (Hevy / Agon) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          <button type="button" onClick={() => setIsExportModalOpen(true)} className="btn-secondary">
-            <Download size={16} />
-            <span>{t('body.progress.exportBtn')}</span>
-          </button>
-
-          <label className="btn-secondary" style={{ cursor: 'pointer' }}>
-            <Upload size={16} />
-            <span>{t('body.progress.importBtn')}</span>
-            <input type="file" accept=".json,.csv,text/csv,application/json" onChange={handleImportBackup} style={{ display: 'none' }} />
-          </label>
-        </div>
-
-        {/* Conta, Logout e Exclusão de Conta (Obrigatório Google Play) */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-          paddingTop: '16px',
-          marginTop: '8px',
-          borderTop: '1px solid var(--divider)'
-        }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '12px'
-          }}>
-            <div>
-              <strong style={{ fontSize: '0.9rem', display: 'block' }}>{currentUser.name}</strong>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{currentUser.email}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+                {t('common.topbar.settings')}
+              </h2>
+              <button
+                type="button"
+                onClick={() => onCloseSettings?.()}
+                className="icon-btn"
+                style={{ width: '34px', height: '34px' }}
+                aria-label={t('common.actions.close')}
+              >
+                <X size={18} />
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={onLogout}
-              className="btn-ghost"
-              style={{ color: 'var(--accent-crimson)' }}
-            >
-              <LogOut size={16} />
-              <span>{t('body.progress.signOutBtn')}</span>
-            </button>
+            {renderSettingsContent()}
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setModalConfig({
-                isOpen: true,
-                type: 'danger',
-                title: t('body.progress.deleteAccountTitle'),
-                message: t('body.progress.deleteAccountMsg'),
-                confirmText: t('body.progress.deleteAccountConfirm'),
-                cancelText: t('common.actions.cancel'),
-                onConfirm: () => {
-                  void AgonStorageService.deleteCurrentAccountAsync().then(() => {
-                    onLogout();
-                  });
-                }
-              });
-            }}
-            className="btn-secondary"
-            style={{
-              width: '100%',
-              color: 'var(--accent-crimson)',
-              borderColor: 'rgba(239, 68, 68, 0.35)'
-            }}
-          >
-            <Trash2 size={15} />
-            <span>{t('body.progress.deleteAccountBtn')}</span>
-          </button>
         </div>
-      </section>
+      )}
 
       {isExportModalOpen && (
         <div className="modal-overlay" onClick={() => setIsExportModalOpen(false)}>

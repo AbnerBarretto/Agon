@@ -14,6 +14,7 @@ export const ptCommon = {
     toggleTheme: 'Alternar tema',
     myProfile: 'Meu perfil',
     openProfileMenu: 'Abrir menu do perfil',
+    settings: 'Configurações',
     signOut: 'Sair',
     languageLabel: 'Idioma'
   },

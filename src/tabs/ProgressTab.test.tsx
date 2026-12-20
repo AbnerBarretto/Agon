@@ -102,7 +102,7 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
     expect(AgonStorageService.getWorkoutSessions().some((s) => s.dayName === 'Hevy Pull Day')).toBe(true);
   });
 
-  it('switches language between Português (BR) and English (US) in Preferences', () => {
+  it('switches language via dropdown menu between Português (BR) and English (US) in Preferences', async () => {
     const user = AgonStorageService.registerUser('Abner', 'abner@agon.app', '123456');
 
     render(
@@ -116,10 +116,20 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Evolução' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'English (US)' }));
+
+    // Open dropdown by clicking the active language name
+    const langTrigger = screen.getByRole('button', { name: /Idioma: Português \(BR\)/i });
+    fireEvent.click(langTrigger);
+
+    // Dropbar shows language options
+    const enOption = screen.getByRole('menuitemradio', { name: /English \(US\)/i });
+    expect(enOption).toBeInTheDocument();
+
+    fireEvent.click(enOption);
 
     expect(screen.getByRole('heading', { name: 'Progress' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export data' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
     expect(AgonStorageService.getLanguage()).toBe('en-US');
   });
 });

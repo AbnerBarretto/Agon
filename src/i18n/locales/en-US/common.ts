@@ -16,6 +16,7 @@ export const enCommon: typeof ptCommon = {
     toggleTheme: 'Toggle theme',
     myProfile: 'My profile',
     openProfileMenu: 'Open profile menu',
+    settings: 'Settings',
     signOut: 'Sign out',
     languageLabel: 'Language'
   },
