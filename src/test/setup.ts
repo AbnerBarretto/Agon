@@ -27,5 +27,11 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
 beforeEach(() => {
   localStorage.clear();
   agonHistory.resetForTests();
+  if (typeof navigator !== 'undefined') {
+    Object.defineProperty(navigator, 'language', {
+      value: 'pt-BR',
+      configurable: true
+    });
+  }
   vi.restoreAllMocks();
 });

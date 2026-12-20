@@ -30,6 +30,7 @@ const STORAGE_KEYS = {
   WORKOUT_SESSIONS: 'agon_workout_sessions',
   BODYWEIGHT_LOGS: 'agon_bodyweight_logs',
   THEME: 'agon_theme_mode',
+  LANGUAGE: 'agon_language',
   PENDING_SYNC_QUEUE: 'agon_pending_sync_queue'
 };
 
@@ -41,6 +42,7 @@ export type PendingSyncOperation =
   | { key: string; kind: 'custom_exercise'; userId: string; exercise: ExerciseDefinition };
 
 export type ThemeMode = 'light' | 'dark';
+export type SupportedLanguage = 'pt-BR' | 'en-US';
 
 // Helper para calcular o número da semana ISO (Segunda a Domingo)
 export function getISOWeekNumber(d: Date): { week: number; year: number } {
@@ -71,18 +73,19 @@ export function formatDateKey(d: Date = new Date()): string {
 }
 
 // Formatar data relativa legível (ex: "Hoje", "Ontem", "24/10")
-export function formatRelativeDate(dateStr?: string): string {
-  if (!dateStr) return 'Ainda não realizado';
+export function formatRelativeDate(dateStr?: string, lang: SupportedLanguage = 'pt-BR'): string {
+  const isEn = lang === 'en-US';
+  if (!dateStr) return isEn ? 'Not logged yet' : 'Ainda não realizado';
   const todayKey = formatDateKey(new Date());
-  if (dateStr === todayKey) return 'Treinado hoje';
+  if (dateStr === todayKey) return isEn ? 'Trained today' : 'Treinado hoje';
 
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  if (dateStr === formatDateKey(yesterday)) return 'Treinado ontem';
+  if (dateStr === formatDateKey(yesterday)) return isEn ? 'Trained yesterday' : 'Treinado ontem';
 
   const parts = dateStr.split('-');
   if (parts.length === 3) {
-    return `Último: ${parts[2]}/${parts[1]}`;
+    return isEn ? `Last: ${parts[1]}/${parts[2]}` : `Último: ${parts[2]}/${parts[1]}`;
   }
   return dateStr;
 }
@@ -123,6 +126,35 @@ export class AgonStorageService {
     if (schemeMeta) {
       schemeMeta.setAttribute('content', schemeValue);
     }
+  }
+
+  // --- IDIOMA (PT-BR / EN-US) ---
+  static getLanguage(): SupportedLanguage {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(STORAGE_KEYS.LANGUAGE);
+      if (saved === 'pt-BR' || saved === 'en-US') return saved;
+    }
+    if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('en')) {
+      return 'en-US';
+    }
+    return 'pt-BR';
+  }
+
+  static setLanguage(lang: SupportedLanguage) {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(STORAGE_KEYS.LANGUAGE, lang);
+    }
+    this.syncDocumentLanguage(lang);
+    void AgonIndexedDB.setMeta('language', lang);
+  }
+
+  static applySavedLanguage() {
+    this.syncDocumentLanguage(this.getLanguage());
+  }
+
+  private static syncDocumentLanguage(lang: SupportedLanguage) {
+    if (typeof document === 'undefined') return;
+    document.documentElement.lang = lang;
   }
 
   // --- INICIALIZAÇÃO & HIDRATAÇÃO (INDEXEDDB + SUPABASE) ---
@@ -761,7 +793,7 @@ export class AgonStorageService {
     this.setCurrentUser(user);
   }
 
-  static getStreakStatus(): {
+  static getStreakStatus(lang: SupportedLanguage = 'pt-BR'): {
     currentStreakDays: number;
     highestStreakDays: number;
     shieldsRemaining: number;
@@ -778,7 +810,10 @@ export class AgonStorageService {
     const sessions = this.getWorkoutSessions();
 
     const weekDaysStatus = [];
-    const dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const dayNames =
+      lang === 'en-US'
+        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        : ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     let daysTrainedCount = 0;
     const todayKey = formatDateKey(now);
 
