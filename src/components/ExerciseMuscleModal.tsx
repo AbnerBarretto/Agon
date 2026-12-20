@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { BodyChart, ViewSide, type BodyState, type MuscleId } from 'body-muscles';
 import type { ExerciseDefinition, MuscleGroup } from '../types';
 import { X } from 'lucide-react';
+import { useHistoryLayer } from '../utils/historyStack';
 
 interface ExerciseMuscleModalProps {
   exercise: ExerciseDefinition;
@@ -56,6 +57,8 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
   onClose,
   onSelect
 }) => {
+  useHistoryLayer(true, onClose, 'exercise-muscle-modal');
+
   const initialViewPosterior = exercise.primaryMuscles.some(m => POSTERIOR_MUSCLES.includes(m));
   const [activeView, setActiveView] = useState<'anterior' | 'posterior'>(
     initialViewPosterior ? 'posterior' : 'anterior'

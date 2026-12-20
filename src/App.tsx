@@ -1,35 +1,41 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { AgonStorageService, type ThemeMode } from './services/storage';
 import type { UserProfile } from './types';
 import { AuthModal } from './components/AuthModal';
 import { DownloadPage } from './components/DownloadPage';
+import { LandingPage } from './pages/LandingPage';
+import { PrivacyPolicyPage, DeleteAccountPage } from './pages/LegalPages';
+import {
+  hideNativeSplash,
+  isNativePlatform,
+  isStandalonePwa,
+  registerAndroidBackHandler,
+  syncNativeStatusBar
+} from './utils/nativeBridge';
+import { type AppTab } from './utils/routing';
+import { agonHistory, useHistoryLayer, type NavigationSnapshot } from './utils/historyStack';
 import logoLight from './assets/logo-light.png';
 import logoDark from './assets/logo-dark.png';
 import { WorkoutTab } from './tabs/WorkoutTab';
 import { RoutinesTab } from './tabs/RoutinesTab';
 import { MuscleMapTab } from './tabs/MuscleMapTab';
 import { ProgressTab } from './tabs/ProgressTab';
-import { 
-  Dumbbell, 
-  Layers, 
-  Activity, 
-  TrendingUp, 
-  Sun, 
+import {
+  Dumbbell,
+  Layers,
+  Activity,
+  TrendingUp,
+  Sun,
   Moon,
   User,
-  LogOut
+  LogOut,
+  WifiOff
 } from 'lucide-react';
 
-const checkIsInstallRoute = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  const path = window.location.pathname.toLowerCase();
-  const params = new URLSearchParams(window.location.search);
-  return (
-    params.get('install') === '1' ||
-    path.startsWith('/install') ||
-    path.startsWith('/download')
-  );
-};
+const getHistoryEnvOptions = () => ({
+  isNative: isNativePlatform(),
+  isStandalone: isStandalonePwa()
+});
 
 export function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
@@ -38,11 +44,67 @@ export function App() {
   });
 
   const [theme, setTheme] = useState<ThemeMode>(() => AgonStorageService.getTheme());
-  const [isDownloadRoute, setIsDownloadRoute] = useState<boolean>(checkIsInstallRoute);
-  const [activeTab, setActiveTab] = useState<'treino' | 'rotinas' | 'mapa' | 'progresso'>('treino');
+  const [navState, setNavState] = useState<NavigationSnapshot>(() =>
+    agonHistory.initialize(getHistoryEnvOptions())
+  );
+  const route = navState.route;
+  const activeTab = navState.tab;
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [, setRefreshKey] = useState<number>(0);
+
+  useHistoryLayer(isProfileMenuOpen, () => setIsProfileMenuOpen(false), 'profile-menu');
+
+  const navigate = useCallback((path: string) => {
+    const next = agonHistory.navigate(path, getHistoryEnvOptions());
+    setNavState(next);
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+    }
+  }, []);
+
+  const selectTab = useCallback((tab: AppTab) => {
+    const next = agonHistory.navigateTab(tab, getHistoryEnvOptions());
+    setNavState(next);
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+    }
+  }, []);
+
+  useEffect(() => {
+    void hideNativeSplash();
+  }, []);
+
+  useEffect(() => {
+    void syncNativeStatusBar(route === 'landing' || route === 'privacy' || route === 'delete-account' ? 'dark' : theme);
+  }, [theme, route]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOffline(false);
+      void AgonStorageService.flushPendingSyncQueue();
+    };
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cleanup = () => {};
+    void registerAndroidBackHandler(({ canGoBack }) =>
+      agonHistory.handleHardwareBack(canGoBack)
+    ).then((fn) => {
+      cleanup = fn;
+    });
+    return () => cleanup();
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -56,11 +118,11 @@ export function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isProfileMenuOpen]);
 
-  const triggerRefresh = () => {
+  const triggerRefresh = useCallback(() => {
     const updatedUser = AgonStorageService.getCurrentUser();
-    if (updatedUser) setCurrentUser(updatedUser);
+    setCurrentUser(updatedUser);
     setRefreshKey(prev => prev + 1);
-  };
+  }, []);
 
   useEffect(() => {
     AgonStorageService.initializeDefaults();
@@ -68,7 +130,7 @@ export function App() {
       setTheme(AgonStorageService.getTheme());
       triggerRefresh();
     });
-  }, []);
+  }, [triggerRefresh]);
 
   const handleToggleTheme = () => {
     const next: ThemeMode = theme === 'light' ? 'dark' : 'light';
@@ -82,22 +144,35 @@ export function App() {
   };
 
   useEffect(() => {
-    const handlePopState = () => {
-      setIsDownloadRoute(checkIsInstallRoute());
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    return agonHistory.subscribe((next) => {
+      setNavState(next);
+    });
   }, []);
 
-  const handleOpenAppFromDownload = () => {
-    window.history.pushState({}, '', '/');
-    setIsDownloadRoute(false);
-  };
+  const handleOpenApp = () => navigate('/app');
 
-  if (isDownloadRoute) {
+  if (route === 'privacy') {
+    return <PrivacyPolicyPage onNavigate={navigate} onOpenApp={handleOpenApp} />;
+  }
+
+  if (route === 'delete-account') {
+    return <DeleteAccountPage onNavigate={navigate} onOpenApp={handleOpenApp} />;
+  }
+
+  if (route === 'landing') {
+    return (
+      <LandingPage
+        isLoggedIn={Boolean(currentUser)}
+        onOpenApp={handleOpenApp}
+        onNavigate={navigate}
+      />
+    );
+  }
+
+  if (route === 'download') {
     return (
       <div className="agon-app-shell">
-        <DownloadPage onOpenApp={handleOpenAppFromDownload} />
+        <DownloadPage onOpenApp={handleOpenApp} />
       </div>
     );
   }
@@ -112,9 +187,8 @@ export function App() {
 
   return (
     <div className="agon-app-shell">
-      {/* Topbar Limpa & Nativa (Sem relógio falso ou bordas desnecessárias) */}
       <header className="agon-topbar">
-        <div className="agon-brand" onClick={() => setActiveTab('treino')} style={{ cursor: 'pointer' }}>
+        <div className="agon-brand" onClick={() => selectTab('treino')} style={{ cursor: 'pointer' }}>
           <img
             src={theme === 'dark' ? logoDark : logoLight}
             alt="Agon"
@@ -124,6 +198,26 @@ export function App() {
         </div>
 
         <div className="agon-topbar-actions">
+          {isOffline && (
+            <span
+              title="Sem internet — seus treinos estão salvos localmente e sincronizam quando reconectar"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                padding: '4px 9px',
+                borderRadius: '999px',
+                backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                color: '#d97706'
+              }}
+            >
+              <WifiOff size={13} />
+              <span>Offline</span>
+            </span>
+          )}
+
           <button
             className="icon-btn"
             onClick={handleToggleTheme}
@@ -166,7 +260,7 @@ export function App() {
                   type="button"
                   onClick={() => {
                     setIsProfileMenuOpen(false);
-                    setActiveTab('progresso');
+                    selectTab('progresso');
                   }}
                   className="btn-secondary"
                   style={{
@@ -212,22 +306,21 @@ export function App() {
         </div>
       </header>
 
-      {/* Conteúdo Principal Fluido */}
       <main className="app-content">
         {activeTab === 'treino' && (
-          <WorkoutTab 
+          <WorkoutTab
             currentUser={currentUser}
             onWorkoutCompleted={triggerRefresh}
-            onNavigateToRoutines={() => setActiveTab('rotinas')}
+            onNavigateToRoutines={() => selectTab('rotinas')}
           />
         )}
 
         {activeTab === 'rotinas' && (
-          <RoutinesTab 
+          <RoutinesTab
             onRoutineUpdated={triggerRefresh}
             onStartRoutineDay={() => {
               triggerRefresh();
-              setActiveTab('treino');
+              selectTab('treino');
             }}
           />
         )}
@@ -237,7 +330,7 @@ export function App() {
         )}
 
         {activeTab === 'progresso' && (
-          <ProgressTab 
+          <ProgressTab
             currentUser={currentUser}
             onLogout={handleLogout}
             onDataChanged={triggerRefresh}
@@ -245,11 +338,10 @@ export function App() {
         )}
       </main>
 
-      {/* Navegação Inferior de 4 Abas Claras */}
       <nav className="agon-bottom-nav" aria-label="Navegação principal">
         <div className="agon-bottom-nav-inner">
           <button
-            onClick={() => setActiveTab('treino')}
+            onClick={() => selectTab('treino')}
             className={`bottom-nav-item ${activeTab === 'treino' ? 'active' : ''}`}
           >
             <Dumbbell size={21} />
@@ -257,7 +349,7 @@ export function App() {
           </button>
 
           <button
-            onClick={() => setActiveTab('rotinas')}
+            onClick={() => selectTab('rotinas')}
             className={`bottom-nav-item ${activeTab === 'rotinas' ? 'active' : ''}`}
           >
             <Layers size={21} />
@@ -265,7 +357,7 @@ export function App() {
           </button>
 
           <button
-            onClick={() => setActiveTab('mapa')}
+            onClick={() => selectTab('mapa')}
             className={`bottom-nav-item ${activeTab === 'mapa' ? 'active' : ''}`}
           >
             <Activity size={21} />
@@ -273,7 +365,7 @@ export function App() {
           </button>
 
           <button
-            onClick={() => setActiveTab('progresso')}
+            onClick={() => selectTab('progresso')}
             className={`bottom-nav-item ${activeTab === 'progresso' ? 'active' : ''}`}
           >
             <TrendingUp size={21} />

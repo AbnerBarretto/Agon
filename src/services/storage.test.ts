@@ -178,4 +178,27 @@ describe('AgonStorageService', () => {
     expect(AgonStorageService.getBodyweightLogs()).toHaveLength(1);
     expect(AgonStorageService.importDataJSON('{invalid')).toBe(false);
   });
+
+  it('queues failed cloud writes offline, flushes them later, and deletes account cleanly', async () => {
+    const user = AgonStorageService.registerUser('Abner', 'offline@agon.app', '123456');
+    vi.spyOn(AgonCloudSync, 'isConfigured').mockReturnValue(true);
+    const pushBwSpy = vi.spyOn(AgonCloudSync, 'pushBodyweight').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const deleteCloudSpy = vi.spyOn(AgonCloudSync, 'deleteAccount').mockResolvedValue(true);
+
+    AgonStorageService.logBodyweight(81.5, '2026-12-20');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(AgonStorageService.getPendingSyncQueue().length).toBeGreaterThanOrEqual(1);
+
+    const flushed = await AgonStorageService.flushPendingSyncQueue();
+    expect(flushed).toBeGreaterThanOrEqual(1);
+    expect(AgonStorageService.getPendingSyncQueue()).toHaveLength(0);
+    expect(pushBwSpy).toHaveBeenCalledTimes(2);
+
+    const deleted = await AgonStorageService.deleteCurrentAccountAsync();
+    expect(deleted).toBe(true);
+    expect(deleteCloudSpy).toHaveBeenCalledWith(user.id);
+    expect(AgonStorageService.getCurrentUser()).toBeNull();
+  });
 });

@@ -14,6 +14,7 @@ import {
   Check
 } from 'lucide-react';
 import { AgonConfirmModal, type AgonModalState } from './AgonConfirmModal';
+import { useHistoryLayer } from '../utils/historyStack';
 
 interface RoutineEditorPageProps {
   initialRoutine?: Routine | null;
@@ -81,6 +82,9 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogCategory, setCatalogCategory] = useState<string>('todos');
   const [inspectingExercise, setInspectingExercise] = useState<ExerciseDefinition | null>(null);
+
+  useHistoryLayer(true, onCancel, 'routine-editor');
+  useHistoryLayer(isCatalogOpen, () => setIsCatalogOpen(false), 'exercise-catalog-modal');
 
   // Criação rápida de exercício personalizado
   const [isCreatingCustomEx, setIsCreatingCustomEx] = useState(false);

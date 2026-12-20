@@ -181,9 +181,35 @@ export class AgonCloudSync {
     }
   }
 
-  static async pushUserProfile(user: UserProfile, passwordHash?: string): Promise<void> {
+  static async deleteAccount(userId: string): Promise<boolean> {
     const supabase = getSupabaseClient();
-    if (!supabase) return;
+    if (!supabase) return true;
+    try {
+      if (typeof supabase.rpc === 'function') {
+        const { error } = await supabase.rpc('delete_user_account');
+        if (!error) {
+          await this.signOutAuth();
+          return true;
+        }
+      }
+      // Fallback caso a função RPC ainda não tenha sido executada no SQL Editor
+      await Promise.all([
+        supabase.from('workout_sessions').delete().eq('user_id', userId),
+        supabase.from('routines').delete().eq('user_id', userId),
+        supabase.from('bodyweight_logs').delete().eq('user_id', userId),
+        supabase.from('custom_exercises').delete().eq('user_id', userId),
+        supabase.from('profiles').delete().eq('id', userId)
+      ]);
+      await this.signOutAuth();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  static async pushUserProfile(user: UserProfile, passwordHash?: string): Promise<boolean> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return false;
     try {
       const payload: Record<string, unknown> = {
         id: user.id,
@@ -203,25 +229,29 @@ export class AgonCloudSync {
       const { error } = await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
       if (error) {
         console.error('[Agon Cloud] Erro ao salvar perfil no Supabase:', error.message);
-        // Fallback caso a coluna password_hash ainda não exista na tabela antiga
         if (error.message.includes('password_hash')) {
           delete payload.password_hash;
           const retry = await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
           if (retry.error) {
             console.error('[Agon Cloud] Erro no retry ao salvar perfil:', retry.error.message);
+            return false;
           }
+          return true;
         }
+        return false;
       }
+      return true;
     } catch (err) {
       console.error('[Agon Cloud] Falha de rede ao salvar perfil:', err);
+      return false;
     }
   }
 
-  static async pushRoutine(userId: string, routine: Routine): Promise<void> {
+  static async pushRoutine(userId: string, routine: Routine): Promise<boolean> {
     const supabase = getSupabaseClient();
-    if (!supabase) return;
+    if (!supabase) return false;
     try {
-      await supabase.from('routines').upsert({
+      const { error } = await supabase.from('routines').upsert({
         id: routine.id,
         user_id: userId,
         name: routine.name,
@@ -230,26 +260,28 @@ export class AgonCloudSync {
         is_active: !!routine.isActive,
         updated_at: new Date().toISOString()
       }, { onConflict: 'id' });
+      return !error;
     } catch {
-      // Silencioso em modo offline
+      return false;
     }
   }
 
-  static async deleteRoutineRemote(routineId: string): Promise<void> {
+  static async deleteRoutineRemote(routineId: string): Promise<boolean> {
     const supabase = getSupabaseClient();
-    if (!supabase) return;
+    if (!supabase) return false;
     try {
-      await supabase.from('routines').delete().eq('id', routineId);
+      const { error } = await supabase.from('routines').delete().eq('id', routineId);
+      return !error;
     } catch {
-      // Silencioso em modo offline
+      return false;
     }
   }
 
-  static async pushWorkoutSession(session: WorkoutSession): Promise<void> {
+  static async pushWorkoutSession(session: WorkoutSession): Promise<boolean> {
     const supabase = getSupabaseClient();
-    if (!supabase) return;
+    if (!supabase) return false;
     try {
-      await supabase.from('workout_sessions').upsert({
+      const { error } = await supabase.from('workout_sessions').upsert({
         id: session.id,
         user_id: session.userId,
         routine_id: session.routineId || null,
@@ -266,31 +298,33 @@ export class AgonCloudSync {
         user_bodyweight_kg: session.userBodyweightKg || null,
         notes: session.notes || null
       }, { onConflict: 'id' });
+      return !error;
     } catch {
-      // Silencioso em modo offline
+      return false;
     }
   }
 
-  static async pushBodyweight(userId: string, date: string, weightKg: number): Promise<void> {
+  static async pushBodyweight(userId: string, date: string, weightKg: number): Promise<boolean> {
     const supabase = getSupabaseClient();
-    if (!supabase) return;
+    if (!supabase) return false;
     try {
-      await supabase.from('bodyweight_logs').upsert({
+      const { error } = await supabase.from('bodyweight_logs').upsert({
         id: `${userId}_${date}`,
         user_id: userId,
         date,
         weight_kg: weightKg
       }, { onConflict: 'id' });
+      return !error;
     } catch {
-      // Silencioso em modo offline
+      return false;
     }
   }
 
-  static async pushCustomExercise(userId: string, ex: ExerciseDefinition): Promise<void> {
+  static async pushCustomExercise(userId: string, ex: ExerciseDefinition): Promise<boolean> {
     const supabase = getSupabaseClient();
-    if (!supabase) return;
+    if (!supabase) return false;
     try {
-      await supabase.from('custom_exercises').upsert({
+      const { error } = await supabase.from('custom_exercises').upsert({
         id: ex.id,
         user_id: userId,
         name: ex.name,
@@ -301,8 +335,9 @@ export class AgonCloudSync {
         default_sets: ex.defaultSets,
         default_reps: ex.defaultReps
       }, { onConflict: 'id' });
+      return !error;
     } catch {
-      // Silencioso em modo offline
+      return false;
     }
   }
 
