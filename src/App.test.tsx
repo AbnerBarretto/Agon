@@ -38,7 +38,7 @@ describe('App full History API (pushState + popstate) navigation', () => {
     agonHistory.resetForTests();
   });
 
-  it('navigates Landing -> App tabs -> Back/Forward across routes and tabs', async () => {
+  it('navigates Landing -> App tabs -> Back/Forward across routes and tabs (without Evolução in footer)', async () => {
     render(<App />);
 
     // Starts on LandingPage at '/'
@@ -64,7 +64,11 @@ describe('App full History API (pushState + popstate) navigation', () => {
     expect(window.location.pathname).toBe('/app');
     expect(screen.getByText('Olá, Abner')).toBeInTheDocument();
 
-    // Navigate across tabs: Rotinas -> Corpo -> Evolução
+    // Footer must have Hoje, Rotinas, Corpo — and NOT Evolução
+    const bottomNav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    expect(bottomNav).not.toHaveTextContent('Evolução');
+
+    // Navigate across footer tabs: Rotinas -> Corpo
     fireEvent.click(screen.getByRole('button', { name: /Rotinas/i }));
     expect(window.location.pathname).toBe('/app/rotinas');
     expect(screen.getByRole('heading', { name: 'Rotinas' })).toBeInTheDocument();
@@ -73,15 +77,7 @@ describe('App full History API (pushState + popstate) navigation', () => {
     expect(window.location.pathname).toBe('/app/corpo');
     expect(screen.getByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Evolução/i }));
-    expect(window.location.pathname).toBe('/app/evolucao');
-    expect(screen.getByRole('heading', { name: 'Evolução' })).toBeInTheDocument();
-
-    // Browser Back unwinds Evolução -> Corpo -> Rotinas -> Hoje -> Landing
-    await triggerBack();
-    expect(window.location.pathname).toBe('/app/corpo');
-    expect(screen.getByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
-
+    // Browser Back unwinds Corpo -> Rotinas -> Hoje -> Landing
     await triggerBack();
     expect(window.location.pathname).toBe('/app/rotinas');
     expect(screen.getByRole('heading', { name: 'Rotinas' })).toBeInTheDocument();
