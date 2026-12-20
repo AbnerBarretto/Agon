@@ -104,38 +104,31 @@ describe('App full History API (pushState + popstate) navigation', () => {
     expect(screen.getByText(/Treine com Foco\./i)).toBeInTheDocument();
   });
 
-  it('closes profile menu on Browser Back, and navigates cleanly via Meu perfil', async () => {
+  it('navigates directly to Profile on User icon click, swaps to Settings gear, and switches language via dropdown', async () => {
     window.history.replaceState(null, '', '/app');
     render(<App />);
 
     expect(screen.getByText('Olá, Abner')).toBeInTheDocument();
 
-    // Open profile menu -> Back closes menu without leaving Hoje
-    fireEvent.click(screen.getByRole('button', { name: /Abrir menu do perfil/i }));
-    expect(screen.getByRole('button', { name: /Meu perfil/i })).toBeInTheDocument();
-
-    await triggerBack();
-    expect(screen.queryByRole('button', { name: /Meu perfil/i })).not.toBeInTheDocument();
-    expect(window.location.pathname).toBe('/app');
-
-    // Open profile menu -> click "Meu perfil" -> lands on /app/evolucao, Back returns to /app
-    fireEvent.click(screen.getByRole('button', { name: /Abrir menu do perfil/i }));
+    // Clicking Profile icon redirects immediately to /app/evolucao (no intermediate menu)
     fireEvent.click(screen.getByRole('button', { name: /Meu perfil/i }));
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 25));
-    });
-
     expect(window.location.pathname).toBe('/app/evolucao');
     expect(screen.getByRole('heading', { name: 'Evolução' })).toBeInTheDocument();
 
+    // Topbar now shows Settings gear instead of Profile icon
+    const settingsBtn = screen.getByRole('button', { name: /Configurações/i });
+    fireEvent.click(settingsBtn);
+
+    // Language dropdown inside Settings: click current language -> dropbar opens -> pick English (US)
+    fireEvent.click(screen.getByRole('button', { name: /Idioma: Português \(BR\)/i }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /English \(US\)/i }));
+    expect(screen.getByRole('heading', { name: 'Progress' })).toBeInTheDocument();
+
+    // Browser Back closes Settings modal first, then returns to /app (Today)
+    await triggerBack();
+    expect(window.location.pathname).toBe('/app/evolucao');
     await triggerBack();
     expect(window.location.pathname).toBe('/app');
-    expect(screen.getByText('Olá, Abner')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Meu perfil/i })).not.toBeInTheDocument();
-
-    // Switch language to EN-US from profile menu -> translates bottom nav and greeting
-    fireEvent.click(screen.getByRole('button', { name: /Abrir menu do perfil/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'EN-US' }));
     expect(screen.getByText('Hey, Abner')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Routines' })).toBeInTheDocument();
