@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import 'fake-indexeddb/auto';
 import { beforeEach, vi } from 'vitest';
+import { agonHistory } from '../utils/historyStack';
 
 vi.mock('canvas-confetti', () => ({
   default: vi.fn()
@@ -25,5 +26,6 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
 
 beforeEach(() => {
   localStorage.clear();
+  agonHistory.resetForTests();
   vi.restoreAllMocks();
 });
