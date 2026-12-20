@@ -6,6 +6,7 @@ import { RoutineEditorPage } from '../components/RoutineEditorPage';
 import { ExerciseMuscleModal } from '../components/ExerciseMuscleModal';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
 import { useHistoryLayer } from '../utils/historyStack';
+import { useI18n } from '../i18n';
 import { 
   Plus, 
   Play, 
@@ -46,6 +47,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
   onRoutineUpdated,
   onStartRoutineDay 
 }) => {
+  const { t, getCatalogName } = useI18n();
   const [routines, setRoutines] = useState<Routine[]>(() => AgonStorageService.getRoutines());
   const allExercises = AgonStorageService.getAllExercises();
 
@@ -68,8 +70,8 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
   };
 
   const getMuscleDescription = (def?: ExerciseDefinition): string => {
-    if (!def) return 'Musculatura geral';
-    const primary = def.primaryMuscles.map(m => MUSCLE_NAMES[m] || m);
+    if (!def) return t('common.muscles.general');
+    const primary = def.primaryMuscles.map(m => t(`common.muscles.${m}` as const) || MUSCLE_NAMES[m] || m);
     return primary.slice(0, 2).join(' • ');
   };
 
@@ -103,9 +105,9 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
       setModalConfig({
         isOpen: true,
         type: 'warning',
-        title: 'Mantenha ao menos uma rotina',
-        message: 'Crie outra ficha antes de remover a única rotina ativa.',
-        confirmText: 'Entendi'
+        title: t('routines.keepOneTitle'),
+        message: t('routines.keepOneMsg'),
+        confirmText: t('common.actions.gotIt')
       });
       return;
     }
@@ -113,10 +115,10 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
     setModalConfig({
       isOpen: true,
       type: 'danger',
-      title: 'Excluir rotina?',
-      message: `A ficha "${name}" e seus dias configurados serão removidos.`,
-      confirmText: 'Excluir rotina',
-      cancelText: 'Cancelar',
+      title: t('routines.deleteConfirmTitle'),
+      message: t('routines.deleteConfirmMsg', { name }),
+      confirmText: t('routines.deleteConfirmBtn'),
+      cancelText: t('common.actions.cancel'),
       onConfirm: () => {
         AgonStorageService.deleteRoutine(routineId);
         const updated = AgonStorageService.getRoutines();
@@ -173,8 +175,8 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
       <section>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
           <div>
-            <h1 className="page-title">Rotinas</h1>
-            <p className="page-subtitle">Organize suas fichas e divisões de treino</p>
+            <h1 className="page-title">{t('routines.title')}</h1>
+            <p className="page-subtitle">{t('routines.subtitle')}</p>
           </div>
           <button
             type="button"
@@ -183,7 +185,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
             style={{ width: 'auto', padding: '10px 14px', fontSize: '0.82rem' }}
           >
             <Download size={15} />
-            <span>Modelos</span>
+            <span>{t('routines.templatesBtn')}</span>
           </button>
         </div>
 
@@ -193,14 +195,14 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
           className="btn-primary"
         >
           <Plus size={18} strokeWidth={2.5} />
-          <span>Nova rotina personalizada</span>
+          <span>{t('routines.newRoutineBtn')}</span>
         </button>
       </section>
 
       {/* 2. Lista de Fichas Salvas */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <span className="section-label" style={{ marginBottom: '0' }}>
-          Suas fichas ({routines.length})
+          {t('routines.yourRoutines', { count: routines.length })}
         </span>
 
         {routines.map((routine) => {
@@ -227,17 +229,17 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
                     <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      {routine.name}
+                      {getCatalogName(routine.id, routine.name)}
                     </h3>
                     {isActive && (
                       <span className="badge badge-active" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>
-                        Ativa
+                        {t('routines.activeBadge')}
                       </span>
                     )}
                   </div>
 
                   <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    {routine.days.length} {routine.days.length === 1 ? 'dia' : 'dias'} • {totalExercises} exercícios
+                    {routine.days.length} {routine.days.length === 1 ? t('routines.daySingular') : t('routines.dayPlural')} • {t('routines.exercisesCount', { count: totalExercises })}
                   </span>
                 </div>
 
@@ -245,7 +247,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                   type="button"
                   onClick={() => handlePlayRoutine(routine)}
                   className="btn-play-minimal"
-                  title="Usar e iniciar esta rotina"
+                  title={t('routines.startRoutineTitle')}
                 >
                   <Play size={16} fill="currentColor" style={{ marginLeft: '2px' }} />
                 </button>
@@ -267,7 +269,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                     style={{ fontSize: '0.8rem', padding: '6px 10px' }}
                   >
                     <Edit3 size={14} />
-                    <span>Editar</span>
+                    <span>{t('common.actions.edit')}</span>
                   </button>
 
                   {!isActive && (
@@ -278,16 +280,16 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                       style={{ fontSize: '0.8rem', padding: '6px 10px' }}
                     >
                       <Check size={14} />
-                      <span>Definir como ativa</span>
+                      <span>{t('routines.setActiveBtn')}</span>
                     </button>
                   )}
 
                   <button
                     type="button"
-                    onClick={() => handleDeleteRoutine(routine.id, routine.name)}
+                    onClick={() => handleDeleteRoutine(routine.id, getCatalogName(routine.id, routine.name))}
                     className="btn-ghost"
                     style={{ fontSize: '0.8rem', padding: '6px 10px', color: 'var(--text-muted)' }}
-                    title="Excluir rotina"
+                    title={t('routines.deleteRoutineTitle')}
                   >
                     <Trash2 size={14} />
                   </button>
@@ -299,7 +301,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                   className="btn-ghost"
                   style={{ fontSize: '0.8rem', padding: '6px 8px' }}
                 >
-                  <span>{isExpanded ? 'Ocultar' : 'Ver dias'}</span>
+                  <span>{isExpanded ? t('routines.hideDays') : t('routines.showDays')}</span>
                   {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </button>
               </div>
@@ -318,10 +320,10 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                         <strong style={{ fontFamily: 'var(--font-display)', fontSize: '0.95rem', fontWeight: 700 }}>
-                          {dIdx + 1}. {day.name.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || day.name}
+                          {dIdx + 1}. {getCatalogName(day.id, day.name.replace(/^Treino\s+[A-Za-z0-9]+\s*[-:]\s*/i, '').trim() || day.name)}
                         </strong>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {day.exercises.length} ex
+                          {t('routines.exercisesShort', { count: day.exercises.length })}
                         </span>
                       </div>
 
@@ -344,7 +346,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                             >
                               <div style={{ minWidth: 0, flex: 1 }}>
                                 <span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'block' }}>
-                                  {def?.name || exCfg.exerciseId}
+                                  {def ? getCatalogName(def.id, def.name) : exCfg.exerciseId}
                                 </span>
                                 <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                                   {getMuscleDescription(def)}
@@ -373,10 +375,10 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem', fontWeight: 800 }}>
-                  Modelos de treino
+                  {t('routines.templatesModalTitle')}
                 </h3>
                 <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                  Adicione uma ficha pronta e personalize como quiser
+                  {t('routines.templatesModalSubtitle')}
                 </p>
               </div>
               <button onClick={() => setIsImportModalOpen(false)} className="icon-btn" style={{ width: '34px', height: '34px' }}>
@@ -388,7 +390,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
               {PRELOADED_ROUTINE_TEMPLATES.map((tpl) => (
                 <div key={tpl.id} className="surface-block" style={{ padding: '16px' }}>
                   <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 800, marginBottom: '4px' }}>
-                    {tpl.name}
+                    {getCatalogName(tpl.id, tpl.name)}
                   </h4>
                   {tpl.description && (
                     <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>
@@ -397,7 +399,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                      {tpl.days.length} dias de treino
+                      {t('routines.templateDaysCount', { count: tpl.days.length })}
                     </span>
                     <button
                       type="button"
@@ -405,7 +407,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                       className="btn-primary"
                       style={{ width: 'auto', padding: '8px 16px', fontSize: '0.82rem', borderRadius: '10px' }}
                     >
-                      Usar modelo
+                      {t('routines.useTemplateBtn')}
                     </button>
                   </div>
                 </div>

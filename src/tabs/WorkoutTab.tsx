@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import type { Routine, RoutineDay, WorkoutSession, UserProfile } from '../types';
-import { AgonStorageService, formatRelativeDate } from '../services/storage';
+import { AgonStorageService } from '../services/storage';
 import { ActiveWorkoutView } from '../components/ActiveWorkoutView';
 import { AgonConfirmModal } from '../components/AgonConfirmModal';
 import { Play, Plus, ArrowUpRight, Check } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 interface WorkoutTabProps {
   currentUser: UserProfile;
@@ -16,10 +17,11 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
   onWorkoutCompleted, 
   onNavigateToRoutines 
 }) => {
+  const { lang, t, formatRelDate, formatNumber, getCatalogName } = useI18n();
   const activeRoutine: Routine | undefined = AgonStorageService.getActiveRoutine();
   const sessions = AgonStorageService.getWorkoutSessions();
   const volumeMetrics = AgonStorageService.getVolumeMetrics();
-  const streakStatus = AgonStorageService.getStreakStatus();
+  const streakStatus = AgonStorageService.getStreakStatus(lang);
 
   const now = new Date();
   const startOfWeek = new Date(now);
@@ -39,7 +41,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
     : `${weeklyMins}m`;
 
   const weeklyCargas = volumeMetrics.weeklyVolumeKg > 0 
-    ? `${volumeMetrics.weeklyVolumeKg.toLocaleString('pt-BR')} kg`
+    ? `${formatNumber(volumeMetrics.weeklyVolumeKg)} kg`
     : '0 kg';
 
   const [activeDay, setActiveDay] = useState<RoutineDay | null>(null);
@@ -88,12 +90,15 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '20px' }}>
           <div>
             <h1 className="page-title">
-              Olá, {currentUser.name.split(' ')[0]}
+              {t('workout.greeting', { name: currentUser.name.split(' ')[0] })}
             </h1>
             <p className="page-subtitle">
               {streakStatus.currentStreakDays > 0
-                ? `${streakStatus.currentStreakDays} ${streakStatus.currentStreakDays === 1 ? 'dia' : 'dias'} de sequência ativa`
-                : 'Pronto para o treino de hoje'}
+                ? t('workout.streakActive', {
+                    count: streakStatus.currentStreakDays,
+                    unit: streakStatus.currentStreakDays === 1 ? t('workout.daySingular') : t('workout.dayPlural')
+                  })
+                : t('workout.readyForToday')}
             </p>
           </div>
           {activeRoutine && (
@@ -102,7 +107,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               className="btn-ghost"
               style={{ fontSize: '0.8rem', padding: '6px 10px' }}
             >
-              <span>{activeRoutine.name}</span>
+              <span>{getCatalogName(activeRoutine.id, activeRoutine.name)}</span>
               <ArrowUpRight size={14} />
             </button>
           )}
@@ -175,7 +180,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         }}>
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
-              Treinos
+              {t('workout.metrics.workouts')}
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {weeklyWorkoutsCount}
@@ -184,7 +189,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
 
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
-              Tempo
+              {t('workout.metrics.time')}
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {formattedWeeklyTime}
@@ -193,7 +198,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
 
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
-              Volume
+              {t('workout.metrics.volume')}
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {weeklyCargas}
@@ -205,7 +210,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
       {/* 2. Destaque: Próximo Treino Sugerido */}
       {suggestedDay ? (
         <section>
-          <span className="section-label">Próximo treino sugerido</span>
+          <span className="section-label">{t('workout.suggestedLabel')}</span>
           <div
             onClick={() => setPendingDayToStart(suggestedDay)}
             style={{
@@ -223,10 +228,10 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
               <div>
                 <span style={{ fontSize: '0.76rem', opacity: 0.7, fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                  Dia {suggestedIdx + 1} • {suggestedDay.exercises.length} exercícios
+                  {t('workout.dayExercises', { num: suggestedIdx + 1, count: suggestedDay.exercises.length })}
                 </span>
                 <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.45rem', fontWeight: 800, letterSpacing: '-0.3px', lineHeight: 1.2 }}>
-                  {cleanDayName(suggestedDay.name)}
+                  {getCatalogName(suggestedDay.id, cleanDayName(suggestedDay.name))}
                 </h2>
               </div>
               <div style={{
@@ -246,20 +251,20 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem', opacity: 0.8 }}>
               <span>
-                {formatRelativeDate(AgonStorageService.getLastDaySession(suggestedDay.id, suggestedDay.name)?.date)}
+                {formatRelDate(AgonStorageService.getLastDaySession(suggestedDay.id, suggestedDay.name)?.date)}
               </span>
-              <span style={{ fontWeight: 600 }}>Toque para iniciar →</span>
+              <span style={{ fontWeight: 600 }}>{t('workout.tapToStart')}</span>
             </div>
           </div>
         </section>
       ) : (
         <section className="surface-block" style={{ textAlign: 'center', padding: '32px 20px' }}>
           <p style={{ color: 'var(--text-secondary)', marginBottom: '16px', fontSize: '0.92rem' }}>
-            Você ainda não tem dias configurados na sua rotina ativa.
+            {t('workout.emptyRoutineTitle')}
           </p>
           <button onClick={onNavigateToRoutines} className="btn-primary">
             <Plus size={18} />
-            <span>Criar primeira rotina</span>
+            <span>{t('workout.createFirstRoutine')}</span>
           </button>
         </section>
       )}
@@ -269,10 +274,10 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         <section>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <span className="section-label" style={{ margin: 0 }}>
-              Todos os treinos da ficha ({routineDays.length})
+              {t('workout.allRoutineWorkouts', { count: routineDays.length })}
             </span>
             <button onClick={onNavigateToRoutines} className="btn-ghost" style={{ fontSize: '0.8rem', padding: '4px 8px' }}>
-              Editar ficha
+              {t('workout.editRoutineLink')}
             </button>
           </div>
 
@@ -283,6 +288,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               const lastDurationMins = lastSession
                 ? Math.max(1, Math.round(lastSession.durationSeconds / 60))
                 : null;
+              const displayDayName = getCatalogName(dayItem.id, cleanDayName(dayItem.name));
 
               return (
                 <div
@@ -305,15 +311,15 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                         overflow: 'hidden',
                         textOverflow: 'ellipsis'
                       }}>
-                        {cleanDayName(dayItem.name)}
+                        {displayDayName}
                       </h4>
                     </div>
 
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      {exerciseCount} {exerciseCount === 1 ? 'exercício' : 'exercícios'}
+                      {exerciseCount} {exerciseCount === 1 ? t('workout.exerciseSingular') : t('workout.exercisePlural')}
                       {' • '}
-                      {formatRelativeDate(lastSession?.date)}
-                      {lastDurationMins ? ` (${lastDurationMins} min)` : ''}
+                      {formatRelDate(lastSession?.date)}
+                      {lastDurationMins ? ` (${lastDurationMins} ${t('workout.active.minutesShort')})` : ''}
                     </span>
                   </div>
 
@@ -324,8 +330,8 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                       setPendingDayToStart(dayItem);
                     }}
                     className="icon-btn"
-                    title="Iniciar treino"
-                    aria-label={`Iniciar ${cleanDayName(dayItem.name)}`}
+                    title={t('workout.startWorkoutTitle')}
+                    aria-label={t('workout.startWorkoutAria', { name: displayDayName })}
                   >
                     <Play size={15} fill="currentColor" style={{ marginLeft: '2px' }} />
                   </button>
@@ -340,12 +346,22 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
         modal={{
           isOpen: !!pendingDayToStart,
           type: 'info',
-          title: pendingDayToStart ? `Iniciar ${cleanDayName(pendingDayToStart.name)}?` : '',
-          message: pendingDayToStart
-            ? `${pendingDayToStart.exercises.length} ${pendingDayToStart.exercises.length === 1 ? 'exercício configurado' : 'exercícios configurados'}. Ao continuar, o cronômetro do treino começará a contar.`
+          title: pendingDayToStart
+            ? t('workout.confirmStartTitle', {
+                name: getCatalogName(pendingDayToStart.id, cleanDayName(pendingDayToStart.name))
+              })
             : '',
-          confirmText: 'Continuar',
-          cancelText: 'Cancelar',
+          message: pendingDayToStart
+            ? t('workout.confirmStartMsg', {
+                count: pendingDayToStart.exercises.length,
+                exLabel:
+                  pendingDayToStart.exercises.length === 1
+                    ? t('workout.configuredSingular')
+                    : t('workout.configuredPlural')
+              })
+            : '',
+          confirmText: t('common.actions.continue'),
+          cancelText: t('common.actions.cancel'),
           onConfirm: () => {
             if (pendingDayToStart) {
               setActiveDay(pendingDayToStart);

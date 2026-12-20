@@ -15,6 +15,7 @@ import {
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
 import { useHistoryLayer } from '../utils/historyStack';
 import { exportTextFile } from '../utils/nativeBridge';
+import { useI18n } from '../i18n';
 
 interface ProgressTabProps {
   currentUser: UserProfile;
@@ -27,8 +28,9 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   onLogout,
   onDataChanged
 }) => {
+  const { lang, setLang, t, formatNumber } = useI18n();
   const volumeMetrics = AgonStorageService.getVolumeMetrics();
-  const streakStatus = AgonStorageService.getStreakStatus();
+  const streakStatus = AgonStorageService.getStreakStatus(lang);
   const sessions = AgonStorageService.getWorkoutSessions();
 
   const [chartView, setChartView] = useState<'daily' | 'weekly' | 'monthly'>('daily');
@@ -83,25 +85,35 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
       if (isCsv || (!trimmed.startsWith('{') && !trimmed.startsWith('['))) {
         const result = AgonStorageService.importDataCSV(content);
         if (result.ok) {
+          const formatLabel = result.format === 'hevy' ? 'Hevy' : 'Agon';
           setModalConfig({
             isOpen: true,
             type: result.emptyFile ? 'info' : 'success',
-            title: result.emptyFile ? 'Planilha sem treinos' : 'Dados importados',
+            title: result.emptyFile
+              ? t('common.sharedImport.emptyTitle')
+              : t('common.sharedImport.importedTitle'),
             message: result.emptyFile
-              ? `A planilha (${result.format === 'hevy' ? 'Hevy' : 'Agon'}) foi reconhecida, mas ainda não possui nenhum treino registrado.`
+              ? t('common.sharedImport.emptyMsg', { format: formatLabel })
               : result.importedCount > 0
-                ? `${result.importedCount} ${result.importedCount === 1 ? 'sessão importada' : 'sessões importadas'} da planilha (${result.format === 'hevy' ? 'Hevy' : 'Agon'}).`
-                : 'Todas as sessões da planilha já estavam registradas no seu histórico.',
-            confirmText: 'Continuar'
+                ? t('common.sharedImport.importedMsg', {
+                    count: result.importedCount,
+                    label:
+                      result.importedCount === 1
+                        ? t('common.sharedImport.sessionSingular')
+                        : t('common.sharedImport.sessionPlural'),
+                    format: formatLabel
+                  })
+                : t('common.sharedImport.alreadyImportedMsg'),
+            confirmText: t('common.actions.continue')
           });
           if (!result.emptyFile) onDataChanged();
         } else {
           setModalConfig({
             isOpen: true,
             type: 'danger',
-            title: 'Planilha inválida',
-            message: 'Use uma planilha CSV exportada do Hevy ou do Agon.',
-            confirmText: 'Entendi'
+            title: t('common.sharedImport.invalidCsvTitle'),
+            message: t('body.progress.importInvalidCsvMsg'),
+            confirmText: t('common.actions.gotIt')
           });
         }
         return;
@@ -112,18 +124,18 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         setModalConfig({
           isOpen: true,
           type: 'success',
-          title: 'Dados restaurados',
-          message: 'Suas rotinas, histórico e registros foram importados para o banco de dados.',
-          confirmText: 'Continuar'
+          title: t('common.sharedImport.restoredTitle'),
+          message: t('body.progress.importRestoredMsg'),
+          confirmText: t('common.actions.continue')
         });
         onDataChanged();
       } else {
         setModalConfig({
           isOpen: true,
           type: 'danger',
-          title: 'Arquivo inválido',
-          message: 'Não foi possível ler o arquivo selecionado.',
-          confirmText: 'Entendi'
+          title: t('common.sharedImport.invalidJsonTitle'),
+          message: t('body.progress.importInvalidJsonMsg'),
+          confirmText: t('common.actions.gotIt')
         });
       }
     };
@@ -153,9 +165,9 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
       {/* 1. Cabeçalho & Resumo Geral de Volume */}
       <section>
-        <h1 className="page-title">Evolução</h1>
+        <h1 className="page-title">{t('body.progress.title')}</h1>
         <p className="page-subtitle" style={{ marginBottom: '20px' }}>
-          Histórico de cargas, consistência e configurações da conta
+          {t('body.progress.subtitle')}
         </p>
 
         <div style={{
@@ -167,28 +179,28 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         }}>
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
-              Sequência
+              {t('body.progress.streakLabel')}
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
-              {streakStatus.currentStreakDays} {streakStatus.currentStreakDays === 1 ? 'dia' : 'dias'}
+              {streakStatus.currentStreakDays} {streakStatus.currentStreakDays === 1 ? t('workout.daySingular') : t('workout.dayPlural')}
             </span>
           </div>
 
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
-              Semana
+              {t('body.progress.weekLabel')}
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
-              {volumeMetrics.weeklyVolumeKg.toLocaleString('pt-BR')} kg
+              {formatNumber(volumeMetrics.weeklyVolumeKg)} kg
             </span>
           </div>
 
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
-              Mês
+              {t('body.progress.monthLabel')}
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
-              {volumeMetrics.monthlyVolumeKg.toLocaleString('pt-BR')} kg
+              {formatNumber(volumeMetrics.monthlyVolumeKg)} kg
             </span>
           </div>
         </div>
@@ -199,10 +211,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '8px' }}>
           <div>
             <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 800 }}>
-              Volume movimentado
+              {t('body.progress.volumeMoved')}
             </h3>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-              Total acumulado: {volumeMetrics.totalAllTimeVolumeKg.toLocaleString('pt-BR')} kg
+              {t('body.progress.allTimeTotal', { volume: formatNumber(volumeMetrics.totalAllTimeVolumeKg) })}
             </span>
           </div>
 
@@ -214,7 +226,11 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 onClick={() => setChartView(v)}
                 className={`segmented-item ${chartView === v ? 'active' : ''}`}
               >
-                {v === 'daily' ? '7 dias' : v === 'weekly' ? 'Semanas' : 'Meses'}
+                {v === 'daily'
+                  ? t('body.progress.chart7Days')
+                  : v === 'weekly'
+                    ? t('body.progress.chartWeeks')
+                    : t('body.progress.chartMonths')}
               </button>
             ))}
           </div>
@@ -261,13 +277,13 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
       {/* 3. Histórico Real de Sessões */}
       <section>
         <span className="section-label">
-          Histórico de sessões ({sessions.length})
+          {t('body.progress.sessionHistory', { count: sessions.length })}
         </span>
 
         {sessions.length === 0 ? (
           <div className="surface-block" style={{ textAlign: 'center', padding: '28px 20px' }}>
             <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-              Suas sessões finalizadas aparecerão aqui com todas as cargas e séries registradas.
+              {t('body.progress.emptyHistory')}
             </p>
           </div>
         ) : (
@@ -297,7 +313,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem' }}>
-                        {s.totalVolumeKg.toLocaleString('pt-BR')} kg
+                        {formatNumber(s.totalVolumeKg)} kg
                       </span>
                       {isExpanded ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
                     </div>
@@ -319,7 +335,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                       })}
                       {s.notes && (
                         <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px', paddingTop: '8px', borderTop: '1px solid var(--divider)' }}>
-                          Nota: {s.notes}
+                          {t('body.progress.notePrefix', { note: s.notes })}
                         </p>
                       )}
                     </div>
@@ -331,22 +347,52 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         )}
       </section>
 
-      {/* 4. Backup & Conta */}
+      {/* 4. Preferências (Idioma) */}
+      <section className="surface-block" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <div>
+          <span className="section-label" style={{ marginBottom: '4px' }}>
+            {t('body.progress.preferencesSection')}
+          </span>
+          <strong style={{ fontSize: '0.95rem', display: 'block' }}>{t('body.progress.languageTitle')}</strong>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+            {t('body.progress.languageDesc')}
+          </span>
+        </div>
+
+        <div className="segmented-control" style={{ backgroundColor: 'var(--bg-primary)' }} role="group" aria-label={t('body.progress.languageTitle')}>
+          <button
+            type="button"
+            onClick={() => setLang('pt-BR')}
+            className={`segmented-item ${lang === 'pt-BR' ? 'active' : ''}`}
+          >
+            Português (BR)
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang('en-US')}
+            className={`segmented-item ${lang === 'en-US' ? 'active' : ''}`}
+          >
+            English (US)
+          </button>
+        </div>
+      </section>
+
+      {/* 5. Backup & Conta */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <span className="section-label" style={{ marginBottom: 0 }}>
-          Dados e conta
+          {t('body.progress.dataAndAccount')}
         </span>
 
         {/* Exportar / Importar Backup e Planilha (Hevy / Agon) */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
           <button type="button" onClick={() => setIsExportModalOpen(true)} className="btn-secondary">
             <Download size={16} />
-            <span>Exportar dados</span>
+            <span>{t('body.progress.exportBtn')}</span>
           </button>
 
           <label className="btn-secondary" style={{ cursor: 'pointer' }}>
             <Upload size={16} />
-            <span>Importar dados</span>
+            <span>{t('body.progress.importBtn')}</span>
             <input type="file" accept=".json,.csv,text/csv,application/json" onChange={handleImportBackup} style={{ display: 'none' }} />
           </label>
         </div>
@@ -378,7 +424,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
               style={{ color: 'var(--accent-crimson)' }}
             >
               <LogOut size={16} />
-              <span>Sair da conta</span>
+              <span>{t('body.progress.signOutBtn')}</span>
             </button>
           </div>
 
@@ -388,11 +434,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
               setModalConfig({
                 isOpen: true,
                 type: 'danger',
-                title: 'Excluir conta permanentemente?',
-                message:
-                  'Esta ação apagará seu perfil, rotinas, histórico de treinos e registros na nuvem e neste dispositivo. Não poderá ser desfeita.',
-                confirmText: 'Sim, excluir minha conta',
-                cancelText: 'Cancelar',
+                title: t('body.progress.deleteAccountTitle'),
+                message: t('body.progress.deleteAccountMsg'),
+                confirmText: t('body.progress.deleteAccountConfirm'),
+                cancelText: t('common.actions.cancel'),
                 onConfirm: () => {
                   void AgonStorageService.deleteCurrentAccountAsync().then(() => {
                     onLogout();
@@ -408,7 +453,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             }}
           >
             <Trash2 size={15} />
-            <span>Excluir minha conta</span>
+            <span>{t('body.progress.deleteAccountBtn')}</span>
           </button>
         </div>
       </section>
@@ -423,10 +468,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px' }}>
               <div>
                 <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800 }}>
-                  Exportar dados
+                  {t('body.progress.exportModalTitle')}
                 </h3>
                 <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                  Escolha o formato de exportação
+                  {t('body.progress.exportModalSubtitle')}
                 </p>
               </div>
               <button
@@ -434,7 +479,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 onClick={() => setIsExportModalOpen(false)}
                 className="icon-btn"
                 style={{ width: '34px', height: '34px' }}
-                aria-label="Fechar opções de exportação"
+                aria-label={t('body.progress.exportModalCloseAria')}
               >
                 <X size={18} />
               </button>
@@ -450,10 +495,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 <FileSpreadsheet size={20} color="#6366f1" />
                 <div>
                   <strong style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: '0.95rem' }}>
-                    Planilha Hevy (.csv)
+                    {t('body.progress.exportHevyTitle')}
                   </strong>
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    Formato padrão compatível com Hevy, Excel e Sheets
+                    {t('body.progress.exportHevyDesc')}
                   </span>
                 </div>
               </button>
@@ -467,10 +512,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 <FileSpreadsheet size={20} />
                 <div>
                   <strong style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: '0.95rem' }}>
-                    Planilha Agon (.csv)
+                    {t('body.progress.exportAgonTitle')}
                   </strong>
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    Tabela completa de séries e cargas em português
+                    {t('body.progress.exportAgonDesc')}
                   </span>
                 </div>
               </button>
@@ -484,10 +529,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 <FileJson size={20} />
                 <div>
                   <strong style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: '0.95rem' }}>
-                    Backup completo (.json)
+                    {t('body.progress.exportJsonTitle')}
                   </strong>
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    Restaura perfil, rotinas, sessões e pesagens
+                    {t('body.progress.exportJsonDesc')}
                   </span>
                 </div>
               </button>

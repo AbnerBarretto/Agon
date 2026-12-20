@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BodyChart, ViewSide, type BodyState, type MuscleId } from 'body-muscles';
 import type { MuscleGroup, MuscleFatigueVolume } from '../types';
-import { formatRelativeDate } from '../services/storage';
+import { useI18n } from '../i18n';
 
 interface MuscleMap2DProps {
   fatigueData: Record<MuscleGroup, MuscleFatigueVolume>;
@@ -55,6 +55,7 @@ for (const [group, ids] of Object.entries(AGON_TO_BODY_MUSCLES)) {
 }
 
 export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData }) => {
+  const { t, formatRelDate, formatNumber } = useI18n();
   const [activeView, setActiveView] = useState<'anterior' | 'posterior'>('anterior');
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup>('chest');
 
@@ -115,6 +116,7 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData }) => {
 
   const selectedData = fatigueData[selectedMuscle];
   const selectedInfo = MUSCLE_LABELS[selectedMuscle];
+  const getMuscleLabel = (group: MuscleGroup) => t(`common.muscles.${group}` as const);
 
   // Ordenar grupos musculares por séries realizadas (maior para menor)
   const sortedMuscles = (Object.entries(fatigueData) as Array<[MuscleGroup, MuscleFatigueVolume]>)
@@ -131,19 +133,19 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData }) => {
               onClick={() => setActiveView('anterior')}
               className={`segmented-item ${activeView === 'anterior' ? 'active' : ''}`}
             >
-              Frente
+              {t('body.map.anterior')}
             </button>
             <button
               type="button"
               onClick={() => setActiveView('posterior')}
               className={`segmented-item ${activeView === 'posterior' ? 'active' : ''}`}
             >
-              Costas
+              {t('body.map.posterior')}
             </button>
           </div>
 
           <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-            Toque em um músculo
+            {t('body.map.tapHint')}
           </span>
         </div>
 
@@ -165,19 +167,19 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData }) => {
                 {selectedInfo.region}
               </span>
               <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: 800 }}>
-                {selectedInfo.name}
+                {getMuscleLabel(selectedMuscle)}
               </h4>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                {formatRelativeDate(selectedData.lastTrainedDate)}
+                {formatRelDate(selectedData.lastTrainedDate)}
               </span>
             </div>
 
             <div style={{ textAlign: 'right' }}>
               <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800, display: 'block' }}>
-                {selectedData.totalSets} séries
+                {selectedData.totalSets} {selectedData.totalSets === 1 ? t('body.map.setSingular') : t('body.map.setPlural')}
               </span>
               <span className="tabular-nums" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                {selectedData.totalVolumeKg.toLocaleString('pt-BR')} kg
+                {formatNumber(selectedData.totalVolumeKg)} kg
               </span>
             </div>
           </div>
@@ -186,10 +188,9 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData }) => {
 
       {/* Lista de Todos os Grupos Musculares */}
       <section>
-        <span className="section-label">Volume por grupo muscular</span>
+        <span className="section-label">{t('body.map.title')}</span>
         <div className="clean-list">
           {sortedMuscles.map(([key, data]) => {
-            const info = MUSCLE_LABELS[key];
             const isSelected = selectedMuscle === key;
             return (
               <div
@@ -214,20 +215,20 @@ export const MuscleMap2D: React.FC<MuscleMap2DProps> = ({ fatigueData }) => {
                     color: 'var(--text-primary)',
                     display: 'block'
                   }}>
-                    {info.name}
+                    {getMuscleLabel(key)}
                   </strong>
                   <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                    {formatRelativeDate(data.lastTrainedDate)}
+                    {formatRelDate(data.lastTrainedDate)}
                   </span>
                 </div>
 
                 <div style={{ textAlign: 'right' }} className="tabular-nums">
                   <strong style={{ fontSize: '0.92rem', display: 'block' }}>
-                    {data.totalSets} {data.totalSets === 1 ? 'série' : 'séries'}
+                    {data.totalSets} {data.totalSets === 1 ? t('body.map.setSingular') : t('body.map.setPlural')}
                   </strong>
                   {data.totalVolumeKg > 0 && (
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                      {data.totalVolumeKg.toLocaleString('pt-BR')} kg
+                      {formatNumber(data.totalVolumeKg)} kg
                     </span>
                   )}
                 </div>

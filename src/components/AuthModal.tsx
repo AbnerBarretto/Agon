@@ -4,12 +4,14 @@ import type { UserProfile } from '../types';
 import { ArrowRight } from 'lucide-react';
 import logoLight from '../assets/logo-light.png';
 import logoDark from '../assets/logo-dark.png';
+import { useI18n } from '../i18n';
 
 interface AuthModalProps {
   onSuccess: (user: UserProfile) => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
+  const { t } = useI18n();
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -23,7 +25,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
     setError(null);
 
     if (!email || !password) {
-      setError('Preencha seu e-mail e sua senha para continuar.');
+      setError(t('public.auth.fillEmailPassword'));
       return;
     }
 
@@ -31,7 +33,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
     try {
       if (isRegister) {
         if (!name.trim()) {
-          setError('Digite seu nome para identificar seus treinos.');
+          setError(t('public.auth.fillName'));
           setIsLoading(false);
           return;
         }
@@ -70,12 +72,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
           style={{ width: '56px', height: '56px', borderRadius: '14px', objectFit: 'cover', marginBottom: '18px' }}
         />
         <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.6px', color: 'var(--text-primary)' }}>
-          {isRegister ? 'Crie sua conta no Agon' : 'Bem-vindo ao Agon'}
+          {isRegister ? t('public.auth.registerTab') : 'Agon'}
         </h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', marginTop: '6px' }}>
-          {isRegister
-            ? 'Seus treinos, cargas e evolução salvos com simplicidade.'
-            : 'Acesse seus treinos e continue de onde parou.'}
+          {t('public.auth.subtitle')}
         </p>
       </div>
 
@@ -87,7 +87,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
           className={`segmented-item ${!isRegister ? 'active' : ''}`}
           style={{ padding: '10px' }}
         >
-          Entrar
+          {t('public.auth.loginTab')}
         </button>
         <button
           type="button"
@@ -95,7 +95,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
           className={`segmented-item ${isRegister ? 'active' : ''}`}
           style={{ padding: '10px' }}
         >
-          Criar conta
+          {t('public.auth.registerTab')}
         </button>
       </div>
 
@@ -117,11 +117,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
         {isRegister && (
           <div>
             <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Como quer ser chamado?
+              {t('public.auth.nameLabel')}
             </label>
             <input
               type="text"
-              placeholder="Ex: Lucas"
+              placeholder={t('public.auth.namePlaceholder')}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="agon-input"
@@ -131,11 +131,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
 
         <div>
           <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-            E-mail
+            {t('public.auth.emailLabel')}
           </label>
           <input
             type="email"
-            placeholder="seu@email.com"
+            placeholder={t('public.auth.emailPlaceholder')}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="agon-input"
@@ -144,11 +144,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
 
         <div>
           <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-            Senha
+            {t('public.auth.passwordLabel')}
           </label>
           <input
             type="password"
-            placeholder="••••••••"
+            placeholder={t('public.auth.passwordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="agon-input"
@@ -156,7 +156,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
         </div>
 
         <button type="submit" disabled={isLoading} className="btn-primary" style={{ marginTop: '10px', opacity: isLoading ? 0.7 : 1 }}>
-          <span>{isLoading ? 'Entrando...' : isRegister ? 'Criar conta e começar' : 'Entrar no Agon'}</span>
+          <span>{isRegister ? t('public.auth.registerSubmit') : t('public.auth.loginSubmit')}</span>
           <ArrowRight size={18} />
         </button>
       </form>

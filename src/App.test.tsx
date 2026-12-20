@@ -132,5 +132,13 @@ describe('App full History API (pushState + popstate) navigation', () => {
     expect(window.location.pathname).toBe('/app');
     expect(screen.getByText('Olá, Abner')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Meu perfil/i })).not.toBeInTheDocument();
+
+    // Switch language to EN-US from profile menu -> translates bottom nav and greeting
+    fireEvent.click(screen.getByRole('button', { name: /Abrir menu do perfil/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'EN-US' }));
+    expect(screen.getByText('Hey, Abner')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Routines' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Body' })).toBeInTheDocument();
   });
 });
