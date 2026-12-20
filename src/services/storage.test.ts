@@ -44,17 +44,25 @@ describe('Date helpers', () => {
 
 describe('AgonStorageService', () => {
   it('manages light/dark theme and syncs document attributes', () => {
-    document.head.innerHTML = '<meta name="theme-color" content="#FFFFFF"><meta name="color-scheme" content="only light">';
+    document.head.innerHTML =
+      '<meta name="theme-color" content="#FFFFFF">' +
+      '<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: dark)">' +
+      '<meta name="color-scheme" content="light dark">';
     expect(AgonStorageService.getTheme()).toBe('light');
 
     AgonStorageService.setTheme('dark');
     expect(AgonStorageService.getTheme()).toBe('dark');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#09090B');
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      expect(meta.getAttribute('content')).toBe('#09090B');
+    });
 
     AgonStorageService.setTheme('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-    expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('only light');
+    expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('light dark');
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      expect(meta.getAttribute('content')).toBe('#FFFFFF');
+    });
   });
 
   it('defaults to light theme in standalone PWA mode and allows explicit dark/light selection', () => {
