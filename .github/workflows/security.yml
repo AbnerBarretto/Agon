@@ -1,0 +1,95 @@
+name: Security & Secret Scanning
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: Secret Scan & Sensitive File Guard
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan git history & PR commits with Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Block tracked sensitive files (.env, keystores, private keys)
+        run: |
+          FORBIDDEN=$(git ls-files | grep -P '(^|/)\.env($|\.(?!.*example$))|\.(jks|keystore|pem|p12|pfx|key)$|(^|/)id_(rsa|ed25519)$|(^|/)google-services\.json$' || true)
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Arquivos sensíveis rastreados pelo Git encontrados:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+          echo "Nenhum arquivo sensível rastreado encontrado."
+
+      - name: Scan source code for hardcoded API keys or private keys
+        run: |
+          FRONTEND_MATCHES=$(git grep -nEI "(SUPABASE_SERVICE_ROLE_KEY|sb_secret_[A-Za-z0-9_\-]{16,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|AIza[0-9A-Za-z\-_]{35}|sk_live_[0-9A-Za-z]{24,}|AKIA[0-9A-Z]{16})" -- 'src/' 'android/app/src/' 2>/dev/null || true)
+          BACKEND_MATCHES=$(git grep -nEI "(sb_secret_[A-Za-z0-9_\-]{16,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|AIza[0-9A-Za-z\-_]{35}|sk_live_[0-9A-Za-z]{24,}|AKIA[0-9A-Z]{16})" -- 'backend/' 2>/dev/null || true)
+          MATCHES="${FRONTEND_MATCHES}${BACKEND_MATCHES}"
+          if [ -n "$MATCHES" ]; then
+            echo "::error::Possível chave de API ou chave privada exposta no código-fonte:"
+            echo "$FRONTEND_MATCHES"
+            echo "$BACKEND_MATCHES"
+            exit 1
+          fi
+          echo "Nenhuma chave sensível hardcoded encontrada no código-fonte."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle & verify no server/keystore secrets leaked
+        run: |
+          npm run build
+          LEAKS=$(grep -rnE "(SUPABASE_SERVICE_ROLE|ANDROID_KEYSTORE|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)" dist/ || true)
+          if [ -n "$LEAKS" ]; then
+            echo "::error::Informação sensível detectada no bundle de produção (dist/):"
+            echo "$LEAKS"
+            exit 1
+          fi
+          echo "Bundle de produção (dist/) limpo de segredos."
+
+  dependency-audit:
+    name: Dependency Vulnerability Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Audit npm dependencies (high & critical)
+        continue-on-error: true
+        run: npm audit --audit-level=high

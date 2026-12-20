@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { AgonStorageService, type ThemeMode } from './services/storage';
 import type { UserProfile } from './types';
 import { AuthModal } from './components/AuthModal';
+import { AgonConfirmModal, type AgonModalState } from './components/AgonConfirmModal';
 import { DownloadPage } from './components/DownloadPage';
 import { LandingPage } from './pages/LandingPage';
 import { PrivacyPolicyPage, DeleteAccountPage } from './pages/LegalPages';
@@ -14,6 +15,11 @@ import {
 } from './utils/nativeBridge';
 import { type AppTab } from './utils/routing';
 import { agonHistory, useHistoryLayer, type NavigationSnapshot } from './utils/historyStack';
+import {
+  consumePendingSharedImport,
+  processSharedImportPayload,
+  type SharedImportPayload
+} from './utils/sharedImport';
 import logoLight from './assets/logo-light.png';
 import logoDark from './assets/logo-dark.png';
 import { WorkoutTab } from './tabs/WorkoutTab';
@@ -54,6 +60,11 @@ export function App() {
   );
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [, setRefreshKey] = useState<number>(0);
+  const [sharedImportModal, setSharedImportModal] = useState<AgonModalState>({
+    isOpen: false,
+    title: '',
+    message: ''
+  });
 
   useHistoryLayer(isProfileMenuOpen, () => setIsProfileMenuOpen(false), 'profile-menu');
 
@@ -129,6 +140,37 @@ export function App() {
       setTheme(AgonStorageService.getTheme());
       triggerRefresh();
     });
+  }, [triggerRefresh]);
+
+  useEffect(() => {
+    const handlePayload = (payload: SharedImportPayload) => {
+      const outcome = processSharedImportPayload(payload);
+      triggerRefresh();
+      const next = agonHistory.navigateTab('progresso', {
+        ...getHistoryEnvOptions(),
+        replace: true
+      });
+      setNavState(next);
+      setSharedImportModal({
+        isOpen: true,
+        type: outcome.ok ? 'success' : 'danger',
+        title: outcome.title,
+        message: outcome.message,
+        confirmText: 'Continuar'
+      });
+    };
+
+    void consumePendingSharedImport().then((pending) => {
+      if (pending) handlePayload(pending);
+    });
+
+    const onSharedImport = (event: Event) => {
+      const detail = (event as CustomEvent<SharedImportPayload>).detail;
+      if (detail) handlePayload(detail);
+    };
+
+    window.addEventListener('agon:shared-import', onSharedImport);
+    return () => window.removeEventListener('agon:shared-import', onSharedImport);
   }, [triggerRefresh]);
 
   const handleToggleTheme = () => {
@@ -364,6 +406,11 @@ export function App() {
           </button>
         </div>
       </nav>
+
+      <AgonConfirmModal
+        modal={sharedImportModal}
+        onClose={() => setSharedImportModal((prev) => ({ ...prev, isOpen: false }))}
+      />
     </div>
   );
 }

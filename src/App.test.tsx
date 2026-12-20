@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { App } from './App';
+import './index.css';
 import { AgonStorageService } from './services/storage';
 import { AgonCloudSync } from './services/supabaseClient';
 import { agonHistory } from './utils/historyStack';
@@ -64,9 +65,14 @@ describe('App full History API (pushState + popstate) navigation', () => {
     expect(window.location.pathname).toBe('/app');
     expect(screen.getByText('Olá, Abner')).toBeInTheDocument();
 
-    // Footer must have Hoje, Rotinas, Corpo — and NOT Evolução
+    // Footer must have Hoje, Rotinas, Corpo — and NOT Evolução, and be centered (auto columns, not 4 fixed)
     const bottomNav = screen.getByRole('navigation', { name: /Navegação principal/i });
     expect(bottomNav).not.toHaveTextContent('Evolução');
+    const bottomNavInner = bottomNav.querySelector('.agon-bottom-nav-inner');
+    expect(bottomNavInner).not.toBeNull();
+    const navStyle = window.getComputedStyle(bottomNavInner!);
+    expect(navStyle.gridAutoFlow).toBe('column');
+    expect(navStyle.gridTemplateColumns).not.toContain('repeat(4');
 
     // Navigate across footer tabs: Rotinas -> Corpo
     fireEvent.click(screen.getByRole('button', { name: /Rotinas/i }));
