@@ -119,23 +119,43 @@ describe('App full History API (pushState + popstate) navigation', () => {
     const settingsBtn = screen.getByRole('button', { name: /Configurações/i });
     fireEvent.click(settingsBtn);
 
-    // Instagram-style Settings page opens with Appearance (Light/Dark), Privacy, and Support topics
-    expect(screen.getByRole('heading', { name: /Configurações e atividade/i })).toBeInTheDocument();
+    // Flat Settings hub opens with search bar, Account Hub, Privacy, and Support topics
+    expect(screen.getByRole('heading', { name: 'Configurações' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Pesquisar' })).toBeInTheDocument();
     expect(screen.getByText(/Política de Privacidade/i)).toBeInTheDocument();
     expect(screen.getByText(/Armazenamento local e offline/i)).toBeInTheDocument();
     expect(screen.getByText(/Ajuda e importação/i)).toBeInTheDocument();
 
-    // Switch theme inside Settings page (Dark -> Light)
+    // Navigate into Appearance subpage and toggle Dark -> Light, then unwind via Back
+    fireEvent.click(screen.getByRole('button', { name: /Aparência/i }));
+    expect(screen.getByRole('heading', { name: 'Aparência' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Escuro' }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     fireEvent.click(screen.getByRole('button', { name: 'Claro' }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    await triggerBack();
+    expect(screen.getByRole('heading', { name: 'Configurações' })).toBeInTheDocument();
+
+    // Navigate Settings -> Account Hub -> Security & Privacy, then unwind step-by-step via Back
+    fireEvent.click(screen.getByRole('button', { name: /Central da Conta/i }));
+    expect(screen.getByRole('heading', { name: 'Central da Conta' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Segurança e privacidade/i }));
+    expect(screen.getByRole('heading', { name: 'Segurança e privacidade' })).toBeInTheDocument();
+    await triggerBack();
+    expect(screen.getByRole('heading', { name: 'Central da Conta' })).toBeInTheDocument();
+    await triggerBack();
+    expect(screen.getByRole('heading', { name: 'Configurações' })).toBeInTheDocument();
+
+    // Search filter narrows down items in real time
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Pesquisar' }), { target: { value: 'hevy' } });
+    expect(screen.getByText(/Ajuda e importação/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Pesquisar' }), { target: { value: '' } });
 
     // Language dropdown inside Settings: click current language -> dropbar opens -> pick English (US)
     fireEvent.click(screen.getByRole('button', { name: /Idioma: Português \(BR\)/i }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: /English \(US\)/i }));
     expect(screen.getByRole('heading', { name: 'Progress' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Settings and activity/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
 
     // Allow history layer shrink reconciliation for the closed language dropdown to settle
     await act(async () => {

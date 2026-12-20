@@ -59,7 +59,7 @@ describe('AgonStorageService', () => {
 
     AgonStorageService.setTheme('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-    expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('light dark');
+    expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('only light');
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       expect(meta.getAttribute('content')).toBe('#FFFFFF');
     });

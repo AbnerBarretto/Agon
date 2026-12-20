@@ -8,16 +8,22 @@ import {
   ChevronRight,
   ChevronUp,
   Download,
+  FileSpreadsheet,
   Globe,
   HardDrive,
   HelpCircle,
   LogOut,
   Moon,
+  Search,
+  Shield,
   ShieldCheck,
   Smartphone,
   Sun,
   Trash2,
-  Upload
+  Upload,
+  User,
+  UserCircle2,
+  X
 } from 'lucide-react';
 import { useI18n, type SupportedLanguage } from '../i18n';
 import { useHistoryLayer } from '../utils/historyStack';
@@ -26,6 +32,8 @@ const LANGUAGE_OPTIONS: Array<{ code: SupportedLanguage; label: string }> = [
   { code: 'pt-BR', label: 'Português (BR)' },
   { code: 'en-US', label: 'English (US)' }
 ];
+
+type SettingsView = 'root' | 'account' | 'security' | 'appearance';
 
 interface SettingsPageProps {
   currentUser: UserProfile;
@@ -43,8 +51,8 @@ interface SettingsPageProps {
 }
 
 /**
- * Full-screen Instagram-style "Settings and activity" page with grouped sections
- * for appearance (light/dark), language, data export/import, privacy, support, and account.
+ * Flat, multi-level Agon Settings hub (root -> Account Hub -> Security & Privacy / Appearance)
+ * with real-time search, zero heavy rounded cards, and History API back-stack support.
  */
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   currentUser,
@@ -61,9 +69,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   inlineMode = false
 }) => {
   const { lang, setLang, t } = useI18n();
+  const [activeView, setActiveView] = useState<SettingsView>('root');
+  const [searchQuery, setSearchQuery] = useState('');
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
 
+  useHistoryLayer(activeView === 'account', () => setActiveView('root'), 'settings-account-hub');
+  useHistoryLayer(activeView === 'security', () => setActiveView('account'), 'settings-security');
+  useHistoryLayer(activeView === 'appearance', () => setActiveView('root'), 'settings-appearance');
   useHistoryLayer(isLangMenuOpen, () => setIsLangMenuOpen(false), 'language-dropdown');
 
   useEffect(() => {
@@ -79,14 +92,22 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   const currentLangLabel =
     LANGUAGE_OPTIONS.find((opt) => opt.code === lang)?.label || 'Português (BR)';
+  const currentThemeLabel =
+    theme === 'light' ? t('body.progress.themeLight') : t('body.progress.themeDark');
 
-  const rowStyle: React.CSSProperties = {
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const matchesSearch = (...terms: string[]) => {
+    if (!normalizedQuery) return true;
+    return terms.some((term) => term.toLowerCase().includes(normalizedQuery));
+  };
+
+  const flatRowStyle: React.CSSProperties = {
     width: '100%',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: '12px',
-    padding: '14px 16px',
+    gap: '14px',
+    padding: '14px 18px',
     backgroundColor: 'transparent',
     border: 'none',
     color: 'var(--text-primary)',
@@ -94,94 +115,165 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     textAlign: 'left'
   };
 
-  const groupStyle: React.CSSProperties = {
+  const sectionBandStyle: React.CSSProperties = {
+    height: '6px',
     backgroundColor: 'var(--bg-surface)',
-    borderRadius: '16px',
-    border: '1px solid var(--divider)',
-    overflow: 'visible'
+    width: '100%'
   };
 
-  const dividerStyle: React.CSSProperties = {
+  const hairlineStyle: React.CSSProperties = {
     height: '1px',
     backgroundColor: 'var(--divider)',
-    marginLeft: '48px'
+    marginLeft: '52px'
+  };
+
+  const sectionTitleStyle: React.CSSProperties = {
+    fontSize: '0.8rem',
+    fontWeight: 600,
+    color: 'var(--text-secondary)',
+    padding: '16px 18px 6px',
+    display: 'block'
   };
 
   const wrapperStyle: React.CSSProperties = inlineMode
-    ? { display: 'flex', flexDirection: 'column', gap: '20px' }
+    ? { display: 'flex', flexDirection: 'column', gap: '0px' }
     : {
         position: 'fixed',
         inset: 0,
         zIndex: 90,
         backgroundColor: 'var(--bg-primary)',
         overflowY: 'auto',
-        paddingBottom: 'calc(36px + var(--safe-bottom))'
+        paddingBottom: 'calc(40px + var(--safe-bottom))'
       };
 
-  return (
-    <div
-      className={inlineMode ? undefined : 'agon-settings-page'}
-      style={wrapperStyle}
-      role={inlineMode ? undefined : 'dialog'}
-      aria-label={t('body.progress.settingsPageTitle')}
+  const renderStickyHeader = (title: string, onBack: () => void, rightSlot?: React.ReactNode) => (
+    <header
+      style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 10,
+        backgroundColor: 'var(--bg-primary)',
+        borderBottom: '1px solid var(--divider)',
+        padding: 'calc(12px + var(--safe-top)) 14px 12px',
+        display: 'grid',
+        gridTemplateColumns: '40px 1fr 40px',
+        alignItems: 'center'
+      }}
     >
-      {!inlineMode && (
-        <header
-          style={{
-            position: 'sticky',
-            top: 0,
-            zIndex: 10,
-            backgroundColor: 'var(--bg-primary)',
-            borderBottom: '1px solid var(--divider)',
-            padding: 'calc(12px + var(--safe-top)) 16px 12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px'
-          }}
-        >
-          <button
-            type="button"
-            onClick={onClose}
-            className="icon-btn"
-            aria-label={t('common.actions.back')}
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <h1
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.15rem',
-              fontWeight: 800,
-              color: 'var(--text-primary)'
-            }}
-          >
-            {t('body.progress.settingsPageTitle')}
-          </h1>
-        </header>
-      )}
-
-      <div
+      <button
+        type="button"
+        onClick={onBack}
+        className="icon-btn"
+        style={{ backgroundColor: 'transparent' }}
+        aria-label={t('common.actions.back')}
+      >
+        <ArrowLeft size={21} />
+      </button>
+      <h1
         style={{
-          maxWidth: '580px',
-          margin: inlineMode ? '0' : '0 auto',
-          padding: inlineMode ? '0' : '20px 16px 24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '22px'
+          fontFamily: 'var(--font-display)',
+          fontSize: '1.05rem',
+          fontWeight: 800,
+          color: 'var(--text-primary)',
+          textAlign: 'center'
         }}
       >
-        {/* 1. Sua conta */}
-        <section>
-          <span className="section-label" style={{ marginBottom: '8px', display: 'block' }}>
-            {t('body.progress.accountSection')}
+        {title}
+      </h1>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{rightSlot}</div>
+    </header>
+  );
+
+  // --- SUBVIEW: APARÊNCIA (CLARO / ESCURO) ---
+  if (!inlineMode && activeView === 'appearance') {
+    return (
+      <div
+        className="agon-settings-page"
+        style={wrapperStyle}
+        role="dialog"
+        aria-label={t('body.progress.appearanceTitle')}
+      >
+        {renderStickyHeader(t('body.progress.appearanceTitle'), () => setActiveView('root'))}
+        <div style={{ maxWidth: '600px', margin: '0 auto', paddingTop: '8px' }}>
+          <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', padding: '8px 18px 14px' }}>
+            {t('body.progress.appearanceDesc')}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => onChangeTheme('light')}
+            style={flatRowStyle}
+            aria-pressed={theme === 'light'}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <Sun size={20} strokeWidth={1.8} />
+              <span style={{ fontSize: '0.96rem', fontWeight: theme === 'light' ? 700 : 500 }}>
+                {t('body.progress.themeLight')}
+              </span>
+            </div>
+            {theme === 'light' && <Check size={18} color="var(--accent-primary)" />}
+          </button>
+
+          <div style={hairlineStyle} />
+
+          <button
+            type="button"
+            onClick={() => onChangeTheme('dark')}
+            style={flatRowStyle}
+            aria-pressed={theme === 'dark'}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <Moon size={20} strokeWidth={1.8} />
+              <span style={{ fontSize: '0.96rem', fontWeight: theme === 'dark' ? 700 : 500 }}>
+                {t('body.progress.themeDark')}
+              </span>
+            </div>
+            {theme === 'dark' && <Check size={18} color="var(--accent-primary)" />}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // --- SUBVIEW: CENTRAL DA CONTA (TELA 2) ---
+  if (!inlineMode && activeView === 'account') {
+    return (
+      <div
+        className="agon-settings-page"
+        style={wrapperStyle}
+        role="dialog"
+        aria-label={t('body.progress.accountHubTitle')}
+      >
+        {renderStickyHeader(
+          t('body.progress.accountHubTitle'),
+          () => setActiveView('root'),
+          <span
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '0.72rem',
+              fontWeight: 800,
+              color: 'var(--text-muted)',
+              letterSpacing: '0.04em'
+            }}
+          >
+            AGON
           </span>
+        )}
+
+        <div style={{ maxWidth: '600px', margin: '0 auto' }}>
+          <div style={{ padding: '18px 18px 14px', textAlign: 'center' }}>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+              {t('body.progress.accountHubHeaderDesc')}
+            </p>
+          </div>
+
+          {/* Linha plana de perfil */}
           <div
             style={{
-              ...groupStyle,
-              padding: '14px 16px',
               display: 'flex',
               alignItems: 'center',
-              gap: '14px'
+              gap: '14px',
+              padding: '12px 18px 18px'
             }}
           >
             <div
@@ -206,331 +298,574 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <strong style={{ display: 'block', fontSize: '0.96rem', color: 'var(--text-primary)' }}>
                 {currentUser.name}
               </strong>
-              <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
+              <span style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
                 {currentUser.email}
               </span>
-              <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                {t('body.progress.accountSyncDesc')}
-              </span>
             </div>
           </div>
-        </section>
 
-        {/* 2. Preferências (Tema Claro/Escuro + Dropdown de Idioma) */}
-        <section>
-          <span className="section-label" style={{ marginBottom: '8px', display: 'block' }}>
-            {t('body.progress.preferencesSection')}
-          </span>
-          <div style={groupStyle}>
-            <div
-              style={{
-                ...rowStyle,
-                cursor: 'default'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                {theme === 'light' ? <Sun size={18} color="var(--text-secondary)" /> : <Moon size={18} color="var(--text-secondary)" />}
-                <div style={{ minWidth: 0 }}>
-                  <strong style={{ display: 'block', fontSize: '0.92rem' }}>{t('body.progress.appearanceTitle')}</strong>
-                  <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                    {t('body.progress.appearanceDesc')}
-                  </span>
-                </div>
-              </div>
+          <div style={sectionBandStyle} />
 
-              <div
-                className="segmented-control"
-                role="group"
-                aria-label={t('body.progress.appearanceTitle')}
-                style={{ backgroundColor: 'var(--bg-primary)', flexShrink: 0 }}
-              >
-                <button
-                  type="button"
-                  onClick={() => onChangeTheme('light')}
-                  className={`segmented-item ${theme === 'light' ? 'active' : ''}`}
-                  style={{ fontSize: '0.78rem', padding: '6px 10px' }}
-                >
-                  {t('body.progress.themeLight')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeTheme('dark')}
-                  className={`segmented-item ${theme === 'dark' ? 'active' : ''}`}
-                  style={{ fontSize: '0.78rem', padding: '6px 10px' }}
-                >
-                  {t('body.progress.themeDark')}
-                </button>
-              </div>
+          <span style={sectionTitleStyle}>{t('body.progress.accountSettingsSection')}</span>
+
+          <button type="button" onClick={() => setActiveView('security')} style={flatRowStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <Shield size={20} strokeWidth={1.8} />
+              <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.securityPageTitle')}</span>
             </div>
+            <ChevronRight size={18} color="var(--text-muted)" />
+          </button>
 
-            <div style={dividerStyle} />
+          <div style={hairlineStyle} />
 
+          <button
+            type="button"
+            onClick={() =>
+              onShowInfoModal(
+                t('body.progress.personalDetailsTitle'),
+                t('body.progress.personalDetailsModalMsg', {
+                  name: currentUser.name,
+                  email: currentUser.email
+                })
+              )
+            }
+            style={flatRowStyle}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <User size={20} strokeWidth={1.8} />
+              <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.personalDetailsTitle')}</span>
+            </div>
+            <ChevronRight size={18} color="var(--text-muted)" />
+          </button>
+
+          <div style={hairlineStyle} />
+
+          <button type="button" onClick={onOpenExportModal} style={flatRowStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <FileSpreadsheet size={20} strokeWidth={1.8} />
+              <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.yourInfoTitle')}</span>
+            </div>
+            <ChevronRight size={18} color="var(--text-muted)" />
+          </button>
+
+          {onOpenPrivacyPolicy && (
+            <>
+              <div style={hairlineStyle} />
+              <button type="button" onClick={onOpenPrivacyPolicy} style={flatRowStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <ShieldCheck size={20} strokeWidth={1.8} />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.privacyPolicyTitle')}</span>
+                </div>
+                <ChevronRight size={18} color="var(--text-muted)" />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // --- SUBVIEW: SEGURANÇA E PRIVACIDADE (TELA 3) ---
+  if (!inlineMode && activeView === 'security') {
+    return (
+      <div
+        className="agon-settings-page"
+        style={wrapperStyle}
+        role="dialog"
+        aria-label={t('body.progress.securityPageTitle')}
+      >
+        {renderStickyHeader(t('body.progress.securityPageTitle'), () => setActiveView('account'))}
+
+        <div style={{ maxWidth: '600px', margin: '0 auto' }}>
+          <div style={{ padding: '16px 18px 6px' }}>
+            <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+              {t('body.progress.securityAccessSection')}
+            </strong>
+            <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+              {t('body.progress.securityAccessDesc')}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              onShowInfoModal(
+                t('body.progress.offlineStorageModalTitle'),
+                t('body.progress.offlineStorageModalMsg')
+              )
+            }
+            style={flatRowStyle}
+          >
+            <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.offlineStorageTitle')}</span>
+            <ChevronRight size={18} color="var(--text-muted)" />
+          </button>
+
+          <div style={hairlineStyle} />
+
+          <button type="button" onClick={onLogout} style={flatRowStyle}>
+            <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.signOutBtn')}</span>
+            <ChevronRight size={18} color="var(--text-muted)" />
+          </button>
+
+          <div style={sectionBandStyle} />
+
+          <div style={{ padding: '16px 18px 6px' }}>
+            <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+              {t('body.progress.securityDataSection')}
+            </strong>
+            <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+              {t('body.progress.securityDataDesc')}
+            </span>
+          </div>
+
+          <button type="button" onClick={onOpenExportModal} style={flatRowStyle}>
+            <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.exportBtn')}</span>
+            <ChevronRight size={18} color="var(--text-muted)" />
+          </button>
+
+          <div style={hairlineStyle} />
+
+          <button
+            type="button"
+            onClick={onRequestDeleteAccount}
+            style={{ ...flatRowStyle, color: 'var(--accent-crimson)' }}
+          >
+            <span style={{ fontSize: '0.95rem', fontWeight: 600 }}>{t('body.progress.deleteAccountBtn')}</span>
+            <ChevronRight size={18} color="var(--accent-crimson)" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // --- VIEW PRINCIPAL: CONFIGURAÇÕES (TELA 1) ---
+  const showAccountSection = matchesSearch(
+    t('body.progress.accountSection'),
+    t('body.progress.accountHubTitle'),
+    t('body.progress.accountHubSubtitle'),
+    t('body.progress.securityPageTitle'),
+    t('body.progress.personalDetailsTitle'),
+    currentUser.name,
+    currentUser.email
+  );
+  const showAppearance = matchesSearch(
+    t('body.progress.appearanceTitle'),
+    t('body.progress.themeLight'),
+    t('body.progress.themeDark'),
+    'tema',
+    'theme',
+    'dark',
+    'light'
+  );
+  const showLanguage = matchesSearch(
+    t('body.progress.languageTitle'),
+    'português',
+    'english',
+    'idioma',
+    'language'
+  );
+  const showExport = matchesSearch(t('body.progress.exportBtn'), 'csv', 'hevy', 'json', 'backup');
+  const showImport = matchesSearch(t('body.progress.importBtn'), 'csv', 'hevy', 'json', 'backup');
+  const showHowYouUse = showAppearance || showLanguage || showExport || showImport;
+
+  const showPrivacyPolicy =
+    Boolean(onOpenPrivacyPolicy) &&
+    matchesSearch(t('body.progress.privacyPolicyTitle'), t('body.progress.privacySection'));
+  const showOfflineStorage = matchesSearch(
+    t('body.progress.offlineStorageTitle'),
+    t('body.progress.privacySection'),
+    'offline'
+  );
+  const showInstallApp =
+    Boolean(onOpenDownload) && matchesSearch(t('body.progress.installAppTitle'), 'pwa', 'app', 'download');
+  const showHelp = matchesSearch(t('body.progress.helpTitle'), 'hevy', 'suporte', 'support');
+  const showDeleteAccount = matchesSearch(t('body.progress.deleteAccountBtn'), 'excluir', 'delete', 'conta');
+  const showPrivacyAndSupport =
+    showPrivacyPolicy || showOfflineStorage || showInstallApp || showHelp || showDeleteAccount;
+
+  const showLogout = matchesSearch(t('body.progress.signOutBtn'), 'logout', 'sair');
+  const hasAnyMatch = showAccountSection || showHowYouUse || showPrivacyAndSupport || showLogout;
+
+  return (
+    <div
+      className={inlineMode ? undefined : 'agon-settings-page'}
+      style={wrapperStyle}
+      role={inlineMode ? undefined : 'dialog'}
+      aria-label={t('body.progress.settingsPageTitle')}
+    >
+      {!inlineMode && renderStickyHeader(t('body.progress.settingsPageTitle'), onClose)}
+
+      <div style={{ maxWidth: '600px', margin: inlineMode ? '0' : '0 auto' }}>
+        {/* Barra de busca estilo clean */}
+        {!inlineMode && (
+          <div style={{ padding: '12px 18px 8px' }}>
             <div
               style={{
-                ...rowStyle,
-                cursor: 'default'
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                backgroundColor: 'var(--bg-input)',
+                borderRadius: '10px',
+                padding: '9px 12px'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                <Globe size={18} color="var(--text-secondary)" />
-                <div style={{ minWidth: 0 }}>
-                  <strong style={{ display: 'block', fontSize: '0.92rem' }}>{t('body.progress.languageTitle')}</strong>
-                  <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                    {t('body.progress.languageDesc')}
-                  </span>
-                </div>
-              </div>
-
-              <div ref={langMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
+              <Search size={16} color="var(--text-muted)" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t('body.progress.settingsSearchPlaceholder')}
+                aria-label={t('body.progress.settingsSearchPlaceholder')}
+                style={{
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
+                  width: '100%',
+                  fontSize: '0.9rem',
+                  color: 'var(--text-primary)'
+                }}
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => setIsLangMenuOpen((prev) => !prev)}
-                  className="btn-secondary"
-                  aria-label={`${t('body.progress.languageTitle')}: ${currentLangLabel}`}
-                  aria-haspopup="menu"
-                  aria-expanded={isLangMenuOpen}
+                  onClick={() => setSearchQuery('')}
+                  aria-label={t('common.actions.close')}
                   style={{
-                    padding: '8px 11px',
-                    fontSize: '0.82rem',
-                    gap: '6px',
-                    minWidth: '146px',
-                    justifyContent: 'space-between'
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--text-muted)',
+                    display: 'flex',
+                    cursor: 'pointer'
                   }}
                 >
-                  <span>{currentLangLabel}</span>
-                  {isLangMenuOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  <X size={15} />
                 </button>
-
-                {isLangMenuOpen && (
-                  <div
-                    role="menu"
-                    aria-label={t('body.progress.languageTitle')}
-                    style={{
-                      position: 'absolute',
-                      top: 'calc(100% + 6px)',
-                      right: 0,
-                      minWidth: '100%',
-                      backgroundColor: 'var(--bg-elevated)',
-                      border: '1px solid var(--divider)',
-                      borderRadius: '12px',
-                      padding: '4px',
-                      boxShadow: 'var(--shadow-floating)',
-                      zIndex: 120,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '2px'
-                    }}
-                  >
-                    {LANGUAGE_OPTIONS.map((opt) => {
-                      const isSelected = lang === opt.code;
-                      return (
-                        <button
-                          key={opt.code}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={isSelected}
-                          onClick={() => {
-                            setLang(opt.code);
-                            setIsLangMenuOpen(false);
-                          }}
-                          style={{
-                            width: '100%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '10px',
-                            padding: '9px 10px',
-                            border: 'none',
-                            borderRadius: '8px',
-                            backgroundColor: isSelected ? 'var(--bg-surface)' : 'transparent',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.84rem',
-                            fontWeight: isSelected ? 700 : 500,
-                            cursor: 'pointer',
-                            textAlign: 'left',
-                            whiteSpace: 'nowrap'
-                          }}
-                        >
-                          <span>{opt.label}</span>
-                          {isSelected && <Check size={14} color="var(--accent-primary)" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              )}
             </div>
           </div>
-        </section>
+        )}
 
-        {/* 3. Seus dados e histórico */}
-        <section>
-          <span className="section-label" style={{ marginBottom: '8px', display: 'block' }}>
-            {t('body.progress.dataAndAccount')}
-          </span>
-          <div style={groupStyle}>
-            <button type="button" onClick={onOpenExportModal} style={rowStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <Download size={18} color="var(--text-secondary)" />
-                <span style={{ fontSize: '0.92rem', fontWeight: 600 }}>{t('body.progress.exportBtn')}</span>
-              </div>
-              <ChevronRight size={17} color="var(--text-muted)" />
-            </button>
+        {!hasAnyMatch && (
+          <p style={{ textAlign: 'center', padding: '32px 18px', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+            {t('body.progress.settingsSearchEmpty', { query: searchQuery })}
+          </p>
+        )}
 
-            <div style={dividerStyle} />
-
-            <label style={rowStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <Upload size={18} color="var(--text-secondary)" />
-                <span style={{ fontSize: '0.92rem', fontWeight: 600 }}>{t('body.progress.importBtn')}</span>
-              </div>
-              <ChevronRight size={17} color="var(--text-muted)" />
-              <input
-                type="file"
-                accept=".json,.csv,text/csv,application/json"
-                onChange={onImportBackup}
-                style={{ display: 'none' }}
-              />
-            </label>
-          </div>
-        </section>
-
-        {/* 4. Privacidade e segurança */}
-        <section>
-          <span className="section-label" style={{ marginBottom: '8px', display: 'block' }}>
-            {t('body.progress.privacySection')}
-          </span>
-          <div style={groupStyle}>
-            {onOpenPrivacyPolicy && (
-              <>
-                <button type="button" onClick={onOpenPrivacyPolicy} style={rowStyle}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                    <ShieldCheck size={18} color="var(--text-secondary)" />
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ display: 'block', fontSize: '0.92rem' }}>{t('body.progress.privacyPolicyTitle')}</strong>
-                      <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                        {t('body.progress.privacyPolicyDesc')}
-                      </span>
-                    </div>
-                  </div>
-                  <ChevronRight size={17} color="var(--text-muted)" />
-                </button>
-                <div style={dividerStyle} />
-              </>
-            )}
+        {/* 1. Sua conta -> Central da Conta */}
+        {showAccountSection && (
+          <section>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '14px 18px 4px'
+              }}
+            >
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                {t('body.progress.accountSection')}
+              </span>
+              <span
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: '0.76rem',
+                  fontWeight: 800,
+                  color: 'var(--text-secondary)',
+                  letterSpacing: '0.03em'
+                }}
+              >
+                Agon
+              </span>
+            </div>
 
             <button
               type="button"
-              onClick={() =>
-                onShowInfoModal(
-                  t('body.progress.offlineStorageModalTitle'),
-                  t('body.progress.offlineStorageModalMsg')
-                )
-              }
-              style={rowStyle}
+              onClick={() => {
+                if (!inlineMode) setActiveView('account');
+              }}
+              style={flatRowStyle}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                <HardDrive size={18} color="var(--text-secondary)" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                <UserCircle2 size={22} strokeWidth={1.7} style={{ flexShrink: 0 }} />
                 <div style={{ minWidth: 0 }}>
-                  <strong style={{ display: 'block', fontSize: '0.92rem' }}>{t('body.progress.offlineStorageTitle')}</strong>
-                  <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                    {t('body.progress.offlineStorageDesc')}
+                  <strong style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600 }}>
+                    {t('body.progress.accountHubTitle')}
+                  </strong>
+                  <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    {t('body.progress.accountHubSubtitle')}
                   </span>
                 </div>
               </div>
-              <ChevronRight size={17} color="var(--text-muted)" />
+              {!inlineMode && <ChevronRight size={18} color="var(--text-muted)" />}
             </button>
 
-            <div style={dividerStyle} />
+            <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', padding: '0 18px 14px', lineHeight: 1.4 }}>
+              {t('body.progress.accountHubHelper')}
+            </p>
+          </section>
+        )}
 
-            <button
-              type="button"
-              onClick={onRequestDeleteAccount}
-              style={{ ...rowStyle, color: 'var(--accent-crimson)' }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <Trash2 size={18} color="var(--accent-crimson)" />
-                <span style={{ fontSize: '0.92rem', fontWeight: 600 }}>{t('body.progress.deleteAccountBtn')}</span>
-              </div>
-              <ChevronRight size={17} color="var(--accent-crimson)" />
-            </button>
-          </div>
-        </section>
+        {showAccountSection && (showHowYouUse || showPrivacyAndSupport || showLogout) && (
+          <div style={sectionBandStyle} />
+        )}
 
-        {/* 5. Mais informações e suporte */}
-        <section>
-          <span className="section-label" style={{ marginBottom: '8px', display: 'block' }}>
-            {t('body.progress.supportSection')}
-          </span>
-          <div style={groupStyle}>
-            {onOpenDownload && (
-              <>
-                <button type="button" onClick={onOpenDownload} style={rowStyle}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                    <Smartphone size={18} color="var(--text-secondary)" />
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ display: 'block', fontSize: '0.92rem' }}>{t('body.progress.installAppTitle')}</strong>
-                      <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                        {t('body.progress.installAppDesc')}
-                      </span>
-                    </div>
-                  </div>
-                  <ChevronRight size={17} color="var(--text-muted)" />
-                </button>
-                <div style={dividerStyle} />
-              </>
+        {/* 2. Como você usa o Agon */}
+        {showHowYouUse && (
+          <section>
+            <span style={sectionTitleStyle}>{t('body.progress.howYouUseSection')}</span>
+
+            {showAppearance && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (inlineMode) {
+                    onChangeTheme(theme === 'light' ? 'dark' : 'light');
+                  } else {
+                    setActiveView('appearance');
+                  }
+                }}
+                style={flatRowStyle}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  {theme === 'light' ? <Sun size={20} strokeWidth={1.8} /> : <Moon size={20} strokeWidth={1.8} />}
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.appearanceTitle')}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
+                  <span>{currentThemeLabel}</span>
+                  <ChevronRight size={18} color="var(--text-muted)" />
+                </div>
+              </button>
             )}
 
-            <button
-              type="button"
-              onClick={() =>
-                onShowInfoModal(
-                  t('body.progress.helpModalTitle'),
-                  t('body.progress.helpModalMsg')
-                )
-              }
-              style={rowStyle}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                <HelpCircle size={18} color="var(--text-secondary)" />
-                <div style={{ minWidth: 0 }}>
-                  <strong style={{ display: 'block', fontSize: '0.92rem' }}>{t('body.progress.helpTitle')}</strong>
-                  <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                    {t('body.progress.helpDesc')}
-                  </span>
+            {showLanguage && (
+              <div style={{ ...flatRowStyle, cursor: 'default' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <Globe size={20} strokeWidth={1.8} />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.languageTitle')}</span>
+                </div>
+
+                <div ref={langMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => setIsLangMenuOpen((prev) => !prev)}
+                    aria-label={`${t('body.progress.languageTitle')}: ${currentLangLabel}`}
+                    aria-haspopup="menu"
+                    aria-expanded={isLangMenuOpen}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      border: 'none',
+                      backgroundColor: 'transparent',
+                      color: 'var(--text-secondary)',
+                      fontSize: '0.84rem',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      padding: '4px 0'
+                    }}
+                  >
+                    <span>{currentLangLabel}</span>
+                    {isLangMenuOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+
+                  {isLangMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label={t('body.progress.languageTitle')}
+                      style={{
+                        position: 'absolute',
+                        top: 'calc(100% + 6px)',
+                        right: 0,
+                        minWidth: '164px',
+                        backgroundColor: 'var(--bg-elevated)',
+                        border: '1px solid var(--divider)',
+                        borderRadius: '10px',
+                        padding: '4px',
+                        boxShadow: 'var(--shadow-floating)',
+                        zIndex: 120,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '2px'
+                      }}
+                    >
+                      {LANGUAGE_OPTIONS.map((opt) => {
+                        const isSelected = lang === opt.code;
+                        return (
+                          <button
+                            key={opt.code}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={isSelected}
+                            onClick={() => {
+                              setLang(opt.code);
+                              setIsLangMenuOpen(false);
+                            }}
+                            style={{
+                              width: '100%',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '10px',
+                              padding: '9px 10px',
+                              border: 'none',
+                              borderRadius: '6px',
+                              backgroundColor: isSelected ? 'var(--bg-surface)' : 'transparent',
+                              color: 'var(--text-primary)',
+                              fontSize: '0.84rem',
+                              fontWeight: isSelected ? 700 : 500,
+                              cursor: 'pointer',
+                              textAlign: 'left',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            <span>{opt.label}</span>
+                            {isSelected && <Check size={14} color="var(--accent-primary)" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
-              <ChevronRight size={17} color="var(--text-muted)" />
-            </button>
-          </div>
-        </section>
+            )}
 
-        {/* 6. Sessão (Sair da conta) */}
-        <section>
-          <div style={groupStyle}>
+            {showExport && (
+              <button type="button" onClick={onOpenExportModal} style={flatRowStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <Download size={20} strokeWidth={1.8} />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.exportBtn')}</span>
+                </div>
+                <ChevronRight size={18} color="var(--text-muted)" />
+              </button>
+            )}
+
+            {showImport && (
+              <label style={flatRowStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <Upload size={20} strokeWidth={1.8} />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.importBtn')}</span>
+                </div>
+                <ChevronRight size={18} color="var(--text-muted)" />
+                <input
+                  type="file"
+                  accept=".json,.csv,text/csv,application/json"
+                  onChange={onImportBackup}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            )}
+          </section>
+        )}
+
+        {showHowYouUse && (showPrivacyAndSupport || showLogout) && <div style={sectionBandStyle} />}
+
+        {/* 3. Privacidade e suporte */}
+        {showPrivacyAndSupport && (
+          <section>
+            <span style={sectionTitleStyle}>{t('body.progress.privacySection')}</span>
+
+            {showPrivacyPolicy && onOpenPrivacyPolicy && (
+              <button type="button" onClick={onOpenPrivacyPolicy} style={flatRowStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <ShieldCheck size={20} strokeWidth={1.8} />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.privacyPolicyTitle')}</span>
+                </div>
+                <ChevronRight size={18} color="var(--text-muted)" />
+              </button>
+            )}
+
+            {showOfflineStorage && (
+              <button
+                type="button"
+                onClick={() =>
+                  onShowInfoModal(
+                    t('body.progress.offlineStorageModalTitle'),
+                    t('body.progress.offlineStorageModalMsg')
+                  )
+                }
+                style={flatRowStyle}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <HardDrive size={20} strokeWidth={1.8} />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.offlineStorageTitle')}</span>
+                </div>
+                <ChevronRight size={18} color="var(--text-muted)" />
+              </button>
+            )}
+
+            {showInstallApp && onOpenDownload && (
+              <button type="button" onClick={onOpenDownload} style={flatRowStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <Smartphone size={20} strokeWidth={1.8} />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.installAppTitle')}</span>
+                </div>
+                <ChevronRight size={18} color="var(--text-muted)" />
+              </button>
+            )}
+
+            {showHelp && (
+              <button
+                type="button"
+                onClick={() =>
+                  onShowInfoModal(
+                    t('body.progress.helpModalTitle'),
+                    t('body.progress.helpModalMsg')
+                  )
+                }
+                style={flatRowStyle}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <HelpCircle size={20} strokeWidth={1.8} />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.helpTitle')}</span>
+                </div>
+                <ChevronRight size={18} color="var(--text-muted)" />
+              </button>
+            )}
+
+            {showDeleteAccount && (
+              <button
+                type="button"
+                onClick={onRequestDeleteAccount}
+                style={{ ...flatRowStyle, color: 'var(--accent-crimson)' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <Trash2 size={20} strokeWidth={1.8} color="var(--accent-crimson)" />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.deleteAccountBtn')}</span>
+                </div>
+                <ChevronRight size={18} color="var(--accent-crimson)" />
+              </button>
+            )}
+          </section>
+        )}
+
+        {showPrivacyAndSupport && showLogout && <div style={sectionBandStyle} />}
+
+        {/* 4. Sessão */}
+        {showLogout && (
+          <section style={{ paddingTop: '4px' }}>
             <button
               type="button"
               onClick={onLogout}
-              style={{ ...rowStyle, color: 'var(--accent-crimson)' }}
+              style={{ ...flatRowStyle, color: 'var(--accent-crimson)' }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <LogOut size={18} color="var(--accent-crimson)" />
-                <span style={{ fontSize: '0.92rem', fontWeight: 700 }}>{t('body.progress.signOutBtn')}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <LogOut size={20} strokeWidth={1.8} color="var(--accent-crimson)" />
+                <span style={{ fontSize: '0.95rem', fontWeight: 600 }}>{t('body.progress.signOutBtn')}</span>
               </div>
             </button>
-          </div>
 
-          <p
-            style={{
-              textAlign: 'center',
-              fontSize: '0.74rem',
-              color: 'var(--text-muted)',
-              marginTop: '14px'
-            }}
-          >
-            {t('body.progress.versionLabel')}
-          </p>
-        </section>
+            <p
+              style={{
+                textAlign: 'center',
+                fontSize: '0.74rem',
+                color: 'var(--text-muted)',
+                padding: '12px 18px 8px'
+              }}
+            >
+              {t('body.progress.versionLabel')}
+            </p>
+          </section>
+        )}
       </div>
     </div>
   );
