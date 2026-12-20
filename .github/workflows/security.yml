@@ -45,10 +45,13 @@ jobs:
 
       - name: Scan source code for hardcoded API keys or private keys
         run: |
-          MATCHES=$(git grep -nEI "(SUPABASE_SERVICE_ROLE_KEY|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|AIza[0-9A-Za-z\-_]{35}|sk_live_[0-9A-Za-z]{24,}|AKIA[0-9A-Z]{16})" -- 'src/' 'backend/' 'android/app/src/' 2>/dev/null || true)
+          FRONTEND_MATCHES=$(git grep -nEI "(SUPABASE_SERVICE_ROLE_KEY|sb_secret_[A-Za-z0-9_\-]{16,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|AIza[0-9A-Za-z\-_]{35}|sk_live_[0-9A-Za-z]{24,}|AKIA[0-9A-Z]{16})" -- 'src/' 'android/app/src/' 2>/dev/null || true)
+          BACKEND_MATCHES=$(git grep -nEI "(sb_secret_[A-Za-z0-9_\-]{16,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|AIza[0-9A-Za-z\-_]{35}|sk_live_[0-9A-Za-z]{24,}|AKIA[0-9A-Z]{16})" -- 'backend/' 2>/dev/null || true)
+          MATCHES="${FRONTEND_MATCHES}${BACKEND_MATCHES}"
           if [ -n "$MATCHES" ]; then
             echo "::error::Possível chave de API ou chave privada exposta no código-fonte:"
-            echo "$MATCHES"
+            echo "$FRONTEND_MATCHES"
+            echo "$BACKEND_MATCHES"
             exit 1
           fi
           echo "Nenhuma chave sensível hardcoded encontrada no código-fonte."
