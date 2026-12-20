@@ -115,7 +115,7 @@ export class AgonStorageService {
   private static syncDocumentTheme(theme: ThemeMode) {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-theme', theme);
-    const schemeValue = theme === 'dark' ? 'dark' : 'light dark';
+    const schemeValue = theme === 'light' ? 'only light' : 'dark';
     document.documentElement.style.colorScheme = schemeValue;
 
     const themeColor = theme === 'dark' ? '#09090B' : '#FFFFFF';
