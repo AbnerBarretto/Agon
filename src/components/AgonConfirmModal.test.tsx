@@ -1,8 +1,15 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { AgonConfirmModal } from './AgonConfirmModal';
+import { agonHistory } from '../utils/historyStack';
 
 describe('AgonConfirmModal', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/app');
+    agonHistory.resetForTests();
+    agonHistory.initialize();
+  });
+
   it('does not render when isOpen is false', () => {
     const { container } = render(
       <AgonConfirmModal modal={{ isOpen: false, title: 'Hidden', message: 'Nope' }} onClose={vi.fn()} />
@@ -41,5 +48,33 @@ describe('AgonConfirmModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes and calls onCancel when Browser Back (popstate) is triggered', async () => {
+    const onCancel = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <AgonConfirmModal
+        modal={{
+          isOpen: true,
+          type: 'danger',
+          title: 'Excluir rotina?',
+          message: 'Essa ação removerá a ficha.',
+          confirmText: 'Excluir',
+          cancelText: 'Cancelar',
+          onCancel
+        }}
+        onClose={onClose}
+      />
+    );
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 25));
+    });
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

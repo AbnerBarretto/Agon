@@ -5,6 +5,7 @@ import { PRELOADED_ROUTINE_TEMPLATES } from '../data/exerciseCatalog';
 import { RoutineEditorPage } from '../components/RoutineEditorPage';
 import { ExerciseMuscleModal } from '../components/ExerciseMuscleModal';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
+import { useHistoryLayer } from '../utils/historyStack';
 import { 
   Plus, 
   Play, 
@@ -53,6 +54,8 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
   const [expandedRoutineIds, setExpandedRoutineIds] = useState<Record<string, boolean>>({});
   const [inspectingExercise, setInspectingExercise] = useState<ExerciseDefinition | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+
+  useHistoryLayer(isImportModalOpen, () => setIsImportModalOpen(false), 'import-routine-modal');
 
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,

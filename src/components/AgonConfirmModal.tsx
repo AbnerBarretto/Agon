@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trash2, CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
+import { useHistoryLayer } from '../utils/historyStack';
 
 export type AgonModalType = 'danger' | 'success' | 'warning' | 'info';
 
@@ -20,6 +21,22 @@ interface AgonConfirmModalProps {
 }
 
 export const AgonConfirmModal: React.FC<AgonConfirmModalProps> = ({ modal, onClose }) => {
+  const handleConfirm = () => {
+    if (modal.onConfirm) {
+      modal.onConfirm();
+    }
+    onClose();
+  };
+
+  const handleCancel = () => {
+    if (modal.onCancel) {
+      modal.onCancel();
+    }
+    onClose();
+  };
+
+  useHistoryLayer(modal.isOpen, handleCancel, 'confirm-modal');
+
   if (!modal.isOpen) return null;
 
   const type = modal.type || 'danger';
@@ -56,20 +73,6 @@ export const AgonConfirmModal: React.FC<AgonConfirmModalProps> = ({ modal, onClo
 
   const config = getIconConfig();
   const hasCancel = !!modal.onCancel || !!modal.cancelText;
-
-  const handleConfirm = () => {
-    if (modal.onConfirm) {
-      modal.onConfirm();
-    }
-    onClose();
-  };
-
-  const handleCancel = () => {
-    if (modal.onCancel) {
-      modal.onCancel();
-    }
-    onClose();
-  };
 
   return (
     <div 
