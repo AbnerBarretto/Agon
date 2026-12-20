@@ -24,7 +24,6 @@ import {
   Dumbbell,
   Layers,
   Activity,
-  TrendingUp,
   Sun,
   Moon,
   User,
@@ -362,14 +361,6 @@ export function App() {
           >
             <Activity size={21} />
             <span>Corpo</span>
-          </button>
-
-          <button
-            onClick={() => selectTab('progresso')}
-            className={`bottom-nav-item ${activeTab === 'progresso' ? 'active' : ''}`}
-          >
-            <TrendingUp size={21} />
-            <span>Evolução</span>
           </button>
         </div>
       </nav>
