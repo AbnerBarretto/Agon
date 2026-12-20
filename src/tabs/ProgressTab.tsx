@@ -7,9 +7,13 @@ import {
   LogOut, 
   Trash2,
   ChevronDown, 
-  ChevronUp
+  ChevronUp,
+  FileSpreadsheet,
+  FileJson,
+  X
 } from 'lucide-react';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
+import { useHistoryLayer } from '../utils/historyStack';
 
 interface ProgressTabProps {
   currentUser: UserProfile;
@@ -28,6 +32,9 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
 
   const [chartView, setChartView] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+
+  useHistoryLayer(isExportModalOpen, () => setIsExportModalOpen(false), 'export-options-modal');
 
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,
@@ -35,32 +42,59 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     message: ''
   });
 
-  const handleExportBackup = () => {
-    const jsonStr = AgonStorageService.exportDataJSON();
-    const blob = new Blob([jsonStr], { type: 'application/json' });
+  const downloadFile = (content: string, filename: string, mimeType: string) => {
+    const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `agon_backup_${formatDateKey()}.json`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+    setIsExportModalOpen(false);
+  };
+
+  const handleExportJson = () => {
+    downloadFile(
+      AgonStorageService.exportDataJSON(),
+      `agon_backup_${formatDateKey()}.json`,
+      'application/json'
+    );
+  };
+
+  const handleExportAgonCsv = () => {
+    downloadFile(
+      AgonStorageService.exportDataCSV(),
+      `agon_treinos_${formatDateKey()}.csv`,
+      'text/csv;charset=utf-8;'
+    );
+  };
+
+  const handleExportHevyCsv = () => {
+    downloadFile(
+      AgonStorageService.exportHevyCSV(),
+      `hevy_workouts_${formatDateKey()}.csv`,
+      'text/csv;charset=utf-8;'
+    );
   };
 
   const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (content) {
-        const ok = AgonStorageService.importDataJSON(content);
-        if (ok) {
+    const isCsv = file.name.toLowerCase().endsWith('.csv') || file.type.includes('csv');
+
+    const processContent = (content: string) => {
+      if (isCsv || (!content.trim().startsWith('{') && content.includes('\n'))) {
+        const result = AgonStorageService.importDataCSV(content);
+        if (result.ok) {
           setModalConfig({
             isOpen: true,
             type: 'success',
-            title: 'Dados restaurados',
-            message: 'Suas rotinas, histórico e registros foram importados para o banco de dados.',
+            title: 'Dados importados',
+            message:
+              result.importedCount > 0
+                ? `${result.importedCount} ${result.importedCount === 1 ? 'sessão importada' : 'sessões importadas'} da planilha (${result.format === 'hevy' ? 'Hevy' : 'Agon'}).`
+                : 'Todas as sessões da planilha já estavam registradas no seu histórico.',
             confirmText: 'Continuar'
           });
           onDataChanged();
@@ -68,14 +102,45 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           setModalConfig({
             isOpen: true,
             type: 'danger',
-            title: 'Arquivo inválido',
-            message: 'Não foi possível ler o arquivo selecionado.',
+            title: 'Planilha inválida',
+            message: 'Use uma planilha CSV exportada do Hevy ou do Agon.',
             confirmText: 'Entendi'
           });
         }
+        return;
+      }
+
+      const ok = AgonStorageService.importDataJSON(content);
+      if (ok) {
+        setModalConfig({
+          isOpen: true,
+          type: 'success',
+          title: 'Dados restaurados',
+          message: 'Suas rotinas, histórico e registros foram importados para o banco de dados.',
+          confirmText: 'Continuar'
+        });
+        onDataChanged();
+      } else {
+        setModalConfig({
+          isOpen: true,
+          type: 'danger',
+          title: 'Arquivo inválido',
+          message: 'Não foi possível ler o arquivo selecionado.',
+          confirmText: 'Entendi'
+        });
       }
     };
-    reader.readAsText(file);
+
+    if (typeof file.text === 'function') {
+      void file.text().then(processContent);
+    } else {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const content = event.target?.result as string;
+        if (content) processContent(content);
+      };
+      reader.readAsText(file);
+    }
     e.target.value = '';
   };
 
@@ -275,9 +340,9 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           Dados e conta
         </span>
 
-        {/* Exportar / Importar Backup */}
+        {/* Exportar / Importar Backup e Planilha (Hevy / Agon) */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          <button type="button" onClick={handleExportBackup} className="btn-secondary">
+          <button type="button" onClick={() => setIsExportModalOpen(true)} className="btn-secondary">
             <Download size={16} />
             <span>Exportar dados</span>
           </button>
@@ -285,7 +350,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           <label className="btn-secondary" style={{ cursor: 'pointer' }}>
             <Upload size={16} />
             <span>Importar dados</span>
-            <input type="file" accept=".json" onChange={handleImportBackup} style={{ display: 'none' }} />
+            <input type="file" accept=".json,.csv,text/csv,application/json" onChange={handleImportBackup} style={{ display: 'none' }} />
           </label>
         </div>
 
@@ -350,6 +415,89 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           </button>
         </div>
       </section>
+
+      {isExportModalOpen && (
+        <div className="modal-overlay" onClick={() => setIsExportModalOpen(false)}>
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: '420px', padding: '24px 20px calc(28px + var(--safe-bottom))' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px' }}>
+              <div>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800 }}>
+                  Exportar dados
+                </h3>
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                  Escolha o formato de exportação
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsExportModalOpen(false)}
+                className="icon-btn"
+                style={{ width: '34px', height: '34px' }}
+                aria-label="Fechar opções de exportação"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={handleExportHevyCsv}
+                className="surface-row interactive"
+                style={{ width: '100%', justifyContent: 'flex-start', textAlign: 'left', gap: '12px' }}
+              >
+                <FileSpreadsheet size={20} color="#6366f1" />
+                <div>
+                  <strong style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: '0.95rem' }}>
+                    Planilha Hevy (.csv)
+                  </strong>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    Formato padrão compatível com Hevy, Excel e Sheets
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportAgonCsv}
+                className="surface-row interactive"
+                style={{ width: '100%', justifyContent: 'flex-start', textAlign: 'left', gap: '12px' }}
+              >
+                <FileSpreadsheet size={20} />
+                <div>
+                  <strong style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: '0.95rem' }}>
+                    Planilha Agon (.csv)
+                  </strong>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    Tabela completa de séries e cargas em português
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="surface-row interactive"
+                style={{ width: '100%', justifyContent: 'flex-start', textAlign: 'left', gap: '12px' }}
+              >
+                <FileJson size={20} />
+                <div>
+                  <strong style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: '0.95rem' }}>
+                    Backup completo (.json)
+                  </strong>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    Restaura perfil, rotinas, sessões e pesagens
+                  </span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <AgonConfirmModal
         modal={modalConfig}

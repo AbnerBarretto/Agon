@@ -15,6 +15,11 @@ import {
 } from '../data/exerciseCatalog';
 import { AgonIndexedDB } from './indexedDb';
 import { AgonCloudSync } from './supabaseClient';
+import {
+  exportSessionsToAgonCsv,
+  exportSessionsToHevyCsv,
+  parseCsvWorkoutSessions
+} from '../utils/workoutCsv';
 
 const STORAGE_KEYS = {
   CURRENT_USER: 'agon_current_user',
@@ -1034,6 +1039,54 @@ export class AgonStorageService {
       bodyweightLogs: this.getBodyweightLogs()
     };
     return JSON.stringify(data, null, 2);
+  }
+
+  static exportDataCSV(): string {
+    return exportSessionsToAgonCsv(this.getWorkoutSessions());
+  }
+
+  static exportHevyCSV(): string {
+    return exportSessionsToHevyCsv(this.getWorkoutSessions());
+  }
+
+  static importDataCSV(csvText: string): { ok: boolean; importedCount: number; format: string } {
+    try {
+      const userId = this.getCurrentUser()?.id || 'anon';
+      const parsed = parseCsvWorkoutSessions(csvText, userId, this.getAllExercises());
+      if (parsed.sessions.length === 0) {
+        return { ok: false, importedCount: 0, format: parsed.format };
+      }
+
+      const existing = this.getWorkoutSessions();
+      const existingSignatures = new Set(
+        existing.map((s) => `${s.dayName.toLowerCase()}__${s.date}__${s.totalVolumeKg}`)
+      );
+
+      const newSessions = parsed.sessions.filter((s) => {
+        const sig = `${s.dayName.toLowerCase()}__${s.date}__${s.totalVolumeKg}`;
+        if (existingSignatures.has(sig)) return false;
+        existingSignatures.add(sig);
+        return true;
+      });
+
+      const merged = [...newSessions, ...existing].sort((a, b) =>
+        b.startTime.localeCompare(a.startTime)
+      );
+
+      localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(merged));
+      void AgonIndexedDB.putAll('sessions', merged);
+      for (const session of newSessions) {
+        this.dispatchOrQueue(
+          { key: `session:${session.id}`, kind: 'session', session },
+          () => AgonCloudSync.pushWorkoutSession(session)
+        );
+      }
+
+      return { ok: true, importedCount: newSessions.length, format: parsed.format };
+    } catch (e) {
+      console.error('Falha ao importar planilha CSV:', e);
+      return { ok: false, importedCount: 0, format: 'unknown' };
+    }
   }
 
   static importDataJSON(jsonStr: string): boolean {
