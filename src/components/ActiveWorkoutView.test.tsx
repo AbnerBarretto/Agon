@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ActiveWorkoutView } from './ActiveWorkoutView';
 import { AgonCloudSync } from '../services/supabaseClient';
+import { agonHistory } from '../utils/historyStack';
 import type { RoutineDay } from '../types';
 
 const sampleDay: RoutineDay = {
@@ -22,6 +23,9 @@ const sampleDay: RoutineDay = {
 describe('ActiveWorkoutView', () => {
   beforeEach(() => {
     vi.spyOn(AgonCloudSync, 'isConfigured').mockReturnValue(false);
+    window.history.replaceState(null, '', '/app');
+    agonHistory.resetForTests();
+    agonHistory.initialize();
   });
 
   it('opens set actions popup on set number click, adds warmup/extra sets, and deletes a set', () => {
@@ -74,5 +78,64 @@ describe('ActiveWorkoutView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Salvar treino no histórico/i }));
     expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it('intercepts Browser Back to close inner popups first and protects active workout with discard confirmation', async () => {
+    const onCancel = vi.fn();
+    render(
+      <ActiveWorkoutView
+        routineDay={sampleDay}
+        routineName="ABC"
+        onFinish={vi.fn()}
+        onCancel={onCancel}
+      />
+    );
+
+    // 1. Open set options popup -> Back closes only the popup
+    fireEvent.click(screen.getByRole('button', { name: '1' }));
+    expect(screen.getByText('Série 1')).toBeInTheDocument();
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 25));
+    });
+    expect(screen.queryByText('Série 1')).not.toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
+
+    // 2. Open finish modal -> Back closes only the finish modal
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar treino/i }));
+    expect(screen.getByText('Treino concluído')).toBeInTheDocument();
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 25));
+    });
+    expect(screen.queryByText('Treino concluído')).not.toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
+
+    // 3. Back on active workout opens "Descartar treino?" confirmation instead of losing session
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 25));
+    });
+    expect(screen.getByText('Descartar treino?')).toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
+
+    // 4. Back again dismisses "Descartar treino?" and keeps workout protected
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 25));
+    });
+    expect(screen.queryByText('Descartar treino?')).not.toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
+
+    // 5. Back again re-opens "Descartar treino?", and confirming exits the session
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 25));
+    });
+    expect(screen.getByText('Descartar treino?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar sessão' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });
