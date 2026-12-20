@@ -15,6 +15,7 @@ import {
 } from './utils/nativeBridge';
 import { type AppTab } from './utils/routing';
 import { agonHistory, useHistoryLayer, type NavigationSnapshot } from './utils/historyStack';
+import { I18nProvider, useI18n } from './i18n';
 import {
   consumePendingSharedImport,
   processSharedImportPayload,
@@ -43,6 +44,15 @@ const getHistoryEnvOptions = () => ({
 });
 
 export function App() {
+  return (
+    <I18nProvider>
+      <AppShell />
+    </I18nProvider>
+  );
+}
+
+function AppShell() {
+  const { lang, setLang, t } = useI18n();
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     AgonStorageService.initializeDefaults();
     return AgonStorageService.getCurrentUser();
@@ -241,7 +251,7 @@ export function App() {
         <div className="agon-topbar-actions">
           {isOffline && (
             <span
-              title="Sem internet — seus treinos estão salvos localmente e sincronizam quando reconectar"
+              title={t('common.topbar.offlineTitle')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -255,15 +265,15 @@ export function App() {
               }}
             >
               <WifiOff size={13} />
-              <span>Offline</span>
+              <span>{t('common.topbar.offlineBadge')}</span>
             </span>
           )}
 
           <button
             className="icon-btn"
             onClick={handleToggleTheme}
-            title={theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'}
-            aria-label="Alternar tema"
+            title={theme === 'light' ? t('common.topbar.enableDark') : t('common.topbar.enableLight')}
+            aria-label={t('common.topbar.toggleTheme')}
           >
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
@@ -272,8 +282,8 @@ export function App() {
             <button
               className="icon-btn"
               onClick={() => setIsProfileMenuOpen(prev => !prev)}
-              title="Meu perfil"
-              aria-label="Abrir menu do perfil"
+              title={t('common.topbar.myProfile')}
+              aria-label={t('common.topbar.openProfileMenu')}
               aria-expanded={isProfileMenuOpen}
             >
               <User size={18} />
@@ -285,7 +295,7 @@ export function App() {
                   position: 'absolute',
                   top: 'calc(100% + 8px)',
                   right: 0,
-                  width: '180px',
+                  width: '192px',
                   backgroundColor: 'var(--bg-elevated)',
                   border: '1px solid var(--divider)',
                   borderRadius: '14px',
@@ -312,8 +322,36 @@ export function App() {
                   }}
                 >
                   <User size={15} />
-                  <span>Meu perfil</span>
+                  <span>{t('common.topbar.myProfile')}</span>
                 </button>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '4px',
+                    padding: '2px',
+                    backgroundColor: 'var(--bg-surface)',
+                    borderRadius: '10px'
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLang('pt-BR')}
+                    className={`segmented-item ${lang === 'pt-BR' ? 'active' : ''}`}
+                    style={{ fontSize: '0.76rem', padding: '6px 4px', borderRadius: '8px' }}
+                  >
+                    PT-BR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('en-US')}
+                    className={`segmented-item ${lang === 'en-US' ? 'active' : ''}`}
+                    style={{ fontSize: '0.76rem', padding: '6px 4px', borderRadius: '8px' }}
+                  >
+                    EN-US
+                  </button>
+                </div>
 
                 <button
                   type="button"
@@ -339,7 +377,7 @@ export function App() {
                   }}
                 >
                   <LogOut size={15} />
-                  <span>Sair</span>
+                  <span>{t('common.topbar.signOut')}</span>
                 </button>
               </div>
             )}
@@ -379,14 +417,14 @@ export function App() {
         )}
       </main>
 
-      <nav className="agon-bottom-nav" aria-label="Navegação principal">
+      <nav className="agon-bottom-nav" aria-label={t('common.nav.ariaLabel')}>
         <div className="agon-bottom-nav-inner">
           <button
             onClick={() => selectTab('treino')}
             className={`bottom-nav-item ${activeTab === 'treino' ? 'active' : ''}`}
           >
             <Dumbbell size={21} />
-            <span>Hoje</span>
+            <span>{t('common.nav.today')}</span>
           </button>
 
           <button
@@ -394,7 +432,7 @@ export function App() {
             className={`bottom-nav-item ${activeTab === 'rotinas' ? 'active' : ''}`}
           >
             <Layers size={21} />
-            <span>Rotinas</span>
+            <span>{t('common.nav.routines')}</span>
           </button>
 
           <button
@@ -402,7 +440,7 @@ export function App() {
             className={`bottom-nav-item ${activeTab === 'mapa' ? 'active' : ''}`}
           >
             <Activity size={21} />
-            <span>Corpo</span>
+            <span>{t('common.nav.body')}</span>
           </button>
         </div>
       </nav>

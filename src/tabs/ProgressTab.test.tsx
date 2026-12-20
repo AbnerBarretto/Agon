@@ -4,6 +4,7 @@ import { ProgressTab } from './ProgressTab';
 import { AgonStorageService } from '../services/storage';
 import { AgonCloudSync } from '../services/supabaseClient';
 import { agonHistory } from '../utils/historyStack';
+import { I18nProvider } from '../i18n';
 
 describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
   beforeEach(() => {
@@ -99,5 +100,26 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
 
     expect(onDataChanged).toHaveBeenCalled();
     expect(AgonStorageService.getWorkoutSessions().some((s) => s.dayName === 'Hevy Pull Day')).toBe(true);
+  });
+
+  it('switches language between Português (BR) and English (US) in Preferences', () => {
+    const user = AgonStorageService.registerUser('Abner', 'abner@agon.app', '123456');
+
+    render(
+      <I18nProvider>
+        <ProgressTab
+          currentUser={user}
+          onLogout={vi.fn()}
+          onDataChanged={vi.fn()}
+        />
+      </I18nProvider>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Evolução' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'English (US)' }));
+
+    expect(screen.getByRole('heading', { name: 'Progress' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export data' })).toBeInTheDocument();
+    expect(AgonStorageService.getLanguage()).toBe('en-US');
   });
 });

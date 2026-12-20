@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { AgonStorageService, formatDateKey } from '../services/storage';
 import { MuscleMap2D } from '../components/MuscleMap2D';
 import { Check } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 interface MuscleMapTabProps {
   onDataChanged?: () => void;
 }
 
 export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => {
+  const { lang, t } = useI18n();
   const [period, setPeriod] = useState<'today' | 'week' | 'month'>('week');
   const fatigueData = AgonStorageService.getMuscleFatigueMap(period);
   const bodyweightLogs = AgonStorageService.getBodyweightLogs();
@@ -43,8 +45,8 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
       <section>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
           <div>
-            <h1 className="page-title">Corpo</h1>
-            <p className="page-subtitle">Ativação muscular e acompanhamento corporal</p>
+            <h1 className="page-title">{t('body.title')}</h1>
+            <p className="page-subtitle">{t('body.subtitle')}</p>
           </div>
 
           <div className="segmented-control">
@@ -55,7 +57,7 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
                 onClick={() => setPeriod(p)}
                 className={`segmented-item ${period === p ? 'active' : ''}`}
               >
-                {p === 'today' ? 'Hoje' : p === 'week' ? '7 dias' : '30 dias'}
+                {p === 'today' ? t('body.periodToday') : p === 'week' ? t('body.periodWeek') : t('body.periodMonth')}
               </button>
             ))}
           </div>
@@ -71,7 +73,7 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
         }}>
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
-              Músculos
+              {t('body.musclesMetric')}
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {trainedMuscles.length}/16
@@ -80,7 +82,7 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
 
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
-              Séries
+              {t('body.setsMetric')}
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {totalSetsInPeriod}
@@ -89,7 +91,7 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
 
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
-              Peso
+              {t('body.weightMetric')}
             </span>
             <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
               {latestWeight ? `${latestWeight.weightKg} kg` : '—'}
@@ -110,12 +112,17 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '12px' }}>
           <div>
             <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 800 }}>
-              Peso corporal
+              {t('body.bodyweightTitle')}
             </h3>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               {latestWeight
-                ? `Última pesagem: ${latestWeight.weightKg} kg (${latestWeight.date.split('-').reverse().join('/')})${weightDelta !== null ? ` • ${weightDelta > 0 ? `+${weightDelta}` : weightDelta} kg` : ''}`
-                : 'Registre seu peso para acompanhar a evolução'}
+                ? `${t('body.lastWeighIn', {
+                    weight: latestWeight.weightKg,
+                    date: lang === 'en-US'
+                      ? latestWeight.date
+                      : latestWeight.date.split('-').reverse().join('/')
+                  })}${weightDelta !== null ? ` • ${weightDelta > 0 ? `+${weightDelta}` : weightDelta} kg` : ''}`
+                : t('body.bodyweightEmptyHint')}
             </span>
           </div>
         </div>
@@ -124,7 +131,7 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
           <input
             type="text"
             inputMode="decimal"
-            placeholder="Peso de hoje em kg (ex: 78.4)"
+            placeholder={t('body.bodyweightPlaceholder')}
             value={quickWeightInput}
             onChange={(e) => setQuickWeightInput(e.target.value)}
             className="agon-input"
@@ -135,7 +142,7 @@ export const MuscleMapTab: React.FC<MuscleMapTabProps> = ({ onDataChanged }) => 
             className="btn-primary"
             style={{ width: 'auto', padding: '12px 20px' }}
           >
-            {weightSaved ? <Check size={18} /> : 'Registrar'}
+            {weightSaved ? <Check size={18} /> : t('body.registerBtn')}
           </button>
         </form>
       </section>

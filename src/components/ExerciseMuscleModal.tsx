@@ -3,31 +3,13 @@ import { BodyChart, ViewSide, type BodyState, type MuscleId } from 'body-muscles
 import type { ExerciseDefinition, MuscleGroup } from '../types';
 import { X } from 'lucide-react';
 import { useHistoryLayer } from '../utils/historyStack';
+import { useI18n } from '../i18n';
 
 interface ExerciseMuscleModalProps {
   exercise: ExerciseDefinition;
   onClose: () => void;
   onSelect?: (ex: ExerciseDefinition) => void;
 }
-
-const MUSCLE_LABELS: Record<MuscleGroup, string> = {
-  chest: 'Peitoral',
-  front_delts: 'Deltoide Anterior',
-  side_delts: 'Deltoide Lateral',
-  rear_delts: 'Deltoide Posterior',
-  biceps: 'Bíceps',
-  triceps: 'Tríceps',
-  forearms: 'Antebraços',
-  abs: 'Abdômen',
-  obliques: 'Oblíquos',
-  traps: 'Trapézio',
-  lats: 'Dorsais (Costas)',
-  lower_back: 'Lombar',
-  glutes: 'Glúteos',
-  quads: 'Quadríceps',
-  hamstrings: 'Posterior de Coxa',
-  calves: 'Panturrilhas'
-};
 
 const AGON_TO_BODY_MUSCLES: Record<MuscleGroup, string[]> = {
   chest: ['chest-upper-left', 'chest-upper-right', 'chest-lower-left', 'chest-lower-right'],
@@ -57,6 +39,7 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
   onClose,
   onSelect
 }) => {
+  const { t, getCatalogName } = useI18n();
   useHistoryLayer(true, onClose, 'exercise-muscle-modal');
 
   const initialViewPosterior = exercise.primaryMuscles.some(m => POSTERIOR_MUSCLES.includes(m));
@@ -134,13 +117,13 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-              <span className="badge">{exercise.category}</span>
+              <span className="badge">{t(`common.categories.${exercise.category}` as const)}</span>
               {exercise.equipment && (
                 <span className="badge">{exercise.equipment}</span>
               )}
             </div>
             <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {exercise.name}
+              {getCatalogName(exercise.id, exercise.name)}
             </h3>
           </div>
 
@@ -157,25 +140,25 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
               onClick={() => setActiveView('anterior')}
               className={`segmented-item ${activeView === 'anterior' ? 'active' : ''}`}
             >
-              Frente
+              {t('routines.muscleModal.front')}
             </button>
             <button
               type="button"
               onClick={() => setActiveView('posterior')}
               className={`segmented-item ${activeView === 'posterior' ? 'active' : ''}`}
             >
-              Costas
+              {t('routines.muscleModal.back')}
             </button>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
-              <span>Principal</span>
+              <span>{t('routines.muscleModal.primaryLegend')}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f97316' }} />
-              <span>Secundário</span>
+              <span>{t('routines.muscleModal.secondaryLegend')}</span>
             </div>
           </div>
         </div>
@@ -207,12 +190,12 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: onSelect ? '18px' : '0' }}>
           <div>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-              Foco principal
+              {t('routines.muscleModal.primaryFocus')}
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
               {exercise.primaryMuscles.map(m => (
                 <span key={m} className="badge badge-active">
-                  {MUSCLE_LABELS[m] || m}
+                  {t(`common.muscles.${m}` as const)}
                 </span>
               ))}
             </div>
@@ -221,12 +204,12 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
           {exercise.secondaryMuscles && exercise.secondaryMuscles.length > 0 && (
             <div>
               <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                Sinergistas (secundários)
+                {t('routines.muscleModal.secondaryFocus')}
               </span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 {exercise.secondaryMuscles.map(m => (
                   <span key={m} className="badge">
-                    {MUSCLE_LABELS[m] || m}
+                    {t(`common.muscles.${m}` as const)}
                   </span>
                 ))}
               </div>
@@ -243,7 +226,7 @@ export const ExerciseMuscleModal: React.FC<ExerciseMuscleModalProps> = ({
             }}
             className="btn-primary"
           >
-            Adicionar este exercício
+            {t('routines.muscleModal.addThisExercise')}
           </button>
         )}
       </div>

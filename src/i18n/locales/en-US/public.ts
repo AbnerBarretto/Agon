@@ -1,0 +1,120 @@
+import type { ptPublic } from '../pt-BR/public';
+
+export const enPublic: typeof ptPublic = {
+  auth: {
+    subtitle: 'Your minimalist workout log',
+    loginTab: 'Sign in',
+    registerTab: 'Create account',
+    nameLabel: 'What should we call you?',
+    namePlaceholder: 'e.g. Alex, Jordan...',
+    emailLabel: 'Email',
+    emailPlaceholder: 'name@example.com',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'At least 4 characters',
+    loginSubmit: 'Sign in to Agon',
+    registerSubmit: 'Start training',
+    offlineNote: 'Your workouts are saved offline on this device and sync to the cloud when connected.',
+    fillEmailPassword: 'Enter your email and password.',
+    fillName: 'Enter your name to create an account.',
+    passwordMin: 'Password must be at least 4 characters.'
+  },
+  landing: {
+    privacyNav: 'Privacy',
+    continueWorkout: 'Continue training',
+    signIn: 'Sign in',
+    eyebrow: 'Web App & Android',
+    titleLine1: 'Train with Focus.',
+    titleLine2: 'Log, Progress, Track & Outlift.',
+    subtitle:
+      'Your minimalist gym tracker. Log sets, weights, and muscle volume in seconds — works 100% offline in the gym and syncs automatically to the cloud when you are back online.',
+    openMyAgon: 'Open my Agon',
+    openWebApp: 'Open Web App',
+    downloadAndroid: 'Get on Android',
+    installApp: 'Install App',
+    featuresAria: 'Agon features',
+    feat1Title: 'Previous Load Memory',
+    feat1Desc: 'Your previous weights and reps are pre-filled so you can beat your last session.',
+    feat2Title: '2D Muscle Map',
+    feat2Desc: 'Visualize trained muscle groups and track weekly sets and total volume.',
+    feat3Title: 'Rest Timer',
+    feat3Desc: 'Automatic countdown after every set, accurate even with your screen locked.',
+    feat4Title: 'Offline-First + Cloud',
+    feat4Desc: 'Train with zero signal in any gym basement; your logs sync automatically later.',
+    footerCopy: '© {year} Agon • Minimalist Workout Tracker',
+    footerWebApp: 'Web App',
+    footerPrivacy: 'Privacy Policy',
+    footerDeleteAccount: 'Delete Account',
+    installDialogTitle: 'Install Agon',
+    installDialogAndroid: 'Android / Chrome',
+    installDialogAndroidStep: 'tap the ⋮ menu and choose Install app.',
+    installDialogIos: 'iPhone (Safari)',
+    installDialogIosStep: 'tap Share and then Add to Home Screen.',
+    installDialogOpenNow: 'Open Agon now'
+  },
+  download: {
+    title: 'Agon on your phone',
+    subtitle: 'Install as a native-feel app to train offline with zero distractions in the gym.',
+    installDirectBtn: 'Install Agon now',
+    installedNote: 'Or open the app already installed on your home screen.',
+    iosTitle: 'How to install on iPhone (Safari)',
+    iosStep1: 'Tap the Share icon in the Safari bottom bar.',
+    iosStep2: 'Scroll down and tap Add to Home Screen.',
+    iosStep3: 'Confirm by tapping Add in the top right corner.',
+    androidTitle: 'How to install on Android (Chrome)',
+    androidStep1: 'Tap the ⋮ menu in the top right corner of Chrome.',
+    androidStep2: 'Select Install app or Add to Home screen.',
+    androidStep3: 'Confirm to create the Agon app icon.',
+    openInBrowserBtn: 'Continue in browser'
+  },
+  pwaBanner: {
+    title: 'Install Agon on Phone',
+    descDefault: 'Fast offline access right from your home screen',
+    descIos: 'In Safari, tap Share ↑ and then "Add to Home Screen"',
+    installBtn: 'Install',
+    howBtn: 'How?',
+    iosStepsTitle: 'Install on iPhone / iPad',
+    iosStepsBody: 'In Safari, tap the Share button (square with upward arrow) and select "Add to Home Screen".',
+    iosStepsConfirm: 'Got it'
+  },
+  legal: {
+    backHomeAria: 'Back to Agon home',
+    homeBtn: 'Home',
+    openAppBtn: 'Open App',
+    privacyUpdated: 'Last updated: December 2026',
+    privacyTitle: 'Privacy Policy — Agon',
+    privacyS1Title: '1. Data we collect',
+    privacyS1Intro:
+      'Agon collects only the data strictly needed to provide workout logging and cloud sync across your devices:',
+    privacyS1Item1: 'Account data: name and email address used for authentication.',
+    privacyS1Item2:
+      'Workout data: created routines, custom exercises, finished workouts, weights, reps, notes, and optional bodyweight logs.',
+    privacyS2Title: '2. How we store and protect your data',
+    privacyS2Item1:
+      'Data is stored locally on your device (localStorage and IndexedDB) for 100% offline operation.',
+    privacyS2Item2:
+      'When online with an active account, data syncs over HTTPS to a database protected by authentication and user isolation (Row Level Security — RLS) on Supabase.',
+    privacyS2Item3: 'We do not sell, rent, or share your personal data with third parties or ad networks.',
+    privacyS3Title: '3. Android app permissions',
+    privacyS3Item1: 'Notifications (optional): used exclusively to alert you when your rest timer finishes.',
+    privacyS3Item2: 'Vibration (Haptics): used for tactile feedback when completing sets and finishing rest.',
+    privacyS4Title: '4. Your rights & account deletion',
+    privacyS4Body:
+      'You can export a JSON/CSV backup or permanently delete your account and all data anytime directly inside the app (Profile Menu → My profile → Data & account → Delete my account) or at /excluir-conta.',
+    deleteEyebrow: 'Your data control',
+    deleteTitle: 'Account & Data Deletion — Agon',
+    deleteS1Title: 'How to delete your account immediately in the app',
+    deleteS1Step1: 'Open Agon (on Android or Web App) and sign in to your account.',
+    deleteS1Step2: 'Tap the Profile icon in the top right and open My profile.',
+    deleteS1Step3: 'Scroll down to Data & account.',
+    deleteS1Step4: 'Tap Delete my account and confirm.',
+    deleteS2Title: 'What is permanently removed',
+    deleteS2Item1: 'Your profile (name, email, and authentication credentials).',
+    deleteS2Item2:
+      'All your workout routines, session history, bodyweight logs, and custom exercises synced to the cloud.',
+    deleteS2Item3: 'Cached local data (localStorage and IndexedDB) on your current device.',
+    deleteS2Note:
+      'Cloud deletion is immediate and irreversible. If you want a copy first, use Export data on the same screen.',
+    deleteGoAppBtn: 'Open App to delete account',
+    deleteReadPrivacyBtn: 'Read Privacy Policy'
+  }
+};

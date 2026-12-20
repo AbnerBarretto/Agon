@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Activity, CloudOff, Dumbbell, Smartphone, Timer } from 'lucide-react';
 import logoDark from '../assets/logo-dark.png';
 import { useHistoryLayer } from '../utils/historyStack';
+import { useI18n } from '../i18n';
 import './LandingPage.css';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -22,6 +23,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenApp,
   onNavigate
 }) => {
+  const { lang, setLang, t } = useI18n();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstallDialogOpen, setIsInstallDialogOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -134,7 +136,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <span className="agon-landing-wordmark">Agon</span>
           </button>
 
-          <nav className="agon-landing-nav" aria-label="Links principais">
+          <nav className="agon-landing-nav" aria-label={t('common.nav.ariaLabel')}>
+            <button
+              type="button"
+              className="agon-landing-nav-link"
+              onClick={() => setLang(lang === 'pt-BR' ? 'en-US' : 'pt-BR')}
+              aria-label={t('common.topbar.languageLabel')}
+            >
+              {lang === 'pt-BR' ? 'EN' : 'PT'}
+            </button>
             <a
               href="/privacidade"
               className="agon-landing-nav-link"
@@ -143,7 +153,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onNavigate('/privacidade');
               }}
             >
-              Privacidade
+              {t('public.landing.privacyNav')}
             </a>
             <button
               type="button"
@@ -151,7 +161,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               className="agon-landing-pill agon-landing-pill-solid"
               style={{ padding: '9px 20px', fontSize: '0.88rem' }}
             >
-              {isLoggedIn ? 'Continuar treino' : 'Entrar'}
+              {isLoggedIn ? t('public.landing.continueWorkout') : t('public.landing.signIn')}
             </button>
           </nav>
         </div>
@@ -162,19 +172,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="agon-landing-heading-group">
             <p className="agon-landing-eyebrow">
               <Smartphone size={14} />
-              <span>Web App &amp; Android</span>
+              <span>{t('public.landing.eyebrow')}</span>
             </p>
             <h1 className="agon-landing-title">
-              Treine com Foco.
+              {t('public.landing.titleLine1')}
               <br />
               <span className="agon-landing-title-accent">
-                Registre, Evolua, Controle &amp; Supere.
+                {t('public.landing.titleLine2')}
               </span>
             </h1>
             <p className="agon-landing-subtitle">
-              Seu aplicativo minimalista de academia. Registre séries, cargas e evolução muscular
-              em segundos — funciona 100% offline na academia e sincroniza automaticamente na nuvem
-              quando você volta a ter internet.
+              {t('public.landing.subtitle')}
             </p>
           </div>
 
@@ -184,7 +192,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               onClick={onOpenApp}
               className="agon-landing-pill agon-landing-pill-outline"
             >
-              {isLoggedIn ? 'Abrir meu Agon' : 'Abrir Web App'}
+              {isLoggedIn ? t('public.landing.openMyAgon') : t('public.landing.openWebApp')}
             </button>
 
             <button
@@ -192,49 +200,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               onClick={handleDownloadClick}
               className="agon-landing-pill agon-landing-pill-solid"
             >
-              {PLAY_STORE_URL ? 'Baixar no Android' : 'Instalar App'}
+              {PLAY_STORE_URL ? t('public.landing.downloadAndroid') : t('public.landing.installApp')}
             </button>
           </div>
         </div>
       </main>
 
-      <section className="agon-landing-features" aria-label="Recursos do Agon">
+      <section className="agon-landing-features" aria-label={t('public.landing.featuresAria')}>
         <article className="agon-landing-feature-card">
           <span className="agon-landing-feature-icon" aria-hidden="true">
             <Dumbbell size={18} />
           </span>
-          <h2>Memória de Cargas</h2>
-          <p>Suas últimas cargas e repetições já vêm preenchidas para você superar o treino anterior.</p>
+          <h2>{t('public.landing.feat1Title')}</h2>
+          <p>{t('public.landing.feat1Desc')}</p>
         </article>
 
         <article className="agon-landing-feature-card">
           <span className="agon-landing-feature-icon" aria-hidden="true">
             <Activity size={18} />
           </span>
-          <h2>Mapa Muscular 2D</h2>
-          <p>Visualize os grupos musculares trabalhados e acompanhe volume e tonelagem da semana.</p>
+          <h2>{t('public.landing.feat2Title')}</h2>
+          <p>{t('public.landing.feat2Desc')}</p>
         </article>
 
         <article className="agon-landing-feature-card">
           <span className="agon-landing-feature-icon" aria-hidden="true">
             <Timer size={18} />
           </span>
-          <h2>Timer de Descanso</h2>
-          <p>Contagem regressiva automática após cada série, precisa mesmo com a tela bloqueada.</p>
+          <h2>{t('public.landing.feat3Title')}</h2>
+          <p>{t('public.landing.feat3Desc')}</p>
         </article>
 
         <article className="agon-landing-feature-card">
           <span className="agon-landing-feature-icon" aria-hidden="true">
             <CloudOff size={18} />
           </span>
-          <h2>Offline-First + Nuvem</h2>
-          <p>Treine sem sinal no subsolo da academia; seus dados sincronizam automaticamente depois.</p>
+          <h2>{t('public.landing.feat4Title')}</h2>
+          <p>{t('public.landing.feat4Desc')}</p>
         </article>
       </section>
 
       <footer className="agon-landing-footer">
         <div className="agon-landing-footer-inner">
-          <span>© {new Date().getFullYear()} Agon • Aplicativo de Treino Minimalista</span>
+          <span>{t('public.landing.footerCopy', { year: new Date().getFullYear() })}</span>
           <div className="agon-landing-footer-links">
             <a
               href="/app"
@@ -243,7 +251,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onOpenApp();
               }}
             >
-              Web App
+              {t('public.landing.footerWebApp')}
             </a>
             <a
               href="/privacidade"
@@ -252,7 +260,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onNavigate('/privacidade');
               }}
             >
-              Política de Privacidade
+              {t('public.landing.footerPrivacy')}
             </a>
             <a
               href="/excluir-conta"
@@ -261,7 +269,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onNavigate('/excluir-conta');
               }}
             >
-              Excluir Conta
+              {t('public.landing.footerDeleteAccount')}
             </a>
           </div>
         </div>
@@ -276,12 +284,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       >
         <div className="agon-install-dialog-content">
           <h1 id="agon-install-dialog-title" className="agon-install-dialog-title">
-            Instalar o Agon
+            {t('public.landing.installDialogTitle')}
           </h1>
           <p className="agon-install-dialog-desc">
-            No <strong>Android / Chrome</strong>, toque no menu <strong>⋮</strong> e escolha{' '}
-            <strong>Instalar aplicativo</strong>. No <strong>iPhone (Safari)</strong>, toque em{' '}
-            <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.
+            <strong>{t('public.landing.installDialogAndroid')}</strong>: {t('public.landing.installDialogAndroidStep')}{' '}
+            <strong>{t('public.landing.installDialogIos')}</strong>: {t('public.landing.installDialogIosStep')}
           </p>
           <div className="agon-install-dialog-actions">
             <button
@@ -292,7 +299,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               }}
               className="agon-landing-pill agon-landing-pill-solid agon-install-dialog-btn"
             >
-              Abrir Agon agora
+              {t('public.landing.installDialogOpenNow')}
             </button>
             <button
               type="button"
@@ -300,7 +307,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               onClick={closeInstallDialog}
               className="agon-landing-pill agon-landing-pill-outline agon-install-dialog-btn"
             >
-              Fechar
+              {t('common.actions.close')}
             </button>
           </div>
         </div>

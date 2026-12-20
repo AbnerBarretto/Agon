@@ -3,6 +3,7 @@ import { Download, ArrowUpRight, Check, Smartphone } from 'lucide-react';
 import { AgonStorageService } from '../services/storage';
 import logoLight from '../assets/logo-light.png';
 import logoDark from '../assets/logo-dark.png';
+import { useI18n } from '../i18n';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -14,6 +15,7 @@ interface DownloadPageProps {
 }
 
 export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
+  const { t } = useI18n();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -104,7 +106,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
             letterSpacing: '-1px',
             color: 'var(--text-primary)'
           }}>
-            Seu treino, direto ao ponto.
+            {t('public.download.title')}
           </h1>
           <p style={{
             fontSize: '1rem',
@@ -113,7 +115,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
             marginTop: '14px',
             maxWidth: '44ch'
           }}>
-            Instale o Agon direto no celular sem precisar de loja de aplicativos. Funciona offline na academia e sincroniza na nuvem.
+            {t('public.download.subtitle')}
           </p>
         </div>
 
@@ -122,17 +124,17 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
           {isInstalled ? (
             <button type="button" onClick={onOpenApp} className="btn-primary">
               <Check size={18} />
-              <span>Agon instalado • Entrar</span>
+              <span>{t('public.download.installedNote')}</span>
             </button>
           ) : (
             <button type="button" onClick={handleInstallClick} className="btn-primary">
               <Download size={18} />
-              <span>Instalar aplicativo</span>
+              <span>{t('public.download.installDirectBtn')}</span>
             </button>
           )}
 
           <button type="button" onClick={onOpenApp} className="btn-secondary">
-            <span>Já instalei / Entrar</span>
+            <span>{t('public.download.openInBrowserBtn')}</span>
             <ArrowUpRight size={17} />
           </button>
         </div>
@@ -170,13 +172,13 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
 
             {platform === 'android' ? (
               <ol style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                <li><strong style={{ color: 'var(--text-primary)' }}>1.</strong> No Chrome, toque no menu <strong style={{ color: 'var(--text-primary)' }}>⋮</strong> (canto superior direito).</li>
-                <li><strong style={{ color: 'var(--text-primary)' }}>2.</strong> Toque em <strong style={{ color: 'var(--text-primary)' }}>Instalar aplicativo</strong> ou <strong style={{ color: 'var(--text-primary)' }}>Adicionar à tela inicial</strong>.</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>1.</strong> {t('public.download.androidStep1')}</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>2.</strong> {t('public.download.androidStep2')}</li>
               </ol>
             ) : (
               <ol style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                <li><strong style={{ color: 'var(--text-primary)' }}>1.</strong> No Safari, toque no botão <strong style={{ color: 'var(--text-primary)' }}>Compartilhar</strong> na barra inferior.</li>
-                <li><strong style={{ color: 'var(--text-primary)' }}>2.</strong> Role e toque em <strong style={{ color: 'var(--text-primary)' }}>Adicionar à Tela de Início</strong>.</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>1.</strong> {t('public.download.iosStep1')}</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>2.</strong> {t('public.download.iosStep2')}</li>
               </ol>
             )}
           </section>

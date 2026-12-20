@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Download, X, Smartphone, Share } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -7,6 +8,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export const PwaInstallBanner: React.FC = () => {
+  const { t } = useI18n();
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
@@ -80,17 +82,17 @@ export const PwaInstallBanner: React.FC = () => {
             <Smartphone size={20} color="#2979FF" />
           </div>
           <div className="pwa-banner-text">
-            <span className="pwa-banner-title">Instalar Agon no Celular</span>
-            <span className="pwa-banner-subtitle">Use como aplicativo nativo em tela cheia</span>
+            <span className="pwa-banner-title">{t('public.pwaBanner.title')}</span>
+            <span className="pwa-banner-subtitle">{t('public.pwaBanner.descDefault')}</span>
           </div>
         </div>
 
         <div className="pwa-banner-actions">
           <button onClick={handleInstallClick} className="btn-pwa-install">
             <Download size={15} />
-            <span>Instalar</span>
+            <span>{t('public.pwaBanner.installBtn')}</span>
           </button>
-          <button onClick={handleDismiss} className="btn-pwa-close" title="Fechar aviso">
+          <button onClick={handleDismiss} className="btn-pwa-close" title={t('common.actions.close')}>
             <X size={16} />
           </button>
         </div>
@@ -104,7 +106,7 @@ export const PwaInstallBanner: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Smartphone size={22} color="var(--accent-blue)" />
                 <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-                  Instalar no iPhone / iPad
+                  {t('public.pwaBanner.iosStepsTitle')}
                 </h3>
               </div>
               <button 
@@ -116,34 +118,34 @@ export const PwaInstallBanner: React.FC = () => {
             </div>
 
             <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
-              Para instalar o Agon no seu iOS como um aplicativo nativo:
+              {t('public.pwaBanner.iosStepsBody')}
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '24px' }}>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center', background: 'rgba(255,255,255,0.03)', padding: '12px 14px', borderRadius: '10px' }}>
                 <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--accent-blue)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem' }}>1</div>
                 <div style={{ fontSize: '0.85rem', color: '#fff' }}>
-                  No Safari, toque no botão <strong>Compartilhar</strong> <Share size={14} style={{ display: 'inline', verticalAlign: 'middle', margin: '0 2px' }} /> na barra inferior.
+                  {t('public.download.iosStep1')} <Share size={14} style={{ display: 'inline', verticalAlign: 'middle', margin: '0 2px' }} />
                 </div>
               </div>
 
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center', background: 'rgba(255,255,255,0.03)', padding: '12px 14px', borderRadius: '10px' }}>
                 <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--accent-blue)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem' }}>2</div>
                 <div style={{ fontSize: '0.85rem', color: '#fff' }}>
-                  Role para baixo e selecione <strong>"Adicionar à Tela de Início"</strong>.
+                  {t('public.download.iosStep2')}
                 </div>
               </div>
 
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center', background: 'rgba(255,255,255,0.03)', padding: '12px 14px', borderRadius: '10px' }}>
                 <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--accent-blue)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem' }}>3</div>
                 <div style={{ fontSize: '0.85rem', color: '#fff' }}>
-                  Toque em <strong>"Adicionar"</strong> no canto superior direito. Pronto!
+                  {t('public.download.iosStep3')}
                 </div>
               </div>
             </div>
 
             <button onClick={() => setShowIosGuide(false)} className="btn-primary">
-              Entendido
+              {t('public.pwaBanner.iosStepsConfirm')}
             </button>
           </div>
         </div>

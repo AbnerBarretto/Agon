@@ -23,6 +23,7 @@ import confetti from 'canvas-confetti';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
 import { AgonConfirmModal, type AgonModalState } from './AgonConfirmModal';
 import { useHistoryLayer } from '../utils/historyStack';
+import { useI18n } from '../i18n';
 
 interface ActiveWorkoutViewProps {
   routineDay: RoutineDay;
@@ -43,6 +44,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
   onFinish,
   onCancel
 }) => {
+  const { t, formatNumber, getCatalogName } = useI18n();
   const [secondsElapsed, setSecondsElapsed] = useState(0);
   const workoutStartedAtRef = useRef<number | null>(null);
 
@@ -122,10 +124,10 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     setModalConfig({
       isOpen: true,
       type: 'danger',
-      title: 'Descartar treino?',
-      message: 'As séries marcadas nesta sessão não serão salvas.',
-      confirmText: 'Descartar sessão',
-      cancelText: 'Continuar treinando',
+      title: t('workout.active.discardTitle'),
+      message: t('workout.active.discardMsg'),
+      confirmText: t('workout.active.discardConfirm'),
+      cancelText: t('workout.active.keepTraining'),
       onConfirm: onCancel
     });
   };
@@ -482,7 +484,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             style={{ padding: '6px 8px', marginLeft: '-8px' }}
           >
             <ArrowLeft size={18} />
-            <span>Sair</span>
+            <span>{t('workout.active.leave')}</span>
           </button>
 
           {/* Cronômetro Geral Tabular */}
@@ -512,17 +514,19 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             className="btn-secondary"
             style={{ padding: '7px 12px', fontSize: '0.8rem', borderRadius: '999px' }}
           >
-            {isRestRunning ? `Descanso ${formatTimer(restSecondsLeft)}` : 'Descanso 60s'}
+            {isRestRunning
+              ? t('workout.active.restActiveLabel', { time: formatTimer(restSecondsLeft) })
+              : t('workout.active.restDefaultLabel')}
           </button>
         </div>
 
         {/* Título e Barra de Progresso Minimalista */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-            {cleanDayTitle}
+            {getCatalogName(routineDay.id, cleanDayTitle)}
           </h1>
           <span className="tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-            {completedSetsCount}/{totalSetsCount} séries
+            {t('workout.active.setsProgress', { done: completedSetsCount, total: totalSetsCount })}
           </span>
         </div>
 
@@ -586,7 +590,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                       overflow: 'hidden',
                       textOverflow: 'ellipsis'
                     }}>
-                      {ex.exerciseName}
+                      {getCatalogName(ex.exerciseId, ex.exerciseName)}
                     </h3>
                   </div>
 
@@ -595,8 +599,11 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '3px' }}>
                       <span className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
                         {prevRef
-                          ? `Última sessão: ${prevRef.bestWeightKg} kg × ${prevRef.bestReps} reps`
-                          : 'Primeira vez registrando este exercício'}
+                          ? t('workout.active.lastSession', {
+                              weight: prevRef.bestWeightKg,
+                              reps: prevRef.bestReps
+                            })
+                          : t('workout.active.firstTime')}
                       </span>
                       <button
                         type="button"
@@ -617,7 +624,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                         }}
                       >
                         <Activity size={12} />
-                        <span>Músculos</span>
+                        <span>{t('workout.active.musclesBtn')}</span>
                       </button>
                     </div>
                   )}
@@ -639,10 +646,10 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
               {!isCollapsed && (
                 <div style={{ marginTop: '16px' }}>
                   <div className="set-table-header">
-                    <span>SÉRIE</span>
-                    <span>KG</span>
-                    <span>REPS</span>
-                    <span>FEITO</span>
+                    <span>{t('workout.active.colSet')}</span>
+                    <span>{t('workout.active.colKg')}</span>
+                    <span>{t('workout.active.colReps')}</span>
+                    <span>{t('workout.active.colDone')}</span>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -655,7 +662,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                           type="button"
                           onClick={() => setSetMenuTarget({ exIdx, setIdx: sIdx })}
                           className="tabular-nums"
-                          title="Opções da série"
+                          title={t('workout.active.setOptionsTitle')}
                           style={{
                             width: '32px',
                             height: '34px',
@@ -688,7 +695,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                           value={s.weightKg}
                           onChange={(e) => updateSetWeight(exIdx, sIdx, parseFloat(e.target.value) || 0)}
                           className="set-input"
-                          aria-label={`Carga da série ${s.setNumber}`}
+                          aria-label={t('workout.active.weightAria', { num: s.setNumber })}
                         />
 
                         <input
@@ -697,7 +704,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                           value={s.reps}
                           onChange={(e) => updateSetReps(exIdx, sIdx, parseInt(e.target.value) || 0)}
                           className="set-input"
-                          aria-label={`Repetições da série ${s.setNumber}`}
+                          aria-label={t('workout.active.repsAria', { num: s.setNumber })}
                         />
 
                         <button
@@ -717,7 +724,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                             margin: '0 auto',
                             transition: 'all 0.15s ease'
                           }}
-                          aria-label={`Marcar série ${s.setNumber} como concluída`}
+                          aria-label={t('workout.active.completeAria', { num: s.setNumber })}
                         >
                           <Check size={18} strokeWidth={2.6} />
                         </button>
@@ -734,7 +741,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                       style={{ fontSize: '0.8rem', padding: '6px 10px' }}
                     >
                       <Plus size={14} />
-                      <span>Adicionar série</span>
+                      <span>{t('workout.active.addSet')}</span>
                     </button>
 
                     {ex.sets.length > 1 && (
@@ -744,7 +751,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                         className="btn-ghost"
                         style={{ fontSize: '0.78rem', padding: '6px 10px', color: 'var(--text-muted)' }}
                       >
-                        Remover última
+                        {t('workout.active.removeLastSet')}
                       </button>
                     )}
                   </div>
@@ -757,12 +764,12 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
         {/* Cardios se houver na rotina */}
         {cardios.length > 0 && (
           <div className="surface-block">
-            <span className="section-label">Cardio complementar</span>
+            <span className="section-label">{t('workout.active.cardioLabel')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {cardios.map((c, idx) => (
                 <div key={c.cardioId + idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
                   <div>
-                    <strong style={{ fontSize: '0.95rem', display: 'block' }}>{c.name}</strong>
+                    <strong style={{ fontSize: '0.95rem', display: 'block' }}>{getCatalogName(c.cardioId, c.name)}</strong>
                     <div style={{ display: 'flex', gap: '8px', marginTop: '6px', alignItems: 'center' }}>
                       <input
                         type="number"
@@ -771,16 +778,16 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                         className="set-input"
                         style={{ width: '70px', padding: '6px' }}
                       />
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>min</span>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t('workout.active.minutesShort')}</span>
                       <select
                         value={c.intensity}
                         onChange={(e) => updateCardioIntensity(idx, e.target.value as CardioIntensity)}
                         className="set-input"
                         style={{ width: 'auto', padding: '6px 10px', fontSize: '0.8rem' }}
                       >
-                        <option value="leve">Leve</option>
-                        <option value="moderado">Moderado</option>
-                        <option value="intenso">Intenso</option>
+                        <option value="leve">{t('common.cardioIntensity.leve')}</option>
+                        <option value="moderado">{t('common.cardioIntensity.moderado')}</option>
+                        <option value="intenso">{t('common.cardioIntensity.intenso')}</option>
                       </select>
                     </div>
                   </div>
@@ -819,7 +826,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           style={{ padding: '17px 24px', fontSize: '1rem' }}
         >
           <Check size={20} strokeWidth={2.5} />
-          <span>Finalizar treino ({calculateTotalVolume().toLocaleString('pt-BR')} kg)</span>
+          <span>{t('workout.active.finishWorkout', { volume: formatNumber(calculateTotalVolume()) })}</span>
         </button>
       </div>
 
@@ -848,7 +855,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             <Timer size={18} />
             <div>
               <span style={{ fontSize: '0.7rem', opacity: 0.75, display: 'block', lineHeight: 1 }}>
-                Descanso ativo
+                {t('workout.active.restBarTitle')}
               </span>
               <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800 }}>
                 {formatTimer(restSecondsLeft)}
@@ -901,7 +908,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                 display: 'flex',
                 alignItems: 'center'
               }}
-              title="Pular descanso"
+              title={t('workout.active.skipRest')}
             >
               <X size={18} />
             </button>
@@ -914,10 +921,13 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
         <div className="modal-overlay" onClick={() => setIsFinishing(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', fontWeight: 800, marginBottom: '4px' }}>
-              Treino concluído
+              {t('workout.active.summaryTitle')}
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '24px' }}>
-              {cleanDayTitle} • {formatTimer(secondsElapsed)} de duração
+              {t('workout.active.summarySubtitle', {
+                day: getCatalogName(routineDay.id, cleanDayTitle),
+                duration: formatTimer(secondsElapsed)
+              })}
             </p>
 
             <div style={{
@@ -928,19 +938,19 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             }}>
               <div className="surface-block" style={{ padding: '14px' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>
-                  Volume total
+                  {t('workout.active.totalVolumeLabel')}
                 </span>
                 <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
-                  {calculateTotalVolume().toLocaleString('pt-BR')} kg
+                  {formatNumber(calculateTotalVolume())} kg
                 </span>
               </div>
 
               <div className="surface-block" style={{ padding: '14px' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>
-                  Séries feitas
+                  {t('workout.active.setsDoneLabel')}
                 </span>
                 <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
-                  {completedSetsCount} de {totalSetsCount}
+                  {t('workout.active.setsOfTotal', { done: completedSetsCount, total: totalSetsCount })}
                 </span>
               </div>
             </div>
@@ -948,12 +958,12 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '24px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                  Peso corporal hoje (opcional, em kg)
+                  {t('workout.active.bodyweightLabel')}
                 </label>
                 <input
                   type="text"
                   inputMode="decimal"
-                  placeholder="Ex: 78.5"
+                  placeholder={t('workout.active.bodyweightPlaceholder')}
                   value={bodyweightInput}
                   onChange={(e) => setBodyweightInput(e.target.value)}
                   className="agon-input"
@@ -962,11 +972,11 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                  Observações da sessão (opcional)
+                  {t('workout.active.notesLabel')}
                 </label>
                 <input
                   type="text"
-                  placeholder="Como você se sentiu no treino?"
+                  placeholder={t('workout.active.notesPlaceholder')}
                   value={workoutNotes}
                   onChange={(e) => setWorkoutNotes(e.target.value)}
                   className="agon-input"
@@ -976,10 +986,10 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <button type="button" onClick={handleConfirmFinish} className="btn-primary">
-                Salvar treino no histórico
+                {t('workout.active.saveToHistory')}
               </button>
               <button type="button" onClick={() => setIsFinishing(false)} className="btn-secondary">
-                Voltar ao treino
+                {t('workout.active.backToWorkout')}
               </button>
             </div>
           </div>
@@ -1000,10 +1010,12 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             >
               <div style={{ marginBottom: '18px' }}>
                 <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
-                  {targetEx.exerciseName}
+                  {getCatalogName(targetEx.exerciseId, targetEx.exerciseName)}
                 </span>
                 <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  {targetSet.isWarmup ? 'Série de aquecimento' : `Série ${targetSet.setNumber}`}
+                  {targetSet.isWarmup
+                    ? t('workout.active.warmupSetTitle')
+                    : t('workout.active.workingSetTitle', { num: targetSet.setNumber })}
                 </h3>
               </div>
 
@@ -1019,7 +1031,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                 >
                   <Plus size={18} />
                   <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
-                    Adicionar outra série
+                    {t('workout.active.addAnotherSet')}
                   </span>
                 </button>
 
@@ -1034,7 +1046,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                 >
                   <Flame size={18} color="#D97706" />
                   <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
-                    Adicionar série de aquecimento
+                    {t('workout.active.addWarmupSet')}
                   </span>
                 </button>
 
@@ -1057,7 +1069,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                 >
                   <Trash2 size={18} />
                   <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
-                    {canDelete ? 'Excluir série' : 'Excluir série (mínimo 1 série)'}
+                    {canDelete ? t('workout.active.deleteSet') : t('workout.active.deleteSetMin')}
                   </span>
                 </button>
 
@@ -1067,7 +1079,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                   className="btn-secondary"
                   style={{ width: '100%', marginTop: '6px' }}
                 >
-                  Cancelar
+                  {t('common.actions.cancel')}
                 </button>
               </div>
             </div>

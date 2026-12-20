@@ -1,6 +1,7 @@
 import React from 'react';
 import { Trash2, CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
 import { useHistoryLayer } from '../utils/historyStack';
+import { useI18n } from '../i18n';
 
 export type AgonModalType = 'danger' | 'success' | 'warning' | 'info';
 
@@ -21,6 +22,7 @@ interface AgonConfirmModalProps {
 }
 
 export const AgonConfirmModal: React.FC<AgonConfirmModalProps> = ({ modal, onClose }) => {
+  const { t } = useI18n();
   const handleConfirm = () => {
     if (modal.onConfirm) {
       modal.onConfirm();
@@ -106,7 +108,7 @@ export const AgonConfirmModal: React.FC<AgonConfirmModalProps> = ({ modal, onClo
             width: '32px',
             height: '32px'
           }}
-          title="Fechar"
+          title={t('common.actions.close')}
         >
           <X size={16} />
         </button>
@@ -174,7 +176,7 @@ export const AgonConfirmModal: React.FC<AgonConfirmModalProps> = ({ modal, onClo
               cursor: 'pointer'
             }}
           >
-            {modal.confirmText || 'Confirmar'}
+            {modal.confirmText || t('common.actions.confirm')}
           </button>
 
           {hasCancel && (
@@ -184,7 +186,7 @@ export const AgonConfirmModal: React.FC<AgonConfirmModalProps> = ({ modal, onClo
               className="btn-secondary"
               style={{ width: '100%' }}
             >
-              {modal.cancelText || 'Cancelar'}
+              {modal.cancelText || t('common.actions.cancel')}
             </button>
           )}
         </div>
