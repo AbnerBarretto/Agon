@@ -24,8 +24,16 @@ const STORAGE_KEYS = {
   CUSTOM_CARDIOS: 'agon_custom_cardios',
   WORKOUT_SESSIONS: 'agon_workout_sessions',
   BODYWEIGHT_LOGS: 'agon_bodyweight_logs',
-  THEME: 'agon_theme_mode'
+  THEME: 'agon_theme_mode',
+  PENDING_SYNC_QUEUE: 'agon_pending_sync_queue'
 };
+
+export type PendingSyncOperation =
+  | { key: string; kind: 'routine'; userId: string; routine: Routine }
+  | { key: string; kind: 'delete_routine'; routineId: string }
+  | { key: string; kind: 'session'; session: WorkoutSession }
+  | { key: string; kind: 'bodyweight'; userId: string; date: string; weightKg: number }
+  | { key: string; kind: 'custom_exercise'; userId: string; exercise: ExerciseDefinition };
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -179,11 +187,14 @@ export class AgonStorageService {
       if (typeof window !== 'undefined' && !this.hasOnlineListener) {
         this.hasOnlineListener = true;
         window.addEventListener('online', () => {
-          void this.syncAllToCloud();
+          void this.flushPendingSyncQueue().then(() => this.syncAllToCloud());
         });
       }
 
-      // 2. Sincronizar automaticamente com Supabase Cloud (merge sem perder dados offline)
+      // 2. Enviar pendências da fila offline antes de puxar dados da nuvem
+      await this.flushPendingSyncQueue();
+
+      // 3. Sincronizar automaticamente com Supabase Cloud (merge sem perder dados offline)
       const currentUser = this.getCurrentUser();
       if (currentUser && AgonCloudSync.isConfigured() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
         await AgonCloudSync.pushUserProfile(currentUser);
@@ -241,6 +252,78 @@ export class AgonStorageService {
     } catch {
       // Continua funcionando com cache local
     }
+  }
+
+  static getPendingSyncQueue(): PendingSyncOperation[] {
+    const raw = localStorage.getItem(STORAGE_KEYS.PENDING_SYNC_QUEUE);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private static savePendingSyncQueue(queue: PendingSyncOperation[]) {
+    localStorage.setItem(STORAGE_KEYS.PENDING_SYNC_QUEUE, JSON.stringify(queue));
+    void AgonIndexedDB.setMeta('pendingSyncQueue', queue);
+  }
+
+  static enqueuePendingSync(op: PendingSyncOperation) {
+    const queue = this.getPendingSyncQueue().filter(item => item.key !== op.key);
+    queue.push(op);
+    this.savePendingSyncQueue(queue);
+  }
+
+  private static dispatchOrQueue(op: PendingSyncOperation, pushFn: () => Promise<boolean>) {
+    if (!AgonCloudSync.isConfigured()) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.enqueuePendingSync(op);
+      return;
+    }
+    void pushFn().then(ok => {
+      if (!ok) {
+        this.enqueuePendingSync(op);
+      }
+    }).catch(() => {
+      this.enqueuePendingSync(op);
+    });
+  }
+
+  static async flushPendingSyncQueue(): Promise<number> {
+    if (!AgonCloudSync.isConfigured()) return 0;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
+
+    const queue = this.getPendingSyncQueue();
+    if (queue.length === 0) return 0;
+
+    const remaining: PendingSyncOperation[] = [];
+    let syncedCount = 0;
+
+    for (const op of queue) {
+      let ok = false;
+      if (op.kind === 'routine') {
+        ok = await AgonCloudSync.pushRoutine(op.userId, op.routine);
+      } else if (op.kind === 'delete_routine') {
+        ok = await AgonCloudSync.deleteRoutineRemote(op.routineId);
+      } else if (op.kind === 'session') {
+        ok = await AgonCloudSync.pushWorkoutSession(op.session);
+      } else if (op.kind === 'bodyweight') {
+        ok = await AgonCloudSync.pushBodyweight(op.userId, op.date, op.weightKg);
+      } else if (op.kind === 'custom_exercise') {
+        ok = await AgonCloudSync.pushCustomExercise(op.userId, op.exercise);
+      }
+
+      if (ok) {
+        syncedCount++;
+      } else {
+        remaining.push(op);
+      }
+    }
+
+    this.savePendingSyncQueue(remaining);
+    return syncedCount;
   }
 
   static async syncAllToCloud(): Promise<boolean> {
@@ -412,6 +495,47 @@ export class AgonStorageService {
     void AgonCloudSync.signOutAuth();
   }
 
+  static async deleteCurrentAccountAsync(): Promise<boolean> {
+    const user = this.getCurrentUser();
+    let cloudOk = true;
+    if (user && AgonCloudSync.isConfigured()) {
+      cloudOk = await AgonCloudSync.deleteAccount(user.id);
+    }
+
+    const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
+    if (user && usersRaw) {
+      try {
+        const users: Array<UserProfile & { passwordHash: string }> = JSON.parse(usersRaw);
+        const remaining = users.filter(u => u.id !== user.id && u.email.toLowerCase() !== user.email.toLowerCase());
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(remaining));
+        await AgonIndexedDB.putAll('users', remaining);
+      } catch {
+        localStorage.removeItem(STORAGE_KEYS.USERS);
+      }
+    }
+
+    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+    localStorage.removeItem(STORAGE_KEYS.ROUTINES);
+    localStorage.removeItem(STORAGE_KEYS.WORKOUT_SESSIONS);
+    localStorage.removeItem(STORAGE_KEYS.BODYWEIGHT_LOGS);
+    localStorage.removeItem(STORAGE_KEYS.CUSTOM_EXERCISES);
+    localStorage.removeItem(STORAGE_KEYS.CUSTOM_CARDIOS);
+    localStorage.removeItem(STORAGE_KEYS.PENDING_SYNC_QUEUE);
+
+    await Promise.all([
+      AgonIndexedDB.setMeta('currentUser', null),
+      AgonIndexedDB.setMeta('pendingSyncQueue', []),
+      AgonIndexedDB.putAll('routines', []),
+      AgonIndexedDB.putAll('sessions', []),
+      AgonIndexedDB.putAll('bodyweight', []),
+      AgonIndexedDB.putAll('custom_exercises', []),
+      AgonIndexedDB.putAll('custom_cardios', [])
+    ]);
+
+    this.isHydrated = false;
+    return cloudOk;
+  }
+
   // --- ROTINAS ---
   static getRoutines(): Routine[] {
     const raw = localStorage.getItem(STORAGE_KEYS.ROUTINES);
@@ -439,7 +563,10 @@ export class AgonStorageService {
 
     const user = this.getCurrentUser();
     if (user) {
-      void AgonCloudSync.pushRoutine(user.id, routine);
+      this.dispatchOrQueue(
+        { key: `routine:${routine.id}`, kind: 'routine', userId: user.id, routine },
+        () => AgonCloudSync.pushRoutine(user.id, routine)
+      );
     }
     return routines;
   }
@@ -472,7 +599,10 @@ export class AgonStorageService {
     }
     localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
     void AgonIndexedDB.putAll('routines', routines);
-    void AgonCloudSync.deleteRoutineRemote(routineId);
+    this.dispatchOrQueue(
+      { key: `delete_routine:${routineId}`, kind: 'delete_routine', routineId },
+      () => AgonCloudSync.deleteRoutineRemote(routineId)
+    );
     return routines;
   }
 
@@ -497,7 +627,10 @@ export class AgonStorageService {
 
     const user = this.getCurrentUser();
     if (user) {
-      void AgonCloudSync.pushCustomExercise(user.id, newEx);
+      this.dispatchOrQueue(
+        { key: `custom_exercise:${newEx.id}`, kind: 'custom_exercise', userId: user.id, exercise: newEx },
+        () => AgonCloudSync.pushCustomExercise(user.id, newEx)
+      );
     }
     return newEx;
   }
@@ -579,7 +712,10 @@ export class AgonStorageService {
     sessions.unshift(session); // mais recente primeiro
     localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(sessions));
     void AgonIndexedDB.put('sessions', session);
-    void AgonCloudSync.pushWorkoutSession(session);
+    this.dispatchOrQueue(
+      { key: `session:${session.id}`, kind: 'session', session },
+      () => AgonCloudSync.pushWorkoutSession(session)
+    );
 
     // Atualizar Streak do usuário
     this.updateStreakAfterWorkout(session.date);
@@ -692,7 +828,10 @@ export class AgonStorageService {
 
     const user = this.getCurrentUser();
     if (user) {
-      void AgonCloudSync.pushBodyweight(user.id, dateKey, weightKg);
+      this.dispatchOrQueue(
+        { key: `bodyweight:${user.id}:${dateKey}`, kind: 'bodyweight', userId: user.id, date: dateKey, weightKg },
+        () => AgonCloudSync.pushBodyweight(user.id, dateKey, weightKg)
+      );
     }
   }
 

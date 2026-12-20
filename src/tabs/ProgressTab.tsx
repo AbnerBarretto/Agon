@@ -5,6 +5,7 @@ import {
   Download, 
   Upload, 
   LogOut, 
+  Trash2,
   ChevronDown, 
   ChevronUp
 } from 'lucide-react';
@@ -288,28 +289,64 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           </label>
         </div>
 
-        {/* Conta e Logout */}
+        {/* Conta, Logout e Exclusão de Conta (Obrigatório Google Play) */}
         <div style={{
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
+          flexDirection: 'column',
+          gap: '12px',
           paddingTop: '16px',
           marginTop: '8px',
           borderTop: '1px solid var(--divider)'
         }}>
-          <div>
-            <strong style={{ fontSize: '0.9rem', display: 'block' }}>{currentUser.name}</strong>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{currentUser.email}</span>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px'
+          }}>
+            <div>
+              <strong style={{ fontSize: '0.9rem', display: 'block' }}>{currentUser.name}</strong>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{currentUser.email}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onLogout}
+              className="btn-ghost"
+              style={{ color: 'var(--accent-crimson)' }}
+            >
+              <LogOut size={16} />
+              <span>Sair da conta</span>
+            </button>
           </div>
 
           <button
             type="button"
-            onClick={onLogout}
-            className="btn-ghost"
-            style={{ color: 'var(--accent-crimson)' }}
+            onClick={() => {
+              setModalConfig({
+                isOpen: true,
+                type: 'danger',
+                title: 'Excluir conta permanentemente?',
+                message:
+                  'Esta ação apagará seu perfil, rotinas, histórico de treinos e registros na nuvem e neste dispositivo. Não poderá ser desfeita.',
+                confirmText: 'Sim, excluir minha conta',
+                cancelText: 'Cancelar',
+                onConfirm: () => {
+                  void AgonStorageService.deleteCurrentAccountAsync().then(() => {
+                    onLogout();
+                  });
+                }
+              });
+            }}
+            className="btn-secondary"
+            style={{
+              width: '100%',
+              color: 'var(--accent-crimson)',
+              borderColor: 'rgba(239, 68, 68, 0.35)'
+            }}
           >
-            <LogOut size={16} />
-            <span>Sair da conta</span>
+            <Trash2 size={15} />
+            <span>Excluir minha conta</span>
           </button>
         </div>
       </section>

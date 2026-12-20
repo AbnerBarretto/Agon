@@ -91,16 +91,71 @@ CREATE TABLE IF NOT EXISTS public.custom_exercises (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Habilitar Row Level Security (RLS) com acesso público autenticado/anônimo sincronizado
+-- ============================================================================
+-- Segurança: Row Level Security (RLS) isolado por usuário autenticado (auth.uid)
+-- Obrigatório antes de publicar na Google Play Store!
+-- ============================================================================
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.routines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workout_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bodyweight_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.custom_exercises ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow public access to profiles" ON public.profiles FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public access to routines" ON public.routines FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public access to workout_sessions" ON public.workout_sessions FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public access to bodyweight_logs" ON public.bodyweight_logs FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public access to custom_exercises" ON public.custom_exercises FOR ALL USING (true) WITH CHECK (true);
+-- Remove políticas públicas antigas (inseguras) caso existam
+DROP POLICY IF EXISTS "Allow public access to profiles" ON public.profiles;
+DROP POLICY IF EXISTS "Allow public access to routines" ON public.routines;
+DROP POLICY IF EXISTS "Allow public access to workout_sessions" ON public.workout_sessions;
+DROP POLICY IF EXISTS "Allow public access to bodyweight_logs" ON public.bodyweight_logs;
+DROP POLICY IF EXISTS "Allow public access to custom_exercises" ON public.custom_exercises;
+
+DROP POLICY IF EXISTS "Users manage own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Users manage own routines" ON public.routines;
+DROP POLICY IF EXISTS "Users manage own sessions" ON public.workout_sessions;
+DROP POLICY IF EXISTS "Users manage own bodyweight" ON public.bodyweight_logs;
+DROP POLICY IF EXISTS "Users manage own custom exercises" ON public.custom_exercises;
+
+-- Políticas estritas: cada usuário só lê, cria, altera e apaga os próprios dados
+CREATE POLICY "Users manage own profile" ON public.profiles
+  FOR ALL USING (auth.uid()::text = id) WITH CHECK (auth.uid()::text = id);
+
+CREATE POLICY "Users manage own routines" ON public.routines
+  FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);
+
+CREATE POLICY "Users manage own sessions" ON public.workout_sessions
+  FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);
+
+CREATE POLICY "Users manage own bodyweight" ON public.bodyweight_logs
+  FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);
+
+CREATE POLICY "Users manage own custom exercises" ON public.custom_exercises
+  FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);
+
+-- ============================================================================
+-- RPC de Exclusão de Conta (Exigência obrigatória da Google Play Store)
+-- Permite que o próprio usuário autenticado apague todos os seus dados e conta
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.delete_user_account()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  uid uuid := auth.uid();
+BEGIN
+  IF uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  DELETE FROM public.workout_sessions WHERE user_id = uid::text;
+  DELETE FROM public.routines WHERE user_id = uid::text;
+  DELETE FROM public.bodyweight_logs WHERE user_id = uid::text;
+  DELETE FROM public.custom_exercises WHERE user_id = uid::text;
+  DELETE FROM public.profiles WHERE id = uid::text;
+  DELETE FROM auth.users WHERE id = uid;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_user_account() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_user_account() TO authenticated;
 
