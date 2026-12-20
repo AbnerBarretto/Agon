@@ -1049,12 +1049,20 @@ export class AgonStorageService {
     return exportSessionsToHevyCsv(this.getWorkoutSessions());
   }
 
-  static importDataCSV(csvText: string): { ok: boolean; importedCount: number; format: string } {
+  static importDataCSV(csvText: string): {
+    ok: boolean;
+    importedCount: number;
+    format: string;
+    emptyFile?: boolean;
+  } {
     try {
       const userId = this.getCurrentUser()?.id || 'anon';
       const parsed = parseCsvWorkoutSessions(csvText, userId, this.getAllExercises());
-      if (parsed.sessions.length === 0) {
+      if (parsed.format === 'unknown') {
         return { ok: false, importedCount: 0, format: parsed.format };
+      }
+      if (parsed.sessions.length === 0) {
+        return { ok: true, importedCount: 0, format: parsed.format, emptyFile: true };
       }
 
       const existing = this.getWorkoutSessions();
