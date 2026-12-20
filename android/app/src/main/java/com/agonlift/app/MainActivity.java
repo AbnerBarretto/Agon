@@ -5,15 +5,20 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.BridgeActivity;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     private String pendingSharedJson = null;
+    private boolean exportBridgeAttached = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,7 +36,49 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStart() {
         super.onStart();
+        attachNativeExportBridge();
         flushPendingShareToWebView();
+    }
+
+    private void attachNativeExportBridge() {
+        if (exportBridgeAttached || getBridge() == null) return;
+        WebView webView = getBridge().getWebView();
+        if (webView == null) return;
+        webView.addJavascriptInterface(new NativeExportBridge(), "AgonNativeExport");
+        exportBridgeAttached = true;
+    }
+
+    private class NativeExportBridge {
+        @JavascriptInterface
+        public boolean shareFile(String filename, String content, String mimeType) {
+            try {
+                String safeName = (filename == null || filename.trim().isEmpty())
+                    ? "agon_export.csv"
+                    : new File(filename).getName();
+                File outFile = new File(getCacheDir(), safeName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write((content != null ? content : "").getBytes(StandardCharsets.UTF_8));
+                }
+
+                Uri contentUri = FileProvider.getUriForFile(
+                    MainActivity.this,
+                    getPackageName() + ".fileprovider",
+                    outFile
+                );
+
+                Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                sendIntent.setType((mimeType != null && !mimeType.isEmpty()) ? mimeType : "text/csv");
+                sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                Intent chooser = Intent.createChooser(sendIntent, "Exportar arquivo do Agon");
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(chooser);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
     }
 
     private void handleIncomingIntent(Intent intent) {
