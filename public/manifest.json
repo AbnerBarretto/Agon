@@ -25,6 +25,7 @@
             "text/comma-separated-values",
             "application/csv",
             "application/vnd.ms-excel",
+            "application/octet-stream",
             "text/plain",
             "application/json",
             ".csv",
