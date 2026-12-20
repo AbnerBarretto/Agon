@@ -17,7 +17,7 @@ vi.mock('@capacitor/app', () => ({
   }
 }));
 
-import { registerAndroidBackHandler } from './nativeBridge';
+import { registerAndroidBackHandler, exportTextFile } from './nativeBridge';
 
 describe('registerAndroidBackHandler (Capacitor Android Back Button)', () => {
   beforeEach(() => {
@@ -69,5 +69,39 @@ describe('registerAndroidBackHandler (Capacitor Android Back Button)', () => {
 
     cleanup();
     expect(removeMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('exportTextFile (PWA & Native Android APK/AAB)', () => {
+  beforeEach(() => {
+    mockIsNativePlatform.mockReset();
+  });
+
+  it('uses native Android FileProvider share bridge when running in Capacitor APK/AAB', () => {
+    mockIsNativePlatform.mockReturnValue(true);
+    const shareFileMock = vi.fn().mockReturnValue(true);
+    const win = window as unknown as {
+      AgonNativeExport?: { shareFile?: (f: string, c: string, m: string) => boolean };
+    };
+    win.AgonNativeExport = { shareFile: shareFileMock };
+
+    const ok = exportTextFile('hevy.csv', 'title,reps\nPush,10', 'text/csv;charset=utf-8;');
+    expect(ok).toBe(true);
+    expect(shareFileMock).toHaveBeenCalledWith('hevy.csv', 'title,reps\nPush,10', 'text/csv');
+
+    delete win.AgonNativeExport;
+  });
+
+  it('falls back to Blob download anchor in PWA / web browsers', () => {
+    mockIsNativePlatform.mockReturnValue(false);
+    const createObjectUrlSpy = vi.fn(() => 'blob:pwa-csv');
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectUrlSpy, configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const ok = exportTextFile('agon.csv', 'data,treino\n2026-12-20,Peito', 'text/csv');
+    expect(ok).toBe(true);
+    expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
   });
 });

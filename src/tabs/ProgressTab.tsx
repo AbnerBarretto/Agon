@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AgonConfirmModal, type AgonModalState } from '../components/AgonConfirmModal';
 import { useHistoryLayer } from '../utils/historyStack';
+import { exportTextFile } from '../utils/nativeBridge';
 
 interface ProgressTabProps {
   currentUser: UserProfile;
@@ -43,15 +44,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   });
 
   const downloadFile = (content: string, filename: string, mimeType: string) => {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    exportTextFile(filename, content, mimeType);
     setIsExportModalOpen(false);
   };
 

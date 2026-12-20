@@ -33,6 +33,7 @@
                 <data android:mimeType="text/plain" />
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="*/*" />
             </intent-filter>
 
             <!-- Abrir arquivos .csv / .json diretamente com o Agon -->
