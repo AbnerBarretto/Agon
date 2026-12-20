@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agon-pwa-cache-v5';
+const CACHE_NAME = 'agon-pwa-cache-v6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

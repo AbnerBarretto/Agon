@@ -12,19 +12,19 @@
   "categories": ["fitness", "health", "sports"],
   "icons": [
     {
-      "src": "/app-icon-192.png",
+      "src": "/app-icon-192.png?v=2",
       "type": "image/png",
       "sizes": "192x192",
       "purpose": "any maskable"
     },
     {
-      "src": "/app-icon-512.png",
+      "src": "/app-icon-512.png?v=2",
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "any maskable"
     },
     {
-      "src": "/app-icon.png",
+      "src": "/app-icon.png?v=2",
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "any"
