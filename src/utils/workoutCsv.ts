@@ -162,9 +162,9 @@ function parseCsvRows(rawText: string): string[][] {
 function parseFlexibleDate(rawValue?: string, fallbackDateKey?: string): Date {
   const raw = (rawValue || '').trim();
   if (raw) {
-    // Hevy format: "19 Dec 2026, 14:00" or "19 Dec 2026 14:00"
+    // Hevy format: "19 Dec 2026, 14:00" or "20 dez. 2026, 14:30"
     const hevyMatch = raw.match(
-      /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/i
+      /^(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/i
     );
     if (hevyMatch) {
       const day = parseInt(hevyMatch[1], 10);
@@ -327,7 +327,7 @@ export function parseCsvWorkoutSessions(
   knownExercises: ExerciseDefinition[]
 ): ParsedCsvResult {
   const rows = parseCsvRows(rawText);
-  if (rows.length < 2) {
+  if (rows.length === 0) {
     return { format: 'unknown', sessions: [] };
   }
 
@@ -342,6 +342,9 @@ export function parseCsvWorkoutSessions(
   }
 
   const format: CsvFormat = isHevy ? 'hevy' : 'agon';
+  if (rows.length < 2) {
+    return { format, sessions: [] };
+  }
 
   interface SessionBucket {
     title: string;

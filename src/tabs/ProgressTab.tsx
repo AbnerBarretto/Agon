@@ -79,20 +79,22 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     const isCsv = file.name.toLowerCase().endsWith('.csv') || file.type.includes('csv');
 
     const processContent = (content: string) => {
-      if (isCsv || (!content.trim().startsWith('{') && content.includes('\n'))) {
+      const trimmed = content.trim();
+      if (isCsv || (!trimmed.startsWith('{') && !trimmed.startsWith('['))) {
         const result = AgonStorageService.importDataCSV(content);
         if (result.ok) {
           setModalConfig({
             isOpen: true,
-            type: 'success',
-            title: 'Dados importados',
-            message:
-              result.importedCount > 0
+            type: result.emptyFile ? 'info' : 'success',
+            title: result.emptyFile ? 'Planilha sem treinos' : 'Dados importados',
+            message: result.emptyFile
+              ? `A planilha (${result.format === 'hevy' ? 'Hevy' : 'Agon'}) foi reconhecida, mas ainda não possui nenhum treino registrado.`
+              : result.importedCount > 0
                 ? `${result.importedCount} ${result.importedCount === 1 ? 'sessão importada' : 'sessões importadas'} da planilha (${result.format === 'hevy' ? 'Hevy' : 'Agon'}).`
                 : 'Todas as sessões da planilha já estavam registradas no seu histórico.',
             confirmText: 'Continuar'
           });
-          onDataChanged();
+          if (!result.emptyFile) onDataChanged();
         } else {
           setModalConfig({
             isOpen: true,

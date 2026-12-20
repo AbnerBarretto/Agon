@@ -125,6 +125,23 @@ describe('workoutCsv (Hevy & Agon CSV export/import)', () => {
     expect(parsedSemicolon.sessions).toHaveLength(1);
   });
 
+  it('recognizes header-only Hevy CSV and Portuguese month abbreviations with dots', () => {
+    const headerOnly =
+      'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe';
+    const emptyParsed = parseCsvWorkoutSessions(headerOnly, 'user_1', sampleExercises);
+    expect(emptyParsed.format).toBe('hevy');
+    expect(emptyParsed.sessions).toHaveLength(0);
+
+    const ptDateCsv = [
+      headerOnly,
+      '"Treino A","20 dez. 2026, 14:30","20 dez. 2026, 15:15","","Supino Reto com Barra",,,0,normal,60,10,,,'
+    ].join('\n');
+    const ptParsed = parseCsvWorkoutSessions(ptDateCsv, 'user_1', sampleExercises);
+    expect(ptParsed.format).toBe('hevy');
+    expect(ptParsed.sessions).toHaveLength(1);
+    expect(ptParsed.sessions[0].date).toBe('2026-12-20');
+  });
+
   it('returns empty sessions for malformed or non-workout CSV', () => {
     const parsed = parseCsvWorkoutSessions('foo,bar\n1,2', 'user_1', sampleExercises);
     expect(parsed.sessions).toHaveLength(0);

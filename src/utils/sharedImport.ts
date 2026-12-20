@@ -17,16 +17,18 @@ const SHARE_CACHE_KEY = '/__agon_pending_import__';
 export function processSharedImportPayload(payload: SharedImportPayload): SharedImportOutcome {
   const name = (payload.name || '').toLowerCase();
   const content = payload.content || '';
-  const isCsv = name.endsWith('.csv') || (!content.trim().startsWith('{') && content.includes('\n'));
+  const trimmed = content.trim();
+  const isCsv = name.endsWith('.csv') || (!trimmed.startsWith('{') && !trimmed.startsWith('['));
 
   if (isCsv) {
     const result = AgonStorageService.importDataCSV(content);
     if (result.ok) {
       return {
         ok: true,
-        title: 'Dados importados',
-        message:
-          result.importedCount > 0
+        title: result.emptyFile ? 'Planilha sem treinos' : 'Dados importados',
+        message: result.emptyFile
+          ? `A planilha (${result.format === 'hevy' ? 'Hevy' : 'Agon'}) foi reconhecida, mas ainda não possui nenhum treino registrado.`
+          : result.importedCount > 0
             ? `${result.importedCount} ${result.importedCount === 1 ? 'sessão importada' : 'sessões importadas'} da planilha (${result.format === 'hevy' ? 'Hevy' : 'Agon'}).`
             : 'Todas as sessões da planilha já estavam registradas no seu histórico.'
       };
