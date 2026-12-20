@@ -57,6 +57,33 @@ describe('AgonStorageService', () => {
     expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('only light');
   });
 
+  it('forces light theme in standalone PWA mode even if dark was saved or requested', () => {
+    document.head.innerHTML = '<meta name="theme-color" content="#FFFFFF"><meta name="color-scheme" content="only light">';
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(display-mode: standalone)',
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false
+    })) as typeof window.matchMedia;
+
+    try {
+      localStorage.setItem('agon_theme', 'dark');
+      expect(AgonStorageService.getTheme()).toBe('light');
+
+      AgonStorageService.setTheme('dark');
+      expect(AgonStorageService.getTheme()).toBe('light');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#FFFFFF');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
   it('registers, logs in, rejects invalid credentials, and logs out users', () => {
     const user = AgonStorageService.registerUser('Lucas', 'Lucas@Agon.app', 'secret123');
     expect(user.email).toBe('lucas@agon.app');

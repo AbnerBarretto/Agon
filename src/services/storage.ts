@@ -20,6 +20,7 @@ import {
   exportSessionsToHevyCsv,
   parseCsvWorkoutSessions
 } from '../utils/workoutCsv';
+import { isStandalonePwa } from '../utils/nativeBridge';
 
 const STORAGE_KEYS = {
   CURRENT_USER: 'agon_current_user',
@@ -96,15 +97,17 @@ export class AgonStorageService {
 
   // --- TEMA (LIGHT / DARK) ---
   static getTheme(): ThemeMode {
+    if (isStandalonePwa()) return 'light';
     const saved = localStorage.getItem(STORAGE_KEYS.THEME);
     if (saved === 'dark' || saved === 'light') return saved;
     return 'light';
   }
 
   static setTheme(theme: ThemeMode) {
-    localStorage.setItem(STORAGE_KEYS.THEME, theme);
-    this.syncDocumentTheme(theme);
-    void AgonIndexedDB.setMeta('theme', theme);
+    const resolvedTheme: ThemeMode = isStandalonePwa() ? 'light' : theme;
+    localStorage.setItem(STORAGE_KEYS.THEME, resolvedTheme);
+    this.syncDocumentTheme(resolvedTheme);
+    void AgonIndexedDB.setMeta('theme', resolvedTheme);
   }
 
   static applySavedTheme() {
@@ -183,8 +186,9 @@ export class AgonStorageService {
       ]);
 
       if (idbTheme === 'light' || idbTheme === 'dark') {
-        localStorage.setItem(STORAGE_KEYS.THEME, idbTheme);
-        document.documentElement.setAttribute('data-theme', idbTheme);
+        const effectiveTheme: ThemeMode = isStandalonePwa() ? 'light' : idbTheme;
+        localStorage.setItem(STORAGE_KEYS.THEME, effectiveTheme);
+        this.syncDocumentTheme(effectiveTheme);
       }
 
       if (idbRoutines.length > 0) {
