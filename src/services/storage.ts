@@ -115,13 +115,13 @@ export class AgonStorageService {
   private static syncDocumentTheme(theme: ThemeMode) {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-theme', theme);
-    const schemeValue = theme === 'light' ? 'only light' : 'dark';
+    const schemeValue = theme === 'dark' ? 'dark' : 'light dark';
     document.documentElement.style.colorScheme = schemeValue;
 
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) {
-      themeMeta.setAttribute('content', theme === 'dark' ? '#09090B' : '#FFFFFF');
-    }
+    const themeColor = theme === 'dark' ? '#09090B' : '#FFFFFF';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', themeColor);
+    });
     const schemeMeta = document.querySelector('meta[name="color-scheme"]');
     if (schemeMeta) {
       schemeMeta.setAttribute('content', schemeValue);

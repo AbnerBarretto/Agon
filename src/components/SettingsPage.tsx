@@ -119,7 +119,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       };
 
   return (
-    <div style={wrapperStyle} role={inlineMode ? undefined : 'dialog'} aria-label={t('body.progress.settingsPageTitle')}>
+    <div
+      className={inlineMode ? undefined : 'agon-settings-page'}
+      style={wrapperStyle}
+      role={inlineMode ? undefined : 'dialog'}
+      aria-label={t('body.progress.settingsPageTitle')}
+    >
       {!inlineMode && (
         <header
           style={{

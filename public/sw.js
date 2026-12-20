@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agon-pwa-cache-v8';
+const CACHE_NAME = 'agon-pwa-cache-v9';
 const SHARE_CACHE_NAME = 'agon-shared-import';
 const SHARE_CACHE_KEY = '/__agon_pending_import__';
 const STATIC_ASSETS = [

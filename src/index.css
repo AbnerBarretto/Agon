@@ -1,6 +1,6 @@
 :root,
 [data-theme="light"] {
-  color-scheme: only light;
+  color-scheme: light dark;
   forced-color-adjust: none;
   --bg-primary: #FFFFFF;
   --bg-surface: #F5F5F7;
@@ -70,15 +70,37 @@
   --overlay-backdrop: rgba(0, 0, 0, 0.72);
 }
 
-/* Impede navegadores mobile (Android Auto Dark / Samsung Internet / Force Dark) de acinzentar o tema claro */
+/* Impede navegadores mobile (Samsung Internet / Chrome Android Force Dark / MIUI) de acinzentar o modo claro.
+   Declarar color-scheme: light dark desliga o algoritmo proprietário de Force Dark, e o PNG 1x1 branco impede
+   qualquer heurística de inversão de cor de fundo quando o celular está em modo escuro. */
+html:not([data-theme="dark"]),
+html:not([data-theme="dark"]) body,
+html:not([data-theme="dark"]) #root,
+html:not([data-theme="dark"]) .agon-app-shell,
+html:not([data-theme="dark"]) .agon-topbar,
+html:not([data-theme="dark"]) .agon-bottom-nav,
+html:not([data-theme="dark"]) .agon-settings-page {
+  background-color: #FFFFFF;
+  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC");
+  background-repeat: repeat;
+  forced-color-adjust: none;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="dark"]),
   html:not([data-theme="dark"]),
   html:not([data-theme="dark"]) body,
-  html:not([data-theme="dark"]) #root {
-    color-scheme: only light !important;
+  html:not([data-theme="dark"]) #root,
+  html:not([data-theme="dark"]) .agon-app-shell,
+  html:not([data-theme="dark"]) .agon-topbar,
+  html:not([data-theme="dark"]) .agon-bottom-nav,
+  html:not([data-theme="dark"]) .agon-settings-page {
+    color-scheme: light dark !important;
     forced-color-adjust: none !important;
     background-color: #FFFFFF !important;
+    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC") !important;
+    background-repeat: repeat !important;
+    color: #09090B !important;
   }
 }
 
