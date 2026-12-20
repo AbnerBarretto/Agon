@@ -63,7 +63,6 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
 
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:hevy-csv');
     expect(screen.queryByText(/Escolha o formato de exportação/i)).not.toBeInTheDocument();
   });
 

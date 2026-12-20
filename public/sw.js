@@ -1,4 +1,6 @@
-const CACHE_NAME = 'agon-pwa-cache-v6';
+const CACHE_NAME = 'agon-pwa-cache-v7';
+const SHARE_CACHE_NAME = 'agon-shared-import';
+const SHARE_CACHE_KEY = '/__agon_pending_import__';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -40,6 +42,46 @@ self.addEventListener('activate', (event) => {
 // Fetch: Strategy
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+
+  // Receber arquivo compartilhado via Web Share Target (ex: exportar CSV do Hevy para o Agon)
+  if (event.request.method === 'POST' && url.searchParams.has('share')) {
+    event.respondWith(
+      (async () => {
+        try {
+          const formData = await event.request.formData();
+          const file = formData.get('file');
+          const text = formData.get('text');
+          let payload = null;
+
+          if (file && typeof file === 'object' && typeof file.text === 'function') {
+            payload = {
+              name: file.name || 'shared.csv',
+              content: await file.text()
+            };
+          } else if (typeof text === 'string' && text.trim()) {
+            payload = {
+              name: 'shared.csv',
+              content: text
+            };
+          }
+
+          if (payload) {
+            const shareCache = await caches.open(SHARE_CACHE_NAME);
+            await shareCache.put(
+              SHARE_CACHE_KEY,
+              new Response(JSON.stringify(payload), {
+                headers: { 'Content-Type': 'application/json' }
+              })
+            );
+          }
+        } catch (err) {
+          console.error('Erro ao processar arquivo compartilhado:', err);
+        }
+        return Response.redirect('/app/evolucao?share=1', 303);
+      })()
+    );
+    return;
+  }
 
   // Não cachear requisições para APIs do Supabase ou endpoints não-GET
   if (event.request.method !== 'GET' || url.hostname.includes('supabase.co')) {
