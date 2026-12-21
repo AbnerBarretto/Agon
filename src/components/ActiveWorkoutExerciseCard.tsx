@@ -213,8 +213,13 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
                 <input
                   type="number"
                   inputMode="decimal"
-                  value={s.weightKg}
-                  onChange={(e) => onUpdateWeight(sIdx, parseFloat(e.target.value) || 0)}
+                  min={0}
+                  value={s.weightKg === 0 ? '' : s.weightKg}
+                  placeholder="0"
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) =>
+                    onUpdateWeight(sIdx, e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))
+                  }
                   className="set-input"
                   aria-label={t('workout.active.weightAria', { num: s.setNumber })}
                 />
@@ -222,8 +227,13 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
                 <input
                   type="number"
                   inputMode="numeric"
-                  value={s.reps}
-                  onChange={(e) => onUpdateReps(sIdx, parseInt(e.target.value) || 0)}
+                  min={0}
+                  value={s.reps === 0 ? '' : s.reps}
+                  placeholder="0"
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) =>
+                    onUpdateReps(sIdx, e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0))
+                  }
                   className="set-input"
                   aria-label={t('workout.active.repsAria', { num: s.setNumber })}
                 />

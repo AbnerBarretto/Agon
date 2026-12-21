@@ -539,7 +539,8 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         type="number"
                         inputMode="numeric"
                         value={cfg.targetSets}
-                        onChange={(e) => handleUpdateExerciseField(exIdx, 'targetSets', Math.max(1, parseInt(e.target.value) || 1))}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => handleUpdateExerciseField(exIdx, 'targetSets', Math.max(1, parseInt(e.target.value, 10) || 1))}
                         className="set-input"
                         style={{ padding: '8px 4px', fontSize: '0.92rem' }}
                       />
@@ -553,7 +554,8 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         type="number"
                         inputMode="numeric"
                         value={cfg.targetReps}
-                        onChange={(e) => handleUpdateExerciseField(exIdx, 'targetReps', Math.max(1, parseInt(e.target.value) || 1))}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => handleUpdateExerciseField(exIdx, 'targetReps', Math.max(1, parseInt(e.target.value, 10) || 1))}
                         className="set-input"
                         style={{ padding: '8px 4px', fontSize: '0.92rem' }}
                       />
@@ -566,8 +568,17 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                       <input
                         type="number"
                         inputMode="decimal"
-                        value={cfg.targetWeightKg ?? 20}
-                        onChange={(e) => handleUpdateExerciseField(exIdx, 'targetWeightKg', Math.max(0, parseFloat(e.target.value) || 0))}
+                        min={0}
+                        value={(cfg.targetWeightKg ?? 20) === 0 ? '' : (cfg.targetWeightKg ?? 20)}
+                        placeholder="0"
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) =>
+                          handleUpdateExerciseField(
+                            exIdx,
+                            'targetWeightKg',
+                            e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0)
+                          )
+                        }
                         className="set-input"
                         style={{ padding: '8px 4px', fontSize: '0.92rem' }}
                       />
@@ -581,7 +592,8 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         type="number"
                         inputMode="numeric"
                         value={cfg.restSeconds ?? 60}
-                        onChange={(e) => handleUpdateExerciseField(exIdx, 'restSeconds', Math.max(10, parseInt(e.target.value) || 60))}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => handleUpdateExerciseField(exIdx, 'restSeconds', Math.max(10, parseInt(e.target.value, 10) || 60))}
                         className="set-input"
                         style={{ padding: '8px 4px', fontSize: '0.92rem' }}
                       />
