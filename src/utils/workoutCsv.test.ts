@@ -181,6 +181,38 @@ describe('workoutCsv (Hevy & Agon CSV export/import)', () => {
     ]);
   });
 
+  it('parses Spanish Hevy CSV exports (dates, set types, and exercises) and localizes to target Agon language', () => {
+    const spanishCsv = [
+      'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe',
+      '"Empuje","19 ene 2026, 10:00","19 ene 2026, 10:50","Buen entreno","Press de Banca (Barra)",,,0,calentamiento,40,12,,,',
+      '"Empuje","19 ene 2026, 10:00","19 ene 2026, 10:50","Buen entreno","Press de Banca (Barra)",,,1,fallo,80,8,,,9.5',
+      '"Piernas","20 dic 2026, 09:00","20 dic 2026, 09:45",,"Sentadilla Libre",,,0,normal,100,5,,,'
+    ].join('\n');
+
+    const parsedToPt = parseCsvWorkoutSessions(
+      spanishCsv,
+      'u1',
+      sampleExercises,
+      (id, fallback) => ({ 'supino-reto-barra': 'Supino Reto com Barra', 'agachamento-livre': 'Agachamento Livre' }[id] || fallback)
+    );
+    expect(parsedToPt.format).toBe('hevy');
+    expect(parsedToPt.sessions).toHaveLength(2);
+    expect(parsedToPt.sessions[0].date).toBe('2026-01-19');
+    expect(parsedToPt.sessions[0].exercises[0].exerciseId).toBe('supino-reto-barra');
+    expect(parsedToPt.sessions[0].exercises[0].exerciseName).toBe('Supino Reto com Barra');
+    expect(parsedToPt.sessions[0].exercises[0].sets[0].isWarmup).toBe(true);
+    expect(parsedToPt.sessions[0].exercises[0].sets[1].setType).toBe('failure');
+    expect(parsedToPt.sessions[1].date).toBe('2026-12-20');
+    expect(parsedToPt.sessions[1].exercises[0].exerciseId).toBe('agachamento-livre');
+    expect(parsedToPt.sessions[1].exercises[0].exerciseName).toBe('Agachamento Livre');
+
+    // Spanish muscle inference for unknown exercises
+    expect(inferMuscleGroups('Prensa de Piernas Máquina').primaryMuscles).toEqual(['quads']);
+    expect(inferMuscleGroups('Elevación de Gemelos Máquina').primaryMuscles).toEqual(['calves']);
+    expect(inferMuscleGroups('Jalón al Pecho Estrecho').primaryMuscles).toEqual(['lats']);
+    expect(inferMuscleGroups('Curl de Bíceps Inclinado').primaryMuscles).toEqual(['biceps']);
+  });
+
   it('exports and imports Agon spreadsheet CSV with UTF-8 BOM and semicolon support', () => {
     const csv = exportSessionsToAgonCsv([sampleSession]);
     expect(csv.startsWith('\uFEFF')).toBe(true);

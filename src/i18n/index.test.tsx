@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { I18nProvider, useI18n, translate, getLocalizedCatalogName } from './index';
 import { ptBR } from './locales/pt-BR';
 import { enUS } from './locales/en-US';
+import { esES } from './locales/es-ES';
 import { AgonStorageService } from '../services/storage';
 import { PRELOADED_EXERCISES } from '../data/exerciseCatalog';
 
@@ -34,22 +35,29 @@ describe('i18n engine & locales (pt-BR / en-US)', () => {
     localStorage.clear();
   });
 
-  it('maintains 100% key parity between pt-BR and en-US across all domains and preloaded exercises', () => {
+  it('maintains 100% key parity between pt-BR, en-US, and es-ES across all domains and preloaded exercises', () => {
     const ptKeys = collectKeys(ptBR).sort();
     const enKeys = collectKeys(enUS).sort();
+    const esKeys = collectKeys(esES).sort();
     expect(enKeys).toEqual(ptKeys);
+    expect(esKeys).toEqual(ptKeys);
 
     for (const ex of PRELOADED_EXERCISES) {
       expect(enUS.exercises[ex.id]).toBeTruthy();
       expect(ptBR.exercises[ex.id]).toBeTruthy();
+      expect(esES.exercises[ex.id]).toBeTruthy();
     }
   });
 
   it('interpolates parameters and translates catalog exercises cleanly', () => {
     expect(translate('pt-BR', 'workout.greeting', { name: 'Lucas' })).toBe('Olá, Lucas');
     expect(translate('en-US', 'workout.greeting', { name: 'Lucas' })).toBe('Hey, Lucas');
+    expect(translate('es-ES', 'workout.greeting', { name: 'Lucas' })).toBe('Hola, Lucas');
     expect(getLocalizedCatalogName('en-US', 'supino-reto-barra', 'Supino Reto com Barra')).toBe(
       'Barbell Bench Press'
+    );
+    expect(getLocalizedCatalogName('es-ES', 'supino-reto-barra', 'Supino Reto com Barra')).toBe(
+      'Press de Banca (Barra)'
     );
     expect(getLocalizedCatalogName('en-US', 'custom_123', 'My Custom Lift')).toBe('My Custom Lift');
   });

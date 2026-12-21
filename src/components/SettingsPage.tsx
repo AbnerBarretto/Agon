@@ -30,7 +30,8 @@ import { useHistoryLayer } from '../utils/historyStack';
 
 const LANGUAGE_OPTIONS: Array<{ code: SupportedLanguage; label: string }> = [
   { code: 'pt-BR', label: 'Português (BR)' },
-  { code: 'en-US', label: 'English (US)' }
+  { code: 'en-US', label: 'English (US)' },
+  { code: 'es-ES', label: 'Español' }
 ];
 
 type SettingsView = 'root' | 'account' | 'security' | 'appearance';

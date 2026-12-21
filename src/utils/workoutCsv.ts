@@ -76,22 +76,65 @@ const ENGLISH_TO_PORTUGUESE_ALIASES: Array<[RegExp, string]> = [
   [/triceps pushdown|tricep pushdown|rope pushdown/i, 'tríceps na polia'],
   [/skullcrusher|tricep extension/i, 'tríceps testa'],
   [/hip thrust/i, 'elevação pélvica'],
-  [/plank/i, 'prancha']
+  [/plank/i, 'prancha'],
+  // Spanish aliases (Hevy exported on a Spanish-language phone)
+  [/press inclinado.*mancuerna|press de banca inclinado.*mancuerna/i, 'supino inclinado com halteres'],
+  [/press declinado.*barra|press de banca declinado/i, 'supino declinado com barra'],
+  [/press de banca.*mancuerna|press plano.*mancuerna/i, 'supino reto com halteres'],
+  [/press de banca|press plano.*barra/i, 'supino reto com barra'],
+  [/cruces? en polea|cruce de polea/i, 'crossover'],
+  [/aperturas?.*mancuerna|apertura plana/i, 'crucifixo reto'],
+  [/peck deck|contractora|mariposa/i, 'peck deck'],
+  [/flexiones? de brazo|flexiones/i, 'flexão de braço'],
+  [/jal[oó]n al pecho|jal[oó]n frontal/i, 'puxada alta frontal'],
+  [/remo con barra|remo inclinado.*barra/i, 'remada curvada com barra'],
+  [/remo sentado|remo en polea|remo bajo/i, 'remada baixa'],
+  [/remo unilateral|remo con mancuerna/i, 'remada unilateral'],
+  [/dominadas?/i, 'barra fixa'],
+  [/peso muerto rumano/i, 'stiff com barra'],
+  [/peso muerto/i, 'levantamento terra'],
+  [/encogimientos?/i, 'encolhimento'],
+  [/press militar.*barra/i, 'desenvolvimento militar'],
+  [/press de hombros.*mancuerna|press hombro.*mancuerna/i, 'desenvolvimento com halteres'],
+  [/elevaci[oó]n lateral.*polea|elevaciones? laterales?.*polea/i, 'elevação lateral na polia'],
+  [/elevaci[oó]n lateral|elevaciones? laterales?/i, 'elevação lateral com halteres'],
+  [/elevaci[oó]n frontal|elevaciones? frontales?/i, 'elevação frontal'],
+  [/p[aá]jaros?|aperturas? inversas?|deltoides posterior/i, 'crucifixo inverso'],
+  [/curl.*martillo/i, 'rosca martelo'],
+  [/curl.*predicador|curl.*scott/i, 'rosca scott'],
+  [/curl.*alterno|curl.*mancuerna/i, 'rosca alternada'],
+  [/curl.*b[ií]ceps|curl con barra/i, 'rosca direta'],
+  [/extensi[oó]n de tr[ií]ceps.*cuerda|tr[ií]ceps en polea.*cuerda/i, 'tríceps na polia com corda'],
+  [/extensi[oó]n de tr[ií]ceps.*polea|tr[ií]ceps en polea/i, 'tríceps na polia barra reta'],
+  [/press franc[eé]s/i, 'tríceps testa'],
+  [/fondos? en paralelas?/i, 'paralelas'],
+  [/sentadilla/i, 'agachamento livre'],
+  [/prensa de piernas|prensa 45/i, 'leg press 45'],
+  [/extensi[oó]n de cu[aá]driceps|extensi[oó]n de piernas/i, 'cadeira extensora'],
+  [/curl femoral sentado/i, 'cadeira flexora'],
+  [/curl femoral tumbado|curl femoral/i, 'mesa flexora'],
+  [/zancadas?|estocadas?/i, 'afundo'],
+  [/abductores?|abducci[oó]n de cadera/i, 'cadeira abdutora'],
+  [/gemelos? sentado/i, 'gêmeos sentado'],
+  [/gemelos? de pie|elevaci[oó]n de gemelos?|gemelos/i, 'panturrilha em pé'],
+  [/rueda abdominal/i, 'abdominal com roda'],
+  [/plancha isom[eé]trica|plancha/i, 'prancha isométrica'],
+  [/abdominales? crunch|crunch/i, 'abdominal crunch']
 ];
 
 const MONTH_MAP: Record<string, number> = {
-  jan: 0, january: 0,
-  feb: 1, february: 1, fev: 1,
-  mar: 2, march: 2,
-  apr: 3, april: 3, abr: 3,
-  may: 4, mai: 4,
-  jun: 5, june: 5,
-  jul: 6, july: 6,
-  aug: 7, august: 7, ago: 7,
-  sep: 8, sept: 8, september: 8, set: 8,
-  oct: 9, october: 9, out: 9,
-  nov: 10, november: 10,
-  dec: 11, december: 11, dez: 11
+  jan: 0, january: 0, ene: 0, enero: 0,
+  feb: 1, february: 1, fev: 1, febrero: 1,
+  mar: 2, march: 2, marzo: 2,
+  apr: 3, april: 3, abr: 3, abril: 3,
+  may: 4, mai: 4, mayo: 4,
+  jun: 5, june: 5, junio: 5,
+  jul: 6, july: 6, julio: 6,
+  aug: 7, august: 7, ago: 7, agosto: 7,
+  sep: 8, sept: 8, september: 8, set: 8, septiembre: 8,
+  oct: 9, october: 9, out: 9, octubre: 9,
+  nov: 10, november: 10, noviembre: 10,
+  dec: 11, december: 11, dez: 11, dic: 11, diciembre: 11
 };
 
 function escapeCsvCell(value: string | number | undefined | null, delimiter = ','): string {
@@ -242,52 +285,52 @@ export function inferMuscleGroups(exerciseTitle: string): {
 } {
   const t = exerciseTitle.toLowerCase();
 
-  if (/lateral raise|elevacao lateral|elevação lateral/.test(t)) {
+  if (/lateral raise|elevacao lateral|elevação lateral|elevaci[oó]n lateral|elevaciones? laterales?/.test(t)) {
     return { primaryMuscles: ['side_delts'], category: 'ombros' };
   }
-  if (/rear delt|face pull|crucifixo inverso|posterior de ombro/.test(t)) {
+  if (/rear delt|face pull|crucifixo inverso|posterior de ombro|p[aá]jaro|posterior de hombro/.test(t)) {
     return { primaryMuscles: ['rear_delts'], category: 'ombros' };
   }
-  if (/shoulder|delt|overhead press|military|desenvolvimento|arnold press/.test(t)) {
+  if (/shoulder|delt|overhead press|military|desenvolvimento|arnold press|hombro|press militar/.test(t)) {
     return { primaryMuscles: ['front_delts', 'side_delts'], category: 'ombros' };
   }
-  if (/tricep|pushdown|skullcrusher|kickback|tríceps|triceps|testa|francesa|francês/.test(t)) {
+  if (/tricep|pushdown|skullcrusher|kickback|tríceps|triceps|testa|francesa|francês|franc[eé]s/.test(t)) {
     return { primaryMuscles: ['triceps'], category: 'bracos' };
   }
-  if (/bicep|curl|rosca/.test(t)) {
+  if (/bicep|curl|rosca|b[ií]ceps/.test(t)) {
     return { primaryMuscles: ['biceps'], category: 'bracos' };
   }
-  if (/forearm|wrist|antebraco|antebraço/.test(t)) {
+  if (/forearm|wrist|antebraco|antebraço|antebrazo|mu[nñ]eca/.test(t)) {
     return { primaryMuscles: ['forearms'], category: 'bracos' };
   }
-  if (/calf|calves|panturrilha|gastrocnemio/.test(t)) {
+  if (/calf|calves|panturrilha|gastrocnemio|gemelo/.test(t)) {
     return { primaryMuscles: ['calves'], category: 'pernas' };
   }
-  if (/glute|hip thrust|elevacao pelvica|elevação pélvica|abductor|abdutora/.test(t)) {
+  if (/glute|hip thrust|elevacao pelvica|elevação pélvica|abductor|abdutora|gl[uú]teo/.test(t)) {
     return { primaryMuscles: ['glutes'], category: 'pernas' };
   }
-  if (/deadlift|hamstring|leg curl|rdl|stiff|flexora|posterior de coxa|good morning/.test(t)) {
+  if (/deadlift|hamstring|leg curl|rdl|stiff|flexora|posterior de coxa|good morning|peso muerto|femoral|isquio/.test(t)) {
     return { primaryMuscles: ['hamstrings', 'lower_back'], category: 'pernas' };
   }
-  if (/squat|leg press|lunge|leg extension|agachamento|extensora|bulgaro|búlgaro|hack|adutora/.test(t)) {
+  if (/squat|leg press|lunge|leg extension|agachamento|extensora|bulgaro|búlgaro|hack|adutora|sentadilla|prensa|cu[aá]driceps|zancada/.test(t)) {
     return { primaryMuscles: ['quads'], category: 'pernas' };
   }
-  if (/shrug|encolhimento|trap/.test(t)) {
+  if (/shrug|encolhimento|encogimiento|trap/.test(t)) {
     return { primaryMuscles: ['traps'], category: 'costas' };
   }
-  if (/row|pulldown|pull.?up|chin.?up|lat\b|puxada|remada|barra fixa|dorsal|serrote/.test(t)) {
+  if (/row|pulldown|pull.?up|chin.?up|lat\b|puxada|remada|barra fixa|dorsal|serrote|remo|jal[oó]n|dominada|espalda/.test(t)) {
     return { primaryMuscles: ['lats'], category: 'costas' };
   }
-  if (/hyperextension|back extension|lombar|lower back/.test(t)) {
+  if (/hyperextension|back extension|lombar|lower back|lumbar/.test(t)) {
     return { primaryMuscles: ['lower_back'], category: 'costas' };
   }
-  if (/oblique|oblíquo|russian twist/.test(t)) {
+  if (/oblique|oblíquo|oblicuo|russian twist/.test(t)) {
     return { primaryMuscles: ['obliques'], category: 'core' };
   }
-  if (/\bab\b|abs|crunch|plank|sit.?up|leg raise|prancha|abdominal|abdômen/.test(t)) {
+  if (/\bab\b|abs|crunch|plank|sit.?up|leg raise|prancha|abdominal|abdômen|plancha|abdomen/.test(t)) {
     return { primaryMuscles: ['abs'], category: 'core' };
   }
-  if (/bench|chest|pec|fly|push.?up|dip|supino|crucifixo|peito|crossover|paralela/.test(t)) {
+  if (/bench|chest|pec|fly|push.?up|dip|supino|crucifixo|peito|crossover|paralela|pecho|apertura|press de banca|fondos/.test(t)) {
     return { primaryMuscles: ['chest'], category: 'peito' };
   }
 
@@ -352,9 +395,9 @@ function resolveExerciseMatch(
 
 function normalizeSetType(rawType: string): WorkoutSetType {
   const val = rawType.trim().toLowerCase();
-  if (val === 'warmup' || val === 'aquecimento') return 'warmup';
-  if (val === 'failure' || val === 'falha') return 'failure';
-  if (val === 'dropset' || val === 'drop' || val === 'drop-set') return 'dropset';
+  if (val === 'warmup' || val === 'aquecimento' || val === 'calentamiento') return 'warmup';
+  if (val === 'failure' || val === 'falha' || val === 'fallo') return 'failure';
+  if (val === 'dropset' || val === 'drop' || val === 'drop-set' || val.includes('descendente')) return 'dropset';
   return 'normal';
 }
 
@@ -439,7 +482,8 @@ export function exportSessionsToAgonCsv(sessions: WorkoutSession[]): string {
 export function parseCsvWorkoutSessions(
   rawText: string,
   userId: string,
-  knownExercises: ExerciseDefinition[]
+  knownExercises: ExerciseDefinition[],
+  localizeExerciseName?: (id: string, fallbackName: string) => string
 ): ParsedCsvResult {
   const rows = parseCsvRows(rawText);
   if (rows.length === 0) {
@@ -513,6 +557,10 @@ export function parseCsvWorkoutSessions(
     }
 
     const matched = resolveExerciseMatch(exTitle, knownExercises);
+    const displayName =
+      !matched.isNew && localizeExerciseName
+        ? localizeExerciseName(matched.id, matched.name)
+        : matched.name;
     if (matched.isNew && !discoveredMap.has(matched.id)) {
       discoveredMap.set(matched.id, {
         id: matched.id,
@@ -528,17 +576,17 @@ export function parseCsvWorkoutSessions(
     const exNotes = isHevy ? get('exercise_notes') : '';
     const supersetId = isHevy ? get('superset_id') : '';
 
-    let exLog = bucket.exercises.get(matched.name);
+    let exLog = bucket.exercises.get(displayName);
     if (!exLog) {
       exLog = {
         exerciseId: matched.id,
-        exerciseName: matched.name,
+        exerciseName: displayName,
         primaryMuscles: matched.primaryMuscles,
         sets: [],
         notes: exNotes || undefined,
         supersetId: supersetId || undefined
       };
-      bucket.exercises.set(matched.name, exLog);
+      bucket.exercises.set(displayName, exLog);
     } else {
       if (!exLog.notes && exNotes) exLog.notes = exNotes;
       if (!exLog.supersetId && supersetId) exLog.supersetId = supersetId;
