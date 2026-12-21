@@ -5,6 +5,7 @@ import {
   detectSetPR,
   detectSessionPRs,
   findBestPRSetIndex,
+  lookupHistoricalPR,
 } from '../prEngine';
 import type { WorkoutExerciseLog, WorkoutSession } from '../../types';
 
@@ -63,19 +64,34 @@ describe('prEngine', () => {
     expect(prs.bench.bestSetVolumeKg).toBe(800);
   });
 
-  it('detects weight, 1RM, and volume PRs while ignoring first-time or warmup sets', () => {
+  it('detects weight, 1RM, volume PRs, first-ever PRs, and matches across routines by normalized name', () => {
     const baseline = { bestWeightKg: 80, bestEstimated1RM: 106.7, bestSetVolumeKg: 800 };
 
-    expect(detectSetPR(90, 10, false, undefined).isPR).toBe(false);
+    // First-ever exercise establishes initial PR on valid working set, never on warmup
+    expect(detectSetPR(50, 10, false, undefined).isPR).toBe(true);
+    expect(detectSetPR(100, 10, true, undefined).isPR).toBe(false);
     expect(detectSetPR(100, 10, true, baseline).isPR).toBe(false);
     expect(detectSetPR(80, 8, false, baseline).isPR).toBe(false);
 
     const weightAnd1rm = detectSetPR(85, 10, false, baseline);
     expect(weightAnd1rm.isPR).toBe(true);
     expect(weightAnd1rm.reasons).toEqual(['weight', '1rm', 'volume']);
+
+    // Cross-routine lookup by normalized exercise name
+    const historical = computeHistoricalPRs([
+      makeSession('s_cross', [
+        {
+          exerciseId: 'import_supino',
+          exerciseName: 'Supino Reto com Barra',
+          primaryMuscles: ['chest'],
+          sets: [{ setNumber: 1, weightKg: 80, reps: 10, completed: true }],
+        },
+      ]),
+    ]);
+    expect(lookupHistoricalPR(historical, 'different-id', 'supino reto com barra')?.bestWeightKg).toBe(80);
   });
 
-  it('summarizes the top PR per exercise across an active workout session', () => {
+  it('summarizes the single highest PR per exercise across all exercises in the session', () => {
     const historical = {
       bench: { bestWeightKg: 80, bestEstimated1RM: 106.7, bestSetVolumeKg: 800 },
     };
@@ -95,20 +111,20 @@ describe('prEngine', () => {
         exerciseId: 'new-ex',
         exerciseName: 'New Exercise',
         primaryMuscles: ['biceps'],
-        sets: [{ setNumber: 1, weightKg: 20, reps: 12, completed: true }],
+        sets: [
+          { setNumber: 1, weightKg: 15, reps: 12, completed: true },
+          { setNumber: 2, weightKg: 20, reps: 12, completed: true },
+        ],
       },
     ];
 
     const sessionPRs = detectSessionPRs(activeExercises, historical);
-    expect(sessionPRs).toHaveLength(1);
-    expect(sessionPRs[0]).toMatchObject({
-      exerciseId: 'bench',
-      weightKg: 90,
-      reps: 8,
-    });
+    expect(sessionPRs).toHaveLength(2);
+    expect(sessionPRs[0]).toMatchObject({ exerciseId: 'bench', weightKg: 90, reps: 8 });
+    expect(sessionPRs[1]).toMatchObject({ exerciseId: 'new-ex', weightKg: 20, reps: 12 });
 
-    // Only the single highest completed PR set index (index 1: 90x8) is returned
+    // Only the single highest completed PR set index is returned for each exercise
     expect(findBestPRSetIndex(activeExercises[0].sets, historical.bench)).toBe(1);
-    expect(findBestPRSetIndex(activeExercises[1].sets, undefined)).toBeNull();
+    expect(findBestPRSetIndex(activeExercises[1].sets, undefined)).toBe(1);
   });
 });
