@@ -431,6 +431,21 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           onOpenDownload={onOpenDownload}
           onShowInfoModal={handleShowInfoModal}
           onRequestDeleteAccount={handleRequestDeleteAccount}
+          onTranslateExercises={() => {
+            const res = AgonStorageService.translateImportedExercisesToCurrentLanguage();
+            const hasChanges = res.updatedExercisesCount > 0;
+            handleShowInfoModal(
+              t('body.progress.translateExercisesDoneTitle'),
+              hasChanges
+                ? t('body.progress.translateExercisesDoneMsg', {
+                    exercises: res.updatedExercisesCount,
+                    sessions: res.updatedSessionsCount,
+                    routines: res.updatedRoutinesCount
+                  })
+                : t('body.progress.translateExercisesNoneMsg')
+            );
+            if (hasChanges) onDataChanged();
+          }}
           onLogout={onLogout}
           inlineMode={isSettingsOpen === undefined}
         />

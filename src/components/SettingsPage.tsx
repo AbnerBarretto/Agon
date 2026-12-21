@@ -12,6 +12,7 @@ import {
   Globe,
   HardDrive,
   HelpCircle,
+  Languages,
   LogOut,
   Moon,
   Search,
@@ -47,6 +48,7 @@ interface SettingsPageProps {
   onOpenDownload?: () => void;
   onShowInfoModal: (title: string, message: string) => void;
   onRequestDeleteAccount: () => void;
+  onTranslateExercises?: () => void;
   onLogout: () => void;
   inlineMode?: boolean;
 }
@@ -66,6 +68,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onOpenDownload,
   onShowInfoModal,
   onRequestDeleteAccount,
+  onTranslateExercises,
   onLogout,
   inlineMode = false
 }) => {
@@ -462,12 +465,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     t('body.progress.languageTitle'),
     'português',
     'english',
+    'español',
     'idioma',
     'language'
   );
+  const showTranslateExercises =
+    Boolean(onTranslateExercises) &&
+    matchesSearch(
+      t('body.progress.translateExercisesTitle'),
+      t('body.progress.translateExercisesDesc'),
+      'traduzir',
+      'translate',
+      'traducir',
+      'espanhol',
+      'hevy'
+    );
   const showExport = matchesSearch(t('body.progress.exportBtn'), 'csv', 'hevy', 'json', 'backup');
   const showImport = matchesSearch(t('body.progress.importBtn'), 'csv', 'hevy', 'json', 'backup');
-  const showHowYouUse = showAppearance || showLanguage || showExport || showImport;
+  const showHowYouUse =
+    showAppearance || showLanguage || showTranslateExercises || showExport || showImport;
 
   const showPrivacyPolicy =
     Boolean(onOpenPrivacyPolicy) &&
@@ -728,6 +744,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   )}
                 </div>
               </div>
+            )}
+
+            {showTranslateExercises && onTranslateExercises && (
+              <button type="button" onClick={onTranslateExercises} style={flatRowStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                  <Languages size={20} strokeWidth={1.8} style={{ flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: '0.95rem', fontWeight: 500 }}>
+                      {t('body.progress.translateExercisesTitle')}
+                    </span>
+                    <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                      {t('body.progress.translateExercisesDesc')}
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight size={18} color="var(--text-muted)" />
+              </button>
             )}
 
             {showExport && (

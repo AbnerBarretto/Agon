@@ -337,7 +337,7 @@ export function inferMuscleGroups(exerciseTitle: string): {
   return { primaryMuscles: ['chest'], category: 'peito' };
 }
 
-function resolveExerciseMatch(
+export function resolveExerciseMatch(
   rawTitle: string,
   knownExercises: ExerciseDefinition[]
 ): { id: string; name: string; primaryMuscles: MuscleGroup[]; isNew: boolean; category: ExerciseDefinition['category'] } {
