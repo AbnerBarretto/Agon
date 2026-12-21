@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+  buildRoutineFromSessions,
   exportSessionsToHevyCsv,
   exportSessionsToAgonCsv,
+  inferMuscleGroups,
   parseCsvWorkoutSessions
 } from './workoutCsv';
 import type { ExerciseDefinition, WorkoutSession } from '../types';
@@ -107,6 +109,76 @@ describe('workoutCsv (Hevy & Agon CSV export/import)', () => {
     const legs = parsed.sessions.find((s) => s.dayName === 'Leg Day')!;
     expect(legs.exercises[0].exerciseId).toBe('agachamento-livre');
     expect(legs.totalVolumeKg).toBe(500);
+    expect(push.exercises[0].sets[1].rpe).toBe(8.5);
+  });
+
+  it('preserves failure, dropset, rpe, exercise_notes, superset_id, distance_km, and duration_seconds', () => {
+    const richCsv = [
+      'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe',
+      '"Pull","19 Dec 2026, 14:00","19 Dec 2026, 14:50","Focus day","Cable Lateral Raise (Custom)",A,"Control eccentric",0,failure,12,15,,,9.5',
+      '"Pull","19 Dec 2026, 14:00","19 Dec 2026, 14:50","Focus day","Cable Lateral Raise (Custom)",A,"Control eccentric",1,dropset,8,12,,,8',
+      '"Pull","19 Dec 2026, 14:00","19 Dec 2026, 14:50","Focus day","Treadmill Run",,,0,normal,0,0,2.5,600,'
+    ].join('\n');
+
+    const parsed = parseCsvWorkoutSessions(richCsv, 'u1', sampleExercises);
+    expect(parsed.discoveredExercises).toHaveLength(2);
+    const raise = parsed.sessions[0].exercises[0];
+    expect(raise.supersetId).toBe('A');
+    expect(raise.notes).toBe('Control eccentric');
+    expect(raise.primaryMuscles).toEqual(['side_delts']);
+    expect(raise.sets[0].setType).toBe('failure');
+    expect(raise.sets[0].rpe).toBe(9.5);
+    expect(raise.sets[1].setType).toBe('dropset');
+
+    const cardio = parsed.sessions[0].exercises[1];
+    expect(cardio.sets[0].distanceKm).toBe(2.5);
+    expect(cardio.sets[0].durationSeconds).toBe(600);
+
+    // Round-trip preserves all rich fields
+    const exported = exportSessionsToHevyCsv(parsed.sessions);
+    const reparsed = parseCsvWorkoutSessions(exported, 'u1', sampleExercises);
+    expect(reparsed.sessions[0].exercises[0].supersetId).toBe('A');
+    expect(reparsed.sessions[0].exercises[0].notes).toBe('Control eccentric');
+    expect(reparsed.sessions[0].exercises[0].sets[0].setType).toBe('failure');
+    expect(reparsed.sessions[0].exercises[0].sets[0].rpe).toBe(9.5);
+    expect(reparsed.sessions[0].exercises[1].sets[0].distanceKm).toBe(2.5);
+    expect(reparsed.sessions[0].exercises[1].sets[0].durationSeconds).toBe(600);
+  });
+
+  it('infers muscle groups accurately for unknown exercises', () => {
+    expect(inferMuscleGroups('Leg Press Machine').primaryMuscles).toEqual(['quads']);
+    expect(inferMuscleGroups('Triceps Rope Pushdown').primaryMuscles).toEqual(['triceps']);
+    expect(inferMuscleGroups('Standing Calf Raise').primaryMuscles).toEqual(['calves']);
+    expect(inferMuscleGroups('Hip Thrust').primaryMuscles).toEqual(['glutes']);
+    expect(inferMuscleGroups('Seated Cable Row').primaryMuscles).toEqual(['lats']);
+    expect(inferMuscleGroups('Incline Hammer Curl').primaryMuscles).toEqual(['biceps']);
+  });
+
+  it('builds a Routine with days from the most recent session of each workout title', () => {
+    const multiDayCsv = [
+      'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe',
+      '"Push","10 Dec 2026, 10:00","10 Dec 2026, 10:45",,"Bench Press (Barbell)",,,0,normal,60,10,,,',
+      '"Push","17 Dec 2026, 10:00","17 Dec 2026, 10:45",,"Bench Press (Barbell)",,,0,warmup,40,12,,,',
+      '"Push","17 Dec 2026, 10:00","17 Dec 2026, 10:45",,"Bench Press (Barbell)",,,1,normal,70,8,,,',
+      '"Push","17 Dec 2026, 10:00","17 Dec 2026, 10:45",,"Bench Press (Barbell)",,,2,normal,75,6,,,',
+      '"Legs","18 Dec 2026, 10:00","18 Dec 2026, 10:45",,"Squat (Barbell)",,,0,normal,100,5,,,'
+    ].join('\n');
+
+    const parsed = parseCsvWorkoutSessions(multiDayCsv, 'u1', sampleExercises);
+    const { routine, newDaysCount } = buildRoutineFromSessions(parsed.sessions, 'hevy', []);
+    expect(newDaysCount).toBe(2);
+    expect(routine.id).toBe('routine_imported_hevy');
+    expect(routine.isActive).toBe(true);
+    expect(routine.days).toHaveLength(2);
+
+    const pushDay = routine.days.find((d) => d.name === 'Push')!;
+    expect(pushDay.exercises[0].targetSets).toBe(2); // working sets only from Dec 17
+    expect(pushDay.exercises[0].targetWeightKg).toBe(75);
+    expect(pushDay.exercises[0].targetReps).toBe(6);
+    expect(pushDay.exercises[0].sets).toEqual([
+      { setNumber: 1, weightKg: 70, reps: 8 },
+      { setNumber: 2, weightKg: 75, reps: 6 }
+    ]);
   });
 
   it('exports and imports Agon spreadsheet CSV with UTF-8 BOM and semicolon support', () => {

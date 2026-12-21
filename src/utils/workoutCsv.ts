@@ -1,9 +1,14 @@
 import type {
   ExerciseDefinition,
   MuscleGroup,
+  Routine,
+  RoutineDay,
+  RoutineExerciseConfig,
+  RoutineSetTarget,
   WorkoutExerciseLog,
   WorkoutSession,
-  WorkoutSetRecord
+  WorkoutSetRecord,
+  WorkoutSetType
 } from '../types';
 
 export type CsvFormat = 'hevy' | 'agon';
@@ -11,6 +16,7 @@ export type CsvFormat = 'hevy' | 'agon';
 export interface ParsedCsvResult {
   format: CsvFormat | 'unknown';
   sessions: WorkoutSession[];
+  discoveredExercises: ExerciseDefinition[];
 }
 
 const HEVY_HEADERS = [
@@ -45,18 +51,32 @@ const AGON_HEADERS = [
 ];
 
 const ENGLISH_TO_PORTUGUESE_ALIASES: Array<[RegExp, string]> = [
-  [/bench press \(barbell\)|barbell bench press/i, 'supino reto com barra'],
+  [/incline bench press \(barbell\)|incline barbell press/i, 'supino inclinado com barra'],
   [/incline bench press \(dumbbell\)|incline dumbbell press/i, 'supino inclinado com halteres'],
+  [/bench press \(dumbbell\)|dumbbell bench press/i, 'supino reto com halteres'],
+  [/bench press \(barbell\)|barbell bench press/i, 'supino reto com barra'],
+  [/chest fly|pec deck|butterfly/i, 'crucifixo'],
   [/squat \(barbell\)|barbell squat/i, 'agachamento livre'],
+  [/romanian deadlift|stiff/i, 'stiff com barra'],
   [/deadlift \(barbell\)|barbell deadlift/i, 'levantamento terra'],
   [/leg press/i, 'leg press 45'],
+  [/leg extension/i, 'cadeira extensora'],
+  [/leg curl|hamstring curl/i, 'mesa flexora'],
+  [/calf raise/i, 'panturrilha'],
   [/lat pulldown/i, 'puxada frontal'],
-  [/pull up|pull-up/i, 'barra fixa'],
+  [/pull up|pull-up|chin up/i, 'barra fixa'],
+  [/seated cable row|seated row|cable row/i, 'remada baixa'],
+  [/bent over row|barbell row/i, 'remada curvada'],
   [/overhead press \(barbell\)|shoulder press \(barbell\)/i, 'desenvolvimento militar'],
+  [/shoulder press \(dumbbell\)|dumbbell shoulder press/i, 'desenvolvimento com halteres'],
   [/lateral raise/i, 'elevação lateral'],
   [/bicep curl \(barbell\)|barbell curl/i, 'rosca direta com barra'],
-  [/triceps pushdown|tricep pushdown/i, 'tríceps na polia'],
-  [/romanian deadlift/i, 'stiff com barra']
+  [/bicep curl \(dumbbell\)|dumbbell curl/i, 'rosca direta com halteres'],
+  [/hammer curl/i, 'rosca martelo'],
+  [/triceps pushdown|tricep pushdown|rope pushdown/i, 'tríceps na polia'],
+  [/skullcrusher|tricep extension/i, 'tríceps testa'],
+  [/hip thrust/i, 'elevação pélvica'],
+  [/plank/i, 'prancha']
 ];
 
 const MONTH_MAP: Record<string, number> = {
@@ -207,7 +227,7 @@ function toDateKeyUtc(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function slugifyExercise(name: string): string {
+export function slugifyExercise(name: string): string {
   return name
     .toLowerCase()
     .normalize('NFD')
@@ -216,23 +236,93 @@ function slugifyExercise(name: string): string {
     .replace(/^-+|-+$/g, '') || 'exercicio';
 }
 
+export function inferMuscleGroups(exerciseTitle: string): {
+  primaryMuscles: MuscleGroup[];
+  category: ExerciseDefinition['category'];
+} {
+  const t = exerciseTitle.toLowerCase();
+
+  if (/lateral raise|elevacao lateral|elevação lateral/.test(t)) {
+    return { primaryMuscles: ['side_delts'], category: 'ombros' };
+  }
+  if (/rear delt|face pull|crucifixo inverso|posterior de ombro/.test(t)) {
+    return { primaryMuscles: ['rear_delts'], category: 'ombros' };
+  }
+  if (/shoulder|delt|overhead press|military|desenvolvimento|arnold press/.test(t)) {
+    return { primaryMuscles: ['front_delts', 'side_delts'], category: 'ombros' };
+  }
+  if (/tricep|pushdown|skullcrusher|kickback|tríceps|triceps|testa|francesa|francês/.test(t)) {
+    return { primaryMuscles: ['triceps'], category: 'bracos' };
+  }
+  if (/bicep|curl|rosca/.test(t)) {
+    return { primaryMuscles: ['biceps'], category: 'bracos' };
+  }
+  if (/forearm|wrist|antebraco|antebraço/.test(t)) {
+    return { primaryMuscles: ['forearms'], category: 'bracos' };
+  }
+  if (/calf|calves|panturrilha|gastrocnemio/.test(t)) {
+    return { primaryMuscles: ['calves'], category: 'pernas' };
+  }
+  if (/glute|hip thrust|elevacao pelvica|elevação pélvica|abductor|abdutora/.test(t)) {
+    return { primaryMuscles: ['glutes'], category: 'pernas' };
+  }
+  if (/deadlift|hamstring|leg curl|rdl|stiff|flexora|posterior de coxa|good morning/.test(t)) {
+    return { primaryMuscles: ['hamstrings', 'lower_back'], category: 'pernas' };
+  }
+  if (/squat|leg press|lunge|leg extension|agachamento|extensora|bulgaro|búlgaro|hack|adutora/.test(t)) {
+    return { primaryMuscles: ['quads'], category: 'pernas' };
+  }
+  if (/shrug|encolhimento|trap/.test(t)) {
+    return { primaryMuscles: ['traps'], category: 'costas' };
+  }
+  if (/row|pulldown|pull.?up|chin.?up|lat\b|puxada|remada|barra fixa|dorsal|serrote/.test(t)) {
+    return { primaryMuscles: ['lats'], category: 'costas' };
+  }
+  if (/hyperextension|back extension|lombar|lower back/.test(t)) {
+    return { primaryMuscles: ['lower_back'], category: 'costas' };
+  }
+  if (/oblique|oblíquo|russian twist/.test(t)) {
+    return { primaryMuscles: ['obliques'], category: 'core' };
+  }
+  if (/\bab\b|abs|crunch|plank|sit.?up|leg raise|prancha|abdominal|abdômen/.test(t)) {
+    return { primaryMuscles: ['abs'], category: 'core' };
+  }
+  if (/bench|chest|pec|fly|push.?up|dip|supino|crucifixo|peito|crossover|paralela/.test(t)) {
+    return { primaryMuscles: ['chest'], category: 'peito' };
+  }
+
+  return { primaryMuscles: ['chest'], category: 'peito' };
+}
+
 function resolveExerciseMatch(
   rawTitle: string,
   knownExercises: ExerciseDefinition[]
-): { id: string; name: string; primaryMuscles: MuscleGroup[] } {
+): { id: string; name: string; primaryMuscles: MuscleGroup[]; isNew: boolean; category: ExerciseDefinition['category'] } {
   const cleanTitle = rawTitle.trim() || 'Exercício';
   const normalized = cleanTitle.toLowerCase();
 
   const exact = knownExercises.find((e) => e.name.toLowerCase() === normalized);
   if (exact) {
-    return { id: exact.id, name: exact.name, primaryMuscles: exact.primaryMuscles };
+    return {
+      id: exact.id,
+      name: exact.name,
+      primaryMuscles: exact.primaryMuscles,
+      isNew: false,
+      category: exact.category
+    };
   }
 
   for (const [pattern, ptName] of ENGLISH_TO_PORTUGUESE_ALIASES) {
     if (pattern.test(cleanTitle)) {
       const aliased = knownExercises.find((e) => e.name.toLowerCase().includes(ptName));
       if (aliased) {
-        return { id: aliased.id, name: aliased.name, primaryMuscles: aliased.primaryMuscles };
+        return {
+          id: aliased.id,
+          name: aliased.name,
+          primaryMuscles: aliased.primaryMuscles,
+          isNew: false,
+          category: aliased.category
+        };
       }
     }
   }
@@ -241,14 +331,31 @@ function resolveExerciseMatch(
     (e) => normalized.includes(e.name.toLowerCase()) || e.name.toLowerCase().includes(normalized)
   );
   if (partial) {
-    return { id: partial.id, name: partial.name, primaryMuscles: partial.primaryMuscles };
+    return {
+      id: partial.id,
+      name: partial.name,
+      primaryMuscles: partial.primaryMuscles,
+      isNew: false,
+      category: partial.category
+    };
   }
 
+  const inferred = inferMuscleGroups(cleanTitle);
   return {
     id: `import_${slugifyExercise(cleanTitle)}`,
     name: cleanTitle,
-    primaryMuscles: ['chest']
+    primaryMuscles: inferred.primaryMuscles,
+    isNew: true,
+    category: inferred.category
   };
+}
+
+function normalizeSetType(rawType: string): WorkoutSetType {
+  const val = rawType.trim().toLowerCase();
+  if (val === 'warmup' || val === 'aquecimento') return 'warmup';
+  if (val === 'failure' || val === 'falha') return 'failure';
+  if (val === 'dropset' || val === 'drop' || val === 'drop-set') return 'dropset';
+  return 'normal';
 }
 
 function parseNumber(raw?: string): number {
@@ -267,7 +374,7 @@ export function exportSessionsToHevyCsv(sessions: WorkoutSession[]): string {
 
     for (const ex of session.exercises) {
       ex.sets.forEach((set, idx) => {
-        const setType = set.isWarmup ? 'warmup' : 'normal';
+        const setType: WorkoutSetType = set.setType || (set.isWarmup ? 'warmup' : 'normal');
         rows.push(
           [
             escapeCsvCell(session.dayName),
@@ -275,15 +382,15 @@ export function exportSessionsToHevyCsv(sessions: WorkoutSession[]): string {
             escapeCsvCell(endTime),
             escapeCsvCell(session.notes || ''),
             escapeCsvCell(ex.exerciseName),
-            '',
-            '',
+            escapeCsvCell(ex.supersetId || ''),
+            escapeCsvCell(ex.notes || ''),
             String(idx),
             setType,
             String(set.weightKg),
             String(set.reps),
-            '',
-            '',
-            ''
+            set.distanceKm !== undefined ? String(set.distanceKm) : '',
+            set.durationSeconds !== undefined ? String(set.durationSeconds) : '',
+            set.rpe !== undefined ? String(set.rpe) : ''
           ].join(',')
         );
       });
@@ -299,6 +406,14 @@ export function exportSessionsToAgonCsv(sessions: WorkoutSession[]): string {
   for (const session of sessions) {
     for (const ex of session.exercises) {
       ex.sets.forEach((set, idx) => {
+        const tipoSerie =
+          set.setType === 'warmup' || set.isWarmup
+            ? 'aquecimento'
+            : set.setType === 'failure'
+              ? 'falha'
+              : set.setType === 'dropset'
+                ? 'dropset'
+                : 'normal';
         rows.push(
           [
             escapeCsvCell(session.date),
@@ -308,7 +423,7 @@ export function exportSessionsToAgonCsv(sessions: WorkoutSession[]): string {
             escapeCsvCell(session.dayName),
             escapeCsvCell(ex.exerciseName),
             String(set.isWarmup ? idx + 1 : set.setNumber || idx + 1),
-            set.isWarmup ? 'aquecimento' : 'normal',
+            tipoSerie,
             String(set.weightKg),
             String(set.reps),
             escapeCsvCell(session.notes || '')
@@ -328,7 +443,7 @@ export function parseCsvWorkoutSessions(
 ): ParsedCsvResult {
   const rows = parseCsvRows(rawText);
   if (rows.length === 0) {
-    return { format: 'unknown', sessions: [] };
+    return { format: 'unknown', sessions: [], discoveredExercises: [] };
   }
 
   const headers = rows[0].map((h) => h.trim().toLowerCase());
@@ -338,12 +453,12 @@ export function parseCsvWorkoutSessions(
   const isAgon = col('treino') >= 0 && col('exercicio') >= 0;
 
   if (!isHevy && !isAgon) {
-    return { format: 'unknown', sessions: [] };
+    return { format: 'unknown', sessions: [], discoveredExercises: [] };
   }
 
   const format: CsvFormat = isHevy ? 'hevy' : 'agon';
   if (rows.length < 2) {
-    return { format, sessions: [] };
+    return { format, sessions: [], discoveredExercises: [] };
   }
 
   interface SessionBucket {
@@ -357,6 +472,7 @@ export function parseCsvWorkoutSessions(
   }
 
   const buckets = new Map<string, SessionBucket>();
+  const discoveredMap = new Map<string, ExerciseDefinition>();
 
   for (let r = 1; r < rows.length; r += 1) {
     const cells = rows[r];
@@ -397,19 +513,39 @@ export function parseCsvWorkoutSessions(
     }
 
     const matched = resolveExerciseMatch(exTitle, knownExercises);
+    if (matched.isNew && !discoveredMap.has(matched.id)) {
+      discoveredMap.set(matched.id, {
+        id: matched.id,
+        name: matched.name,
+        primaryMuscles: matched.primaryMuscles,
+        category: matched.category,
+        defaultSets: 3,
+        defaultReps: 10,
+        isCustom: true
+      });
+    }
+
+    const exNotes = isHevy ? get('exercise_notes') : '';
+    const supersetId = isHevy ? get('superset_id') : '';
+
     let exLog = bucket.exercises.get(matched.name);
     if (!exLog) {
       exLog = {
         exerciseId: matched.id,
         exerciseName: matched.name,
         primaryMuscles: matched.primaryMuscles,
-        sets: []
+        sets: [],
+        notes: exNotes || undefined,
+        supersetId: supersetId || undefined
       };
       bucket.exercises.set(matched.name, exLog);
+    } else {
+      if (!exLog.notes && exNotes) exLog.notes = exNotes;
+      if (!exLog.supersetId && supersetId) exLog.supersetId = supersetId;
     }
 
-    const setTypeRaw = (isHevy ? get('set_type') : get('tipo_serie')).toLowerCase();
-    const isWarmup = setTypeRaw === 'warmup' || setTypeRaw === 'aquecimento';
+    const setType = normalizeSetType(isHevy ? get('set_type') : get('tipo_serie'));
+    const isWarmup = setType === 'warmup';
 
     let weightKg = isHevy ? parseNumber(get('weight_kg')) : parseNumber(get('carga_kg'));
     if (isHevy && weightKg === 0 && get('weight_lbs')) {
@@ -421,12 +557,24 @@ export function parseCsvWorkoutSessions(
       ? 0
       : exLog.sets.filter((s) => !s.isWarmup).length + 1;
 
+    const rawRpe = isHevy ? get('rpe') : '';
+    const rawDist = isHevy ? get('distance_km') : '';
+    const rawDur = isHevy ? get('duration_seconds') : '';
+
+    const rpeVal = rawRpe ? parseNumber(rawRpe) : undefined;
+    const distVal = rawDist ? parseNumber(rawDist) : undefined;
+    const durVal = rawDur ? parseNumber(rawDur) : undefined;
+
     const record: WorkoutSetRecord = {
       setNumber: workingNumber,
       reps,
       weightKg,
       completed: true,
-      isWarmup
+      isWarmup,
+      setType,
+      ...(rpeVal !== undefined && rpeVal > 0 ? { rpe: rpeVal } : {}),
+      ...(distVal !== undefined && distVal > 0 ? { distanceKm: distVal } : {}),
+      ...(durVal !== undefined && durVal > 0 ? { durationSeconds: durVal } : {})
     };
     exLog.sets.push(record);
   }
@@ -453,11 +601,12 @@ export function parseCsvWorkoutSessions(
       Math.round((bucket.endDate.getTime() - bucket.startDate.getTime()) / 1000)
     );
 
+    const dayId = `imported_${format}_${slugifyExercise(bucket.title)}`;
     sessions.push({
       id: `import_${bucket.dateKey}_${idx}_${Date.now()}`,
       userId,
-      routineId: 'imported_csv',
-      routineDayId: `imported_${slugifyExercise(bucket.title)}`,
+      routineId: format === 'hevy' ? 'routine_imported_hevy' : 'routine_imported_agon',
+      routineDayId: dayId,
       routineName: format === 'hevy' ? 'Importado do Hevy' : 'Planilha Agon',
       dayName: bucket.title,
       date: bucket.dateKey,
@@ -471,5 +620,90 @@ export function parseCsvWorkoutSessions(
     });
   }
 
-  return { format, sessions };
+  return { format, sessions, discoveredExercises: Array.from(discoveredMap.values()) };
+}
+
+/**
+ * Builds or updates a Routine from imported workout sessions by picking the most recent
+ * session for each unique workout day name (e.g. Push, Pull, Legs).
+ */
+export function buildRoutineFromSessions(
+  sessions: WorkoutSession[],
+  format: CsvFormat,
+  existingRoutines: Routine[]
+): { routine: Routine; newDaysCount: number } {
+  const routineId = format === 'hevy' ? 'routine_imported_hevy' : 'routine_imported_agon';
+  const routineName = format === 'hevy' ? 'Importado do Hevy' : 'Planilha Agon';
+  const existing = existingRoutines.find((r) => r.id === routineId);
+  const hasAnyActive = existingRoutines.some((r) => r.isActive);
+
+  // Pick the most recent session for each unique day title
+  const latestByDay = new Map<string, WorkoutSession>();
+  const sorted = [...sessions].sort((a, b) => b.startTime.localeCompare(a.startTime));
+  for (const session of sorted) {
+    const key = session.dayName.trim().toLowerCase();
+    if (!latestByDay.has(key)) {
+      latestByDay.set(key, session);
+    }
+  }
+
+  const dayMap = new Map<string, RoutineDay>();
+  if (existing) {
+    for (const d of existing.days) {
+      dayMap.set(d.name.trim().toLowerCase(), d);
+    }
+  }
+
+  let newDaysCount = 0;
+  for (const [key, session] of latestByDay.entries()) {
+    const dayId = `imported_${format}_${slugifyExercise(session.dayName)}`;
+    const exercises: RoutineExerciseConfig[] = session.exercises.map((ex) => {
+      const workingSets = ex.sets.filter((s) => !s.isWarmup);
+      const sourceSets = workingSets.length > 0 ? workingSets : ex.sets;
+      const targetSets = Math.max(1, sourceSets.length);
+      const lastSet = sourceSets[sourceSets.length - 1];
+      const maxWeight = sourceSets.reduce((max, s) => Math.max(max, s.weightKg), 0);
+
+      const sets: RoutineSetTarget[] = sourceSets.map((s, idx) => ({
+        setNumber: idx + 1,
+        weightKg: s.weightKg,
+        reps: s.reps
+      }));
+
+      return {
+        exerciseId: ex.exerciseId,
+        customName: ex.exerciseName,
+        targetSets,
+        targetReps: Math.max(1, lastSet?.reps || 10),
+        targetWeightKg: maxWeight > 0 ? maxWeight : undefined,
+        sets
+      };
+    });
+
+    if (!dayMap.has(key)) {
+      newDaysCount += 1;
+    }
+
+    dayMap.set(key, {
+      id: dayId,
+      name: session.dayName,
+      exercises,
+      cardios: []
+    });
+  }
+
+  const routine: Routine = {
+    id: routineId,
+    name: existing?.name || routineName,
+    description:
+      existing?.description ||
+      (format === 'hevy'
+        ? 'Rotina reconstruída automaticamente a partir do arquivo CSV do Hevy.'
+        : 'Rotina reconstruída automaticamente a partir da planilha Agon.'),
+    days: Array.from(dayMap.values()),
+    isActive: existing ? existing.isActive : !hasAnyActive,
+    createdAt: existing?.createdAt || new Date().toISOString()
+  };
+
+  return { routine, newDaysCount };
 }

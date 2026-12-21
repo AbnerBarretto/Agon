@@ -106,24 +106,49 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         const result = AgonStorageService.importDataCSV(content);
         if (result.ok) {
           const formatLabel = result.format === 'hevy' ? 'Hevy' : 'Agon';
+          const baseMsg = result.emptyFile
+            ? t('common.sharedImport.emptyMsg', { format: formatLabel })
+            : result.importedCount > 0
+              ? t('common.sharedImport.importedMsg', {
+                  count: result.importedCount,
+                  label:
+                    result.importedCount === 1
+                      ? t('common.sharedImport.sessionSingular')
+                      : t('common.sharedImport.sessionPlural'),
+                  format: formatLabel
+                })
+              : t('common.sharedImport.alreadyImportedMsg');
+
+          const extras: string[] = [];
+          if (result.createdRoutineDays && result.createdRoutineDays > 0) {
+            extras.push(
+              `${result.createdRoutineDays} ${
+                result.createdRoutineDays === 1 ? 'dia de rotina' : 'dias de rotina'
+              }`
+            );
+          }
+          if (result.addedExercisesCount && result.addedExercisesCount > 0) {
+            extras.push(
+              `${result.addedExercisesCount} ${
+                result.addedExercisesCount === 1 ? 'exercício novo' : 'exercícios novos'
+              }`
+            );
+          }
+          if (result.currentStreakDays && result.currentStreakDays > 0 && result.importedCount > 0) {
+            extras.push(
+              `${t('body.progress.streakLabel')}: ${result.currentStreakDays} ${
+                result.currentStreakDays === 1 ? t('workout.daySingular') : t('workout.dayPlural')
+              }`
+            );
+          }
+
           setModalConfig({
             isOpen: true,
             type: result.emptyFile ? 'info' : 'success',
             title: result.emptyFile
               ? t('common.sharedImport.emptyTitle')
               : t('common.sharedImport.importedTitle'),
-            message: result.emptyFile
-              ? t('common.sharedImport.emptyMsg', { format: formatLabel })
-              : result.importedCount > 0
-                ? t('common.sharedImport.importedMsg', {
-                    count: result.importedCount,
-                    label:
-                      result.importedCount === 1
-                        ? t('common.sharedImport.sessionSingular')
-                        : t('common.sharedImport.sessionPlural'),
-                    format: formatLabel
-                  })
-                : t('common.sharedImport.alreadyImportedMsg'),
+            message: extras.length > 0 ? `${baseMsg} (${extras.join(' • ')})` : baseMsg,
             confirmText: t('common.actions.continue')
           });
           if (!result.emptyFile) onDataChanged();
