@@ -15,6 +15,7 @@ Create clear, well-structured Pull Requests on GitHub using `gh pr create` follo
 1. Check branch and commit history against `main`:
    - `git branch --show-current` (never open from `main`).
    - `git log main..HEAD --oneline` and `git diff main...HEAD --stat`.
+   - **Size check**: if the diff exceeds **~400 lines** or mixes concerns, stop and follow the **`pr-splitter`** skill (`.agents/skills/pr-splitter/SKILL.md`) to split into small, atomic, revertible PRs.
 2. Verify checks (`npm run lint`, `npm test`, `npm run build`) and secret safety (`git check-ignore -v .env`).
 3. Draft the PR:
    - **Title**: Conventional Commits format (`<type>(<scope>): <concise imperative summary>`).
