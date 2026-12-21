@@ -138,4 +138,83 @@ describe('ActiveWorkoutView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Descartar sessão' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+
+  it('handles weight/reps edits, cardio tracking, rest bar controls, muscle modal, and finish inputs', () => {
+    const dayWithCardio: RoutineDay = {
+      ...sampleDay,
+      cardios: [{ cardioId: 'esteira', name: 'Esteira', durationMinutes: 15, intensity: 'moderado' }],
+    };
+    const onFinish = vi.fn();
+
+    render(
+      <ActiveWorkoutView
+        routineDay={dayWithCardio}
+        routineName="ABC"
+        onFinish={onFinish}
+        onCancel={vi.fn()}
+      />
+    );
+
+    // Edit weight & reps on set 1
+    const weightInputs = screen.getAllByLabelText(/Carga da série/i);
+    const repsInputs = screen.getAllByLabelText(/Repetições da série/i);
+    fireEvent.change(weightInputs[0], { target: { value: '70' } });
+    fireEvent.change(repsInputs[0], { target: { value: '8' } });
+
+    // Quick add & remove set buttons
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar série$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Remover última/i }));
+
+    // Open & close muscle modal
+    fireEvent.click(screen.getByRole('button', { name: /Músculos/i }));
+    expect(screen.getByText('Foco principal')).toBeInTheDocument();
+    const overlay = document.querySelector('.modal-overlay');
+    if (overlay) fireEvent.click(overlay);
+
+    // Complete set 1 -> triggers rest bar -> test +15s, -15s, and skip
+    const checkButtons = screen.getAllByLabelText(/Marcar série .* como concluída/i);
+    fireEvent.click(checkButtons[0]);
+    expect(screen.getByText('Descanso ativo')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '+15s' }));
+    fireEvent.click(screen.getByRole('button', { name: '-15s' }));
+    fireEvent.click(screen.getByTitle(/Pular descanso/i));
+    expect(screen.queryByText('Descanso ativo')).not.toBeInTheDocument();
+
+    // Toggle manual rest from top bar on & off
+    fireEvent.click(screen.getByRole('button', { name: /Descanso/i }));
+    expect(screen.getByText('Descanso ativo')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /Descanso/i })[0]);
+    expect(screen.queryByText('Descanso ativo')).not.toBeInTheDocument();
+
+    // Update cardio duration, intensity, and mark completed
+    const cardioDuration = screen.getByDisplayValue('15');
+    fireEvent.change(cardioDuration, { target: { value: '25' } });
+    const cardioSelect = screen.getByDisplayValue('Moderado');
+    fireEvent.change(cardioSelect, { target: { value: 'intenso' } });
+    const allButtons = screen.getAllByRole('button');
+    // Click cardio check button (the button right after intensity select)
+    const cardioSection = screen.getByText('Esteira').closest('div')!.parentElement!;
+    fireEvent.click(cardioSection.querySelector('button')!);
+
+    // Collapse & expand exercise card
+    fireEvent.click(screen.getByText('Supino Reto com Barra'));
+    fireEvent.click(screen.getByText('Supino Reto com Barra'));
+
+    // Finish workout with bodyweight & notes
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar treino/i }));
+    const finishInputs = document.querySelectorAll('.modal-content input.agon-input');
+    fireEvent.change(finishInputs[0], { target: { value: '81,2' } });
+    fireEvent.change(finishInputs[1], { target: { value: 'Ótimo treino!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Salvar treino no histórico/i }));
+
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    const saved = onFinish.mock.calls[0][0];
+    expect(saved.totalVolumeKg).toBe(560);
+    expect(saved.userBodyweightKg).toBe(81.2);
+    expect(saved.notes).toBe('Ótimo treino!');
+    expect(saved.cardios[0].durationMinutes).toBe(25);
+    expect(saved.cardios[0].intensity).toBe('intenso');
+    expect(saved.cardios[0].completed).toBe(true);
+    expect(allButtons.length).toBeGreaterThan(0);
+  });
 });

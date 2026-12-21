@@ -126,4 +126,59 @@ describe('AgonCloudSync & Supabase config', () => {
     expect(Array.isArray(res?.bodyweightLogs)).toBe(true);
     expect(mockSelectEq).toBeDefined();
   });
+
+  it('handles fetchUserProfileByEmail, deleteAccount, and Supabase error paths cleanly', async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: {
+        id: 'u-remote',
+        email: 'rem@agon.app',
+        name: 'Remote',
+        password_hash: 'secret',
+        current_streak_days: 2,
+        highest_streak_days: 5,
+        misses_this_week: 0,
+        current_week_number: 51,
+        current_year: 2026,
+        created_at: '2026-12-01T00:00:00Z',
+      },
+      error: null,
+    });
+    const fetched = await AgonCloudSync.fetchUserProfileByEmail('rem@agon.app', 'secret');
+    expect(fetched?.id).toBe('u-remote');
+
+    // Wrong password throws credential error
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: { id: 'u-remote', email: 'rem@agon.app', password_hash: 'other' },
+      error: null,
+    });
+    await expect(AgonCloudSync.fetchUserProfileByEmail('rem@agon.app', 'secret')).rejects.toThrow(
+      /incorretos/i
+    );
+
+    // deleteAccount succeeds
+    const deleted = await AgonCloudSync.deleteAccount('u-remote');
+    expect(deleted).toBe(true);
+
+    // signInAuth error paths
+    mockSignIn.mockResolvedValueOnce({ data: { user: null }, error: { message: 'Invalid login credentials' } });
+    await expect(AgonCloudSync.signInAuth('a@b.com', 'bad')).rejects.toThrow(/incorretos/i);
+
+    mockSignIn.mockResolvedValueOnce({ data: { user: null }, error: { message: 'Email not confirmed' } });
+    await expect(AgonCloudSync.signInAuth('a@b.com', 'bad')).rejects.toThrow(/Confirme seu e-mail/i);
+
+    // pushUserProfile error returns false
+    mockUpsert.mockResolvedValueOnce({ error: { message: 'db down' } });
+    const ok = await AgonCloudSync.pushUserProfile({
+      id: 'u1',
+      email: 'a@b.com',
+      name: 'A',
+      currentStreakDays: 0,
+      highestStreakDays: 0,
+      missesThisWeek: 0,
+      currentWeekNumber: 1,
+      currentYear: 2026,
+      createdAt: '2026-01-01',
+    });
+    expect(ok).toBe(false);
+  });
 });
