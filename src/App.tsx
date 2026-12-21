@@ -1,11 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { AgonStorageService, type ThemeMode } from './services/storage';
 import type { UserProfile } from './types';
 import { AuthModal } from './components/AuthModal';
 import { AgonConfirmModal, type AgonModalState } from './components/AgonConfirmModal';
-import { DownloadPage } from './components/DownloadPage';
-import { LandingPage } from './pages/LandingPage';
-import { PrivacyPolicyPage, DeleteAccountPage } from './pages/LegalPages';
 import {
   hideNativeSplash,
   isNativePlatform,
@@ -24,9 +21,6 @@ import {
 import logoLight from './assets/logo-light.png';
 import logoDark from './assets/logo-dark.png';
 import { WorkoutTab } from './tabs/WorkoutTab';
-import { RoutinesTab } from './tabs/RoutinesTab';
-import { MuscleMapTab } from './tabs/MuscleMapTab';
-import { ProgressTab } from './tabs/ProgressTab';
 import {
   Dumbbell,
   Layers,
@@ -37,6 +31,28 @@ import {
   Settings,
   WifiOff
 } from 'lucide-react';
+
+const DownloadPage = lazy(() =>
+  import('./components/DownloadPage').then((m) => ({ default: m.DownloadPage }))
+);
+const LandingPage = lazy(() =>
+  import('./pages/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const PrivacyPolicyPage = lazy(() =>
+  import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage }))
+);
+const DeleteAccountPage = lazy(() =>
+  import('./pages/LegalPages').then((m) => ({ default: m.DeleteAccountPage }))
+);
+const RoutinesTab = lazy(() =>
+  import('./tabs/RoutinesTab').then((m) => ({ default: m.RoutinesTab }))
+);
+const MuscleMapTab = lazy(() =>
+  import('./tabs/MuscleMapTab').then((m) => ({ default: m.MuscleMapTab }))
+);
+const ProgressTab = lazy(() =>
+  import('./tabs/ProgressTab').then((m) => ({ default: m.ProgressTab }))
+);
 
 const getHistoryEnvOptions = () => ({
   isNative: isNativePlatform(),
@@ -191,27 +207,39 @@ function AppShell() {
   const handleOpenApp = () => navigate('/app');
 
   if (route === 'privacy') {
-    return <PrivacyPolicyPage onNavigate={navigate} onOpenApp={handleOpenApp} />;
+    return (
+      <Suspense fallback={null}>
+        <PrivacyPolicyPage onNavigate={navigate} onOpenApp={handleOpenApp} />
+      </Suspense>
+    );
   }
 
   if (route === 'delete-account') {
-    return <DeleteAccountPage onNavigate={navigate} onOpenApp={handleOpenApp} />;
+    return (
+      <Suspense fallback={null}>
+        <DeleteAccountPage onNavigate={navigate} onOpenApp={handleOpenApp} />
+      </Suspense>
+    );
   }
 
   if (route === 'landing') {
     return (
-      <LandingPage
-        isLoggedIn={Boolean(currentUser)}
-        onOpenApp={handleOpenApp}
-        onNavigate={navigate}
-      />
+      <Suspense fallback={null}>
+        <LandingPage
+          isLoggedIn={Boolean(currentUser)}
+          onOpenApp={handleOpenApp}
+          onNavigate={navigate}
+        />
+      </Suspense>
     );
   }
 
   if (route === 'download') {
     return (
       <div className="agon-app-shell">
-        <DownloadPage onOpenApp={handleOpenApp} />
+        <Suspense fallback={null}>
+          <DownloadPage onOpenApp={handleOpenApp} />
+        </Suspense>
       </div>
     );
   }
@@ -292,50 +320,52 @@ function AppShell() {
       </header>
 
       <main className="app-content">
-        {activeTab === 'treino' && (
-          <WorkoutTab
-            currentUser={currentUser}
-            onWorkoutCompleted={triggerRefresh}
-            onNavigateToRoutines={() => selectTab('rotinas')}
-          />
-        )}
+        <Suspense fallback={null}>
+          {activeTab === 'treino' && (
+            <WorkoutTab
+              currentUser={currentUser}
+              onWorkoutCompleted={triggerRefresh}
+              onNavigateToRoutines={() => selectTab('rotinas')}
+            />
+          )}
 
-        {activeTab === 'rotinas' && (
-          <RoutinesTab
-            onRoutineUpdated={triggerRefresh}
-            onStartRoutineDay={() => {
-              triggerRefresh();
-              selectTab('treino');
-            }}
-          />
-        )}
+          {activeTab === 'rotinas' && (
+            <RoutinesTab
+              onRoutineUpdated={triggerRefresh}
+              onStartRoutineDay={() => {
+                triggerRefresh();
+                selectTab('treino');
+              }}
+            />
+          )}
 
-        {activeTab === 'mapa' && (
-          <MuscleMapTab onDataChanged={triggerRefresh} />
-        )}
+          {activeTab === 'mapa' && (
+            <MuscleMapTab onDataChanged={triggerRefresh} />
+          )}
 
-        {activeTab === 'progresso' && (
-          <ProgressTab
-            currentUser={currentUser}
-            onLogout={handleLogout}
-            onDataChanged={triggerRefresh}
-            theme={theme}
-            onChangeTheme={(next) => {
-              AgonStorageService.setTheme(next);
-              setTheme(next);
-            }}
-            isSettingsOpen={isSettingsOpen}
-            onCloseSettings={() => setIsSettingsOpen(false)}
-            onOpenPrivacyPolicy={() => {
-              setIsSettingsOpen(false);
-              navigate('/privacidade');
-            }}
-            onOpenDownload={!isNativePlatform() && !isStandalonePwa() ? () => {
-              setIsSettingsOpen(false);
-              navigate('/download');
-            } : undefined}
-          />
-        )}
+          {activeTab === 'progresso' && (
+            <ProgressTab
+              currentUser={currentUser}
+              onLogout={handleLogout}
+              onDataChanged={triggerRefresh}
+              theme={theme}
+              onChangeTheme={(next) => {
+                AgonStorageService.setTheme(next);
+                setTheme(next);
+              }}
+              isSettingsOpen={isSettingsOpen}
+              onCloseSettings={() => setIsSettingsOpen(false)}
+              onOpenPrivacyPolicy={() => {
+                setIsSettingsOpen(false);
+                navigate('/privacidade');
+              }}
+              onOpenDownload={!isNativePlatform() && !isStandalonePwa() ? () => {
+                setIsSettingsOpen(false);
+                navigate('/download');
+              } : undefined}
+            />
+          )}
+        </Suspense>
       </main>
 
       <nav className="agon-bottom-nav" aria-label={t('common.nav.ariaLabel')}>
