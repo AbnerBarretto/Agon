@@ -14,13 +14,13 @@
 
   <p>
     <a href="https://github.com/AbnerBarretto/Agon/actions/workflows/ci.yml">
-      <img src="https://github.com/AbnerBarretto/Agon/actions/workflows/ci.yml/badge.svg" alt="CI" />
+      <img src="https://github.com/AbnerBarretto/Agon/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" />
     </a>
     <a href="https://github.com/AbnerBarretto/Agon/actions/workflows/security.yml">
-      <img src="https://github.com/AbnerBarretto/Agon/actions/workflows/security.yml/badge.svg" alt="Security & Secret Scanning" />
+      <img src="https://github.com/AbnerBarretto/Agon/actions/workflows/security.yml/badge.svg?branch=main" alt="Security & Secret Scanning" />
     </a>
-    <a href="https://github.com/AbnerBarretto/Agon/actions/workflows/android-build.yml">
-      <img src="https://github.com/AbnerBarretto/Agon/actions/workflows/android-build.yml/badge.svg" alt="Android Build" />
+    <a href="https://github.com/AbnerBarretto/Agon/actions/workflows/release.yml">
+      <img src="https://github.com/AbnerBarretto/Agon/actions/workflows/release.yml/badge.svg?branch=main" alt="Release" />
     </a>
     <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
     <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19" />
