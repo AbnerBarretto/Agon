@@ -69,7 +69,10 @@ export const enWorkout: typeof ptWorkout = {
     addAnotherSet: 'Add another set',
     addWarmupSet: 'Add warm-up set',
     deleteSet: 'Delete set',
-    deleteSetMin: 'Delete set (min 1 set)'
+    deleteSetMin: 'Delete set (min 1 set)',
+    prBadge: 'New PR!',
+    prSummaryTitle: 'Personal records ({count})',
+    prEst1rm: 'Est. 1RM {value} kg'
   },
   timers: {
     restTitle: 'Rest',

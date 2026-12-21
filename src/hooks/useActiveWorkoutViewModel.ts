@@ -17,6 +17,12 @@ import {
   renumberSets,
   type PreviousExerciseRef,
 } from '../services/workoutEngine';
+import {
+  computeHistoricalPRs,
+  detectSessionPRs,
+  detectSetPR,
+  type ExercisePRRecord,
+} from '../services/prEngine';
 import SoundService from '../utils/audio';
 import {
   cancelRestEndNotification,
@@ -70,6 +76,10 @@ export function useActiveWorkoutViewModel({
     }
     return map;
   });
+
+  const [historicalPRs] = useState<Record<string, ExercisePRRecord>>(() =>
+    computeHistoricalPRs(AgonStorageService.getWorkoutSessions())
+  );
 
   const [exercises, setExercises] = useState<WorkoutExerciseLog[]>(() =>
     buildInitialExerciseLogs(
@@ -240,7 +250,27 @@ export function useActiveWorkoutViewModel({
       copy[exIndex] = ex;
 
       if (nextCompleted) {
-        void triggerNativeHaptic('light');
+        const prCheck = detectSetPR(
+          sets[setIndex].weightKg,
+          sets[setIndex].reps,
+          sets[setIndex].isWarmup,
+          historicalPRs[ex.exerciseId]
+        );
+        if (prCheck.isPR) {
+          void triggerNativeHaptic('success');
+          try {
+            confetti({
+              particleCount: 35,
+              spread: 50,
+              origin: { y: 0.7 },
+              colors: ['#F59E0B', '#FBBF24', '#10B981'],
+            });
+          } catch {
+            // ignore
+          }
+        } else {
+          void triggerNativeHaptic('light');
+        }
         startAutoRestTimer(exIndex);
         if (sets.every((s) => s.completed)) {
           setCollapsedExercises((c) => ({ ...c, [exIndex]: true }));
@@ -369,6 +399,7 @@ export function useActiveWorkoutViewModel({
   };
 
   const totalVolumeKg = calculateWorkoutVolume(exercises);
+  const sessionPRs = detectSessionPRs(exercises, historicalPRs);
   const totalSetsCount = exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
   const completedSetsCount = exercises.reduce(
     (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
@@ -427,6 +458,8 @@ export function useActiveWorkoutViewModel({
     modalConfig,
     closeModal: () => setModalConfig((prev) => ({ ...prev, isOpen: false })),
     previousRefs,
+    historicalPRs,
+    sessionPRs,
     exercises,
     cardios,
     isFinishing,

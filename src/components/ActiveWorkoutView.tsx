@@ -34,6 +34,8 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     modalConfig,
     closeModal,
     previousRefs,
+    historicalPRs,
+    sessionPRs,
     exercises,
     cardios,
     isFinishing,
@@ -191,6 +193,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             exIdx={exIdx}
             isCollapsed={!!collapsedExercises[exIdx]}
             prevRef={previousRefs[ex.exerciseId]}
+            historicalPR={historicalPRs[ex.exerciseId]}
             onToggleCollapse={() => toggleExerciseCollapsed(exIdx)}
             onOpenMuscleModal={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
             onOpenSetMenu={(setIdx) => setSetMenuTarget({ exIdx, setIdx })}
@@ -313,6 +316,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           totalVolumeKg={totalVolumeKg}
           completedSetsCount={completedSetsCount}
           totalSetsCount={totalSetsCount}
+          sessionPRs={sessionPRs}
           bodyweightInput={bodyweightInput}
           workoutNotes={workoutNotes}
           onBodyweightChange={setBodyweightInput}
