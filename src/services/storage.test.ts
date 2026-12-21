@@ -7,7 +7,8 @@ import {
   getStartOfWeek
 } from './storage';
 import { AgonCloudSync } from './supabaseClient';
-import type { WorkoutSession } from '../types';
+import { AgonIndexedDB } from './indexedDb';
+import type { Routine, WorkoutSession } from '../types';
 
 beforeEach(() => {
   vi.spyOn(AgonCloudSync, 'isConfigured').mockReturnValue(false);
@@ -330,5 +331,82 @@ describe('AgonStorageService', () => {
     expect(deleted).toBe(true);
     expect(deleteCloudSpy).toHaveBeenCalledWith(user.id);
     expect(AgonStorageService.getCurrentUser()).toBeNull();
+  });
+
+  it('hydrates from IndexedDB and merges offline-only data with Supabase cloud without data loss', async () => {
+    const user = AgonStorageService.registerUser('Abner', 'hydrate@agon.app', '123456');
+    const localRoutine: Routine = {
+      id: 'r_local_offline',
+      name: 'Offline Split',
+      isActive: true,
+      days: [],
+      createdAt: '2026-12-19T00:00:00.000Z',
+    };
+    const remoteRoutine: Routine = {
+      id: 'r_remote_cloud',
+      name: 'Cloud Split',
+      isActive: false,
+      days: [],
+      createdAt: '2026-12-18T00:00:00.000Z',
+    };
+    const localSession: WorkoutSession = {
+      id: 's_local_1',
+      userId: user.id,
+      routineId: localRoutine.id,
+      routineDayId: 'd1',
+      dayName: 'Push',
+      date: '2026-12-20',
+      startTime: '2026-12-20T10:00:00.000Z',
+      endTime: '2026-12-20T10:45:00.000Z',
+      durationSeconds: 2700,
+      exercises: [],
+      cardios: [],
+      totalVolumeKg: 500,
+    };
+    const remoteSession: WorkoutSession = {
+      ...localSession,
+      id: 's_remote_1',
+      date: '2026-12-18',
+      startTime: '2026-12-18T10:00:00.000Z',
+    };
+
+    await AgonIndexedDB.putAll('routines', [localRoutine]);
+    await AgonIndexedDB.putAll('sessions', [localSession]);
+    await AgonIndexedDB.putAll('bodyweight', [{ date: '2026-12-20', weightKg: 80.5 }]);
+    await AgonIndexedDB.putAll('custom_exercises', []);
+    await AgonIndexedDB.putAll('custom_cardios', []);
+    await AgonIndexedDB.setMeta('theme', 'dark');
+
+    vi.spyOn(AgonCloudSync, 'isConfigured').mockReturnValue(true);
+    vi.spyOn(AgonCloudSync, 'pushUserProfile').mockResolvedValue(true);
+    const pushRoutineSpy = vi.spyOn(AgonCloudSync, 'pushRoutine').mockResolvedValue(true);
+    const pushSessionSpy = vi.spyOn(AgonCloudSync, 'pushWorkoutSession').mockResolvedValue(true);
+    const pushBwSpy = vi.spyOn(AgonCloudSync, 'pushBodyweight').mockResolvedValue(true);
+    vi.spyOn(AgonCloudSync, 'pullAllUserData').mockResolvedValue({
+      routines: [remoteRoutine],
+      sessions: [remoteSession],
+      bodyweightLogs: [{ date: '2026-12-18', weightKg: 81.0 }],
+    });
+
+    (AgonStorageService as unknown as { isHydrated: boolean }).isHydrated = false;
+    const onHydrated = vi.fn();
+    await AgonStorageService.hydrateFromDatabase(onHydrated);
+
+    expect(onHydrated).toHaveBeenCalledTimes(1);
+    expect(AgonStorageService.getRoutines().map((r) => r.id).sort()).toEqual([
+      'r_local_offline',
+      'r_remote_cloud',
+    ]);
+    expect(AgonStorageService.getWorkoutSessions().map((s) => s.id)).toEqual([
+      's_local_1',
+      's_remote_1',
+    ]);
+    expect(AgonStorageService.getBodyweightLogs()).toHaveLength(2);
+    expect(pushRoutineSpy).toHaveBeenCalledWith(user.id, localRoutine);
+    expect(pushSessionSpy).toHaveBeenCalledWith(localSession);
+    expect(pushBwSpy).toHaveBeenCalledWith(user.id, '2026-12-20', 80.5);
+
+    const synced = await AgonStorageService.syncAllToCloud();
+    expect(synced).toBe(true);
   });
 });

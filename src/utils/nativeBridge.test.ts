@@ -3,6 +3,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockAddListener = vi.fn();
 const mockExitApp = vi.fn();
 const mockIsNativePlatform = vi.fn();
+const mockStatusBarSetStyle = vi.fn();
+const mockStatusBarSetBg = vi.fn();
+const mockSplashHide = vi.fn();
+const mockHapticsImpact = vi.fn();
+const mockHapticsNotif = vi.fn();
+const mockNotifCheck = vi.fn();
+const mockNotifRequest = vi.fn();
+const mockNotifCancel = vi.fn();
+const mockNotifSchedule = vi.fn();
 
 vi.mock('@capacitor/core', () => ({
   Capacitor: {
@@ -17,7 +26,46 @@ vi.mock('@capacitor/app', () => ({
   }
 }));
 
-import { registerAndroidBackHandler, exportTextFile } from './nativeBridge';
+vi.mock('@capacitor/status-bar', () => ({
+  StatusBar: {
+    setStyle: (...args: unknown[]) => mockStatusBarSetStyle(...args),
+    setBackgroundColor: (...args: unknown[]) => mockStatusBarSetBg(...args)
+  },
+  Style: { Dark: 'DARK', Light: 'LIGHT' }
+}));
+
+vi.mock('@capacitor/splash-screen', () => ({
+  SplashScreen: { hide: () => mockSplashHide() }
+}));
+
+vi.mock('@capacitor/haptics', () => ({
+  Haptics: {
+    impact: (...args: unknown[]) => mockHapticsImpact(...args),
+    notification: (...args: unknown[]) => mockHapticsNotif(...args)
+  },
+  ImpactStyle: { Light: 'LIGHT', Medium: 'MEDIUM' },
+  NotificationType: { Success: 'SUCCESS' }
+}));
+
+vi.mock('@capacitor/local-notifications', () => ({
+  LocalNotifications: {
+    checkPermissions: () => mockNotifCheck(),
+    requestPermissions: () => mockNotifRequest(),
+    cancel: (...args: unknown[]) => mockNotifCancel(...args),
+    schedule: (...args: unknown[]) => mockNotifSchedule(...args)
+  }
+}));
+
+import {
+  registerAndroidBackHandler,
+  exportTextFile,
+  isStandalonePwa,
+  syncNativeStatusBar,
+  hideNativeSplash,
+  triggerNativeHaptic,
+  scheduleRestEndNotification,
+  cancelRestEndNotification
+} from './nativeBridge';
 
 describe('registerAndroidBackHandler (Capacitor Android Back Button)', () => {
   beforeEach(() => {
@@ -103,5 +151,61 @@ describe('exportTextFile (PWA & Native Android APK/AAB)', () => {
     expect(ok).toBe(true);
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('nativeBridge Capacitor plugins & PWA helpers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('detects standalone PWA mode and handles web vibrate fallback', async () => {
+    mockIsNativePlatform.mockReturnValue(false);
+    Object.defineProperty(window, 'matchMedia', {
+      value: vi.fn().mockReturnValue({ matches: true }),
+      configurable: true,
+    });
+    expect(isStandalonePwa()).toBe(true);
+
+    const vibrateSpy = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrateSpy, configurable: true });
+    await triggerNativeHaptic('success');
+    await triggerNativeHaptic('light');
+    expect(vibrateSpy).toHaveBeenCalledWith([35, 45, 35]);
+    expect(vibrateSpy).toHaveBeenCalledWith(18);
+  });
+
+  it('invokes StatusBar, SplashScreen, Haptics, and LocalNotifications on native platform', async () => {
+    mockIsNativePlatform.mockReturnValue(true);
+
+    await syncNativeStatusBar('dark');
+    await syncNativeStatusBar('light');
+    expect(mockStatusBarSetStyle).toHaveBeenCalledTimes(2);
+    expect(mockStatusBarSetBg).toHaveBeenCalledWith({ color: '#09090B' });
+    expect(mockStatusBarSetBg).toHaveBeenCalledWith({ color: '#FFFFFF' });
+
+    await hideNativeSplash();
+    expect(mockSplashHide).toHaveBeenCalledTimes(1);
+
+    await triggerNativeHaptic('light');
+    await triggerNativeHaptic('medium');
+    await triggerNativeHaptic('success');
+    expect(mockHapticsImpact).toHaveBeenCalledTimes(2);
+    expect(mockHapticsNotif).toHaveBeenCalledTimes(1);
+
+    // Permission granted after request
+    mockNotifCheck.mockResolvedValueOnce({ display: 'prompt' });
+    mockNotifRequest.mockResolvedValueOnce({ display: 'granted' });
+    await scheduleRestEndNotification(60, 'Bench Press');
+    expect(mockNotifSchedule).toHaveBeenCalledTimes(1);
+
+    // Permission denied -> does not schedule
+    mockNotifCheck.mockResolvedValueOnce({ display: 'denied' });
+    mockNotifRequest.mockResolvedValueOnce({ display: 'denied' });
+    await scheduleRestEndNotification(60);
+    expect(mockNotifSchedule).toHaveBeenCalledTimes(1);
+
+    await cancelRestEndNotification();
+    expect(mockNotifCancel).toHaveBeenCalled();
   });
 });
