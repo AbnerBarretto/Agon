@@ -42,9 +42,13 @@ import {
   computeVolumeMetrics,
   type VolumeMetrics
 } from './analyticsEngine';
+import {
+  SyncQueueRepo,
+  type PendingSyncOperation
+} from '../infra/syncQueueRepo';
 
 export { formatDateKey, formatRelativeDate, getISOWeekNumber, getStartOfWeek };
-export type { StreakStatus, VolumeMetrics };
+export type { PendingSyncOperation, StreakStatus, VolumeMetrics };
 
 const EXERCISE_NAME_MAPS: Record<'pt-BR' | 'en-US' | 'es-ES', Record<string, string>> = {
   'pt-BR': ptExercises,
@@ -61,16 +65,8 @@ const STORAGE_KEYS = {
   WORKOUT_SESSIONS: 'agon_workout_sessions',
   BODYWEIGHT_LOGS: 'agon_bodyweight_logs',
   THEME: 'agon_theme_mode',
-  LANGUAGE: 'agon_language',
-  PENDING_SYNC_QUEUE: 'agon_pending_sync_queue'
+  LANGUAGE: 'agon_language'
 };
-
-export type PendingSyncOperation =
-  | { key: string; kind: 'routine'; userId: string; routine: Routine }
-  | { key: string; kind: 'delete_routine'; routineId: string }
-  | { key: string; kind: 'session'; session: WorkoutSession }
-  | { key: string; kind: 'bodyweight'; userId: string; date: string; weightKg: number }
-  | { key: string; kind: 'custom_exercise'; userId: string; exercise: ExerciseDefinition };
 
 export type ThemeMode = 'light' | 'dark';
 export type SupportedLanguage = 'pt-BR' | 'en-US' | 'es-ES';
@@ -278,76 +274,21 @@ export class AgonStorageService {
     }
   }
 
+  // --- FILA DE SINCRONIZAÇÃO OFFLINE (delegado ao SyncQueueRepo) ---
   static getPendingSyncQueue(): PendingSyncOperation[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.PENDING_SYNC_QUEUE);
-    if (!raw) return [];
-    try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-
-  private static savePendingSyncQueue(queue: PendingSyncOperation[]) {
-    localStorage.setItem(STORAGE_KEYS.PENDING_SYNC_QUEUE, JSON.stringify(queue));
-    void AgonIndexedDB.setMeta('pendingSyncQueue', queue);
+    return SyncQueueRepo.getAll();
   }
 
   static enqueuePendingSync(op: PendingSyncOperation) {
-    const queue = this.getPendingSyncQueue().filter(item => item.key !== op.key);
-    queue.push(op);
-    this.savePendingSyncQueue(queue);
+    SyncQueueRepo.enqueue(op);
   }
 
   private static dispatchOrQueue(op: PendingSyncOperation, pushFn: () => Promise<boolean>) {
-    if (!AgonCloudSync.isConfigured()) return;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      this.enqueuePendingSync(op);
-      return;
-    }
-    void pushFn().then(ok => {
-      if (!ok) {
-        this.enqueuePendingSync(op);
-      }
-    }).catch(() => {
-      this.enqueuePendingSync(op);
-    });
+    SyncQueueRepo.dispatchOrQueue(op, pushFn);
   }
 
   static async flushPendingSyncQueue(): Promise<number> {
-    if (!AgonCloudSync.isConfigured()) return 0;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
-
-    const queue = this.getPendingSyncQueue();
-    if (queue.length === 0) return 0;
-
-    const remaining: PendingSyncOperation[] = [];
-    let syncedCount = 0;
-
-    for (const op of queue) {
-      let ok = false;
-      if (op.kind === 'routine') {
-        ok = await AgonCloudSync.pushRoutine(op.userId, op.routine);
-      } else if (op.kind === 'delete_routine') {
-        ok = await AgonCloudSync.deleteRoutineRemote(op.routineId);
-      } else if (op.kind === 'session') {
-        ok = await AgonCloudSync.pushWorkoutSession(op.session);
-      } else if (op.kind === 'bodyweight') {
-        ok = await AgonCloudSync.pushBodyweight(op.userId, op.date, op.weightKg);
-      } else if (op.kind === 'custom_exercise') {
-        ok = await AgonCloudSync.pushCustomExercise(op.userId, op.exercise);
-      }
-
-      if (ok) {
-        syncedCount++;
-      } else {
-        remaining.push(op);
-      }
-    }
-
-    this.savePendingSyncQueue(remaining);
-    return syncedCount;
+    return SyncQueueRepo.flush();
   }
 
   static async syncAllToCloud(): Promise<boolean> {
@@ -544,7 +485,7 @@ export class AgonStorageService {
     localStorage.removeItem(STORAGE_KEYS.BODYWEIGHT_LOGS);
     localStorage.removeItem(STORAGE_KEYS.CUSTOM_EXERCISES);
     localStorage.removeItem(STORAGE_KEYS.CUSTOM_CARDIOS);
-    localStorage.removeItem(STORAGE_KEYS.PENDING_SYNC_QUEUE);
+    SyncQueueRepo.clear();
 
     await Promise.all([
       AgonIndexedDB.setMeta('currentUser', null),
