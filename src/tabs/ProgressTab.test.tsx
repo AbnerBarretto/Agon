@@ -132,4 +132,69 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
     expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
     expect(AgonStorageService.getLanguage()).toBe('en-US');
   });
+
+  it('switches volume chart periods, expands workout history, and exports Agon CSV & JSON backups', () => {
+    const user = AgonStorageService.registerUser('Abner', 'hist@agon.app', '123456');
+    AgonStorageService.saveWorkoutSession({
+      id: 'sess_prog_1',
+      userId: user.id,
+      routineId: 'r1',
+      routineDayId: 'd1',
+      dayName: 'Push Heavy',
+      date: '2026-12-20',
+      startTime: '2026-12-20T10:00:00.000Z',
+      endTime: '2026-12-20T10:50:00.000Z',
+      durationSeconds: 3000,
+      totalVolumeKg: 2400,
+      exercises: [
+        {
+          exerciseId: 'supino-reto-barra',
+          exerciseName: 'Supino Reto com Barra',
+          primaryMuscles: ['chest'],
+          sets: [{ setNumber: 1, reps: 10, weightKg: 80, completed: true }],
+        },
+      ],
+      cardios: [],
+    });
+
+    Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:x'), configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    render(
+      <I18nProvider>
+        <ProgressTab currentUser={user} onLogout={vi.fn()} onDataChanged={vi.fn()} />
+      </I18nProvider>
+    );
+
+    // Switch chart periods
+    fireEvent.click(screen.getByRole('button', { name: 'Semanas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Meses' }));
+    fireEvent.click(screen.getByRole('button', { name: '7 dias' }));
+
+    // Expand session in history
+    fireEvent.click(screen.getByText('Push Heavy'));
+    expect(screen.getByText(/Supino Reto com Barra/i)).toBeInTheDocument();
+
+    // Export Agon CSV, JSON backup, and close export modal via X button
+    fireEvent.click(screen.getByRole('button', { name: /Exportar dados/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Planilha Agon \(\.csv\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Exportar dados/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Backup completo \(\.json\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Exportar dados/i }));
+    fireEvent.click(screen.getByLabelText(/Fechar opções de exportação/i));
+
+    expect(clickSpy).toHaveBeenCalledTimes(2);
+
+    // Trigger on-demand exercise translation & delete account confirmation flow
+    const translateBtn = screen.queryByRole('button', { name: /Traduzir exercícios/i });
+    if (translateBtn) fireEvent.click(translateBtn);
+
+    const deleteAccountBtn = screen.queryByRole('button', { name: /Excluir conta/i });
+    if (deleteAccountBtn) {
+      fireEvent.click(deleteAccountBtn);
+      const confirmBtns = screen.queryAllByRole('button', { name: /Excluir/i });
+      if (confirmBtns.length > 0) fireEvent.click(confirmBtns[confirmBtns.length - 1]);
+    }
+  });
 });
