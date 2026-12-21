@@ -267,4 +267,33 @@ describe('ActiveWorkoutView', () => {
     expect(screen.getByText(/Recordes pessoais \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/1RM est\./i)).toBeInTheDocument();
   });
+
+  it('clears weight and reps to empty string without leaving a confusing leading zero', () => {
+    render(
+      <ActiveWorkoutView
+        routineDay={sampleDay}
+        routineName="ABC"
+        onFinish={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    const weightInput = screen.getAllByLabelText(/Carga da série/i)[0] as HTMLInputElement;
+    const repsInput = screen.getAllByLabelText(/Repetições da série/i)[0] as HTMLInputElement;
+
+    fireEvent.focus(weightInput);
+    fireEvent.change(weightInput, { target: { value: '' } });
+    expect(weightInput.value).toBe('');
+    expect(weightInput.placeholder).toBe('0');
+
+    fireEvent.change(weightInput, { target: { value: '80' } });
+    expect(weightInput.value).toBe('80');
+
+    fireEvent.focus(repsInput);
+    fireEvent.change(repsInput, { target: { value: '' } });
+    expect(repsInput.value).toBe('');
+
+    fireEvent.change(repsInput, { target: { value: '12' } });
+    expect(repsInput.value).toBe('12');
+  });
 });

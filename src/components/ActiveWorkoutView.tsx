@@ -233,9 +233,16 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                     >
                       <input
                         type="number"
-                        value={c.durationMinutes}
+                        inputMode="numeric"
+                        min={0}
+                        value={c.durationMinutes === 0 ? '' : c.durationMinutes}
+                        placeholder="0"
+                        onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) =>
-                          updateCardioDuration(idx, parseInt(e.target.value) || 0)
+                          updateCardioDuration(
+                            idx,
+                            e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0)
+                          )
                         }
                         className="set-input"
                         style={{ width: '70px', padding: '6px' }}
