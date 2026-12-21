@@ -263,6 +263,52 @@ describe('AgonStorageService', () => {
     expect(second.addedExercisesCount).toBe(0);
   });
 
+  it('translates previously imported Spanish exercises on demand into the selected Agon language', () => {
+    AgonStorageService.registerUser('Abner', 'es@agon.app', '123456');
+    AgonStorageService.setLanguage('es-ES');
+
+    // Simulate legacy Spanish data saved before conversion
+    const legacySession = {
+      id: 'sess_es_1',
+      userId: 'u1',
+      routineId: 'routine_es',
+      routineDayId: 'day_es',
+      dayName: 'Empuje',
+      date: '2026-12-19',
+      startTime: '2026-12-19T10:00:00.000Z',
+      endTime: '2026-12-19T10:45:00.000Z',
+      durationSeconds: 2700,
+      totalVolumeKg: 800,
+      exercises: [
+        {
+          exerciseId: 'import_press-de-banca-barra',
+          exerciseName: 'Press de Banca (Barra)',
+          primaryMuscles: ['chest' as const],
+          sets: [{ setNumber: 1, reps: 10, weightKg: 80, completed: true }]
+        }
+      ],
+      cardios: []
+    };
+    localStorage.setItem('agon_workout_sessions', JSON.stringify([legacySession]));
+
+    // User switches Agon to PT-BR — data stays untouched until explicit action
+    AgonStorageService.setLanguage('pt-BR');
+    expect(AgonStorageService.getWorkoutSessions()[0].exercises[0].exerciseName).toBe('Press de Banca (Barra)');
+
+    // Trigger on-demand translation
+    const result = AgonStorageService.translateImportedExercisesToCurrentLanguage();
+    expect(result.updatedSessionsCount).toBe(1);
+    expect(result.updatedExercisesCount).toBeGreaterThanOrEqual(1);
+    const updatedEx = AgonStorageService.getWorkoutSessions()[0].exercises[0];
+    expect(updatedEx.exerciseId).toBe('supino-reto-barra');
+    expect(updatedEx.exerciseName).toBe('Supino Reto com Barra');
+
+    // User switches to EN-US and translates again
+    AgonStorageService.setLanguage('en-US');
+    AgonStorageService.translateImportedExercisesToCurrentLanguage();
+    expect(AgonStorageService.getWorkoutSessions()[0].exercises[0].exerciseName).toBe('Barbell Bench Press');
+  });
+
   it('queues failed cloud writes offline, flushes them later, and deletes account cleanly', async () => {
     const user = AgonStorageService.registerUser('Abner', 'offline@agon.app', '123456');
     vi.spyOn(AgonCloudSync, 'isConfigured').mockReturnValue(true);

@@ -19,7 +19,8 @@ import {
   buildRoutineFromSessions,
   exportSessionsToAgonCsv,
   exportSessionsToHevyCsv,
-  parseCsvWorkoutSessions
+  parseCsvWorkoutSessions,
+  resolveExerciseMatch
 } from '../utils/workoutCsv';
 import { ptExercises } from '../i18n/locales/pt-BR/exercises';
 import { enExercises } from '../i18n/locales/en-US/exercises';
@@ -1169,6 +1170,107 @@ export class AgonStorageService {
 
     this.setCurrentUser(user);
     return currentStreak;
+  }
+
+  /**
+   * On-demand migration: translates already-saved workout sessions and routines
+   * (e.g. imported earlier in Spanish/English) into the currently selected Agon language
+   * and links them to official catalog IDs so muscle maps remain accurate.
+   */
+  static translateImportedExercisesToCurrentLanguage(): {
+    updatedExercisesCount: number;
+    updatedSessionsCount: number;
+    updatedRoutinesCount: number;
+  } {
+    const currentLang = this.getLanguage();
+    const nameMap = EXERCISE_NAME_MAPS[currentLang] || ptExercises;
+
+    const resolveLocalized = (exerciseId: string, currentName: string) => {
+      const byId = PRELOADED_EXERCISES.find((e) => e.id === exerciseId);
+      if (byId) {
+        return {
+          id: byId.id,
+          name: nameMap[byId.id] || byId.name,
+          primaryMuscles: byId.primaryMuscles
+        };
+      }
+      const matched = resolveExerciseMatch(currentName, PRELOADED_EXERCISES);
+      if (!matched.isNew) {
+        return {
+          id: matched.id,
+          name: nameMap[matched.id] || matched.name,
+          primaryMuscles: matched.primaryMuscles
+        };
+      }
+      return null;
+    };
+
+    let updatedExercisesCount = 0;
+    let updatedSessionsCount = 0;
+    const sessions = this.getWorkoutSessions();
+    const nextSessions = sessions.map((session) => {
+      let sessionChanged = false;
+      const nextExercises = session.exercises.map((ex) => {
+        const target = resolveLocalized(ex.exerciseId, ex.exerciseName);
+        if (!target) return ex;
+        if (target.id !== ex.exerciseId || target.name !== ex.exerciseName) {
+          sessionChanged = true;
+          updatedExercisesCount += 1;
+          return {
+            ...ex,
+            exerciseId: target.id,
+            exerciseName: target.name,
+            primaryMuscles: target.primaryMuscles
+          };
+        }
+        return ex;
+      });
+      if (sessionChanged) {
+        updatedSessionsCount += 1;
+        return { ...session, exercises: nextExercises };
+      }
+      return session;
+    });
+
+    if (updatedSessionsCount > 0) {
+      localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(nextSessions));
+      void AgonIndexedDB.putAll('sessions', nextSessions);
+    }
+
+    let updatedRoutinesCount = 0;
+    const routines = this.getRoutines();
+    const nextRoutines = routines.map((routine) => {
+      let routineChanged = false;
+      const nextDays = routine.days.map((day) => {
+        const nextExercises = day.exercises.map((cfg) => {
+          const target = resolveLocalized(cfg.exerciseId, cfg.customName || '');
+          if (!target) return cfg;
+          if (target.id !== cfg.exerciseId || cfg.customName !== target.name) {
+            routineChanged = true;
+            updatedExercisesCount += 1;
+            return {
+              ...cfg,
+              exerciseId: target.id,
+              customName: target.name
+            };
+          }
+          return cfg;
+        });
+        return { ...day, exercises: nextExercises };
+      });
+      if (routineChanged) {
+        updatedRoutinesCount += 1;
+        return { ...routine, days: nextDays };
+      }
+      return routine;
+    });
+
+    if (updatedRoutinesCount > 0) {
+      localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(nextRoutines));
+      void AgonIndexedDB.putAll('routines', nextRoutines);
+    }
+
+    return { updatedExercisesCount, updatedSessionsCount, updatedRoutinesCount };
   }
 
   static importDataCSV(csvText: string): {
