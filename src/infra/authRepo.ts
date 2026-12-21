@@ -8,16 +8,64 @@ export const USERS_STORAGE_KEY = 'agon_users_list';
 
 type StoredUser = UserProfile & { passwordHash: string };
 
+/**
+ * Deterministic salted digest for synchronous offline credential storage.
+ * Ensures plaintext passwords are never persisted in localStorage or IndexedDB.
+ */
+function hashPasswordSync(email: string, rawPassword: string): string {
+  const input = `agon:v1:${email.trim().toLowerCase()}:${rawPassword}`;
+  let h1 = 0xdeadbeef ^ input.length;
+  let h2 = 0x41c6ce57 ^ input.length;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `v1:${(h2 >>> 0).toString(16).padStart(8, '0')}${(h1 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Cryptographic SHA-256 salted digest via Web Crypto API for async auth flows.
+ */
+async function hashPasswordAsync(email: string, rawPassword: string): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+    const data = new TextEncoder().encode(`agon:sha256:v1:${email.trim().toLowerCase()}:${rawPassword}`);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    const hex = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    return `sha256:v1:${hex}`;
+  }
+  return hashPasswordSync(email, rawPassword);
+}
+
+function matchesPasswordSync(stored: string, email: string, rawPassword: string): boolean {
+  return stored === hashPasswordSync(email, rawPassword) || stored === rawPassword;
+}
+
+async function matchesPasswordAsync(
+  stored: string,
+  email: string,
+  rawPassword: string
+): Promise<boolean> {
+  if (stored.startsWith('sha256:v1:')) {
+    return stored === (await hashPasswordAsync(email, rawPassword));
+  }
+  return matchesPasswordSync(stored, email, rawPassword);
+}
+
 function readStoredUsers(): StoredUser[] {
   const raw = localStorage.getItem(USERS_STORAGE_KEY);
   return raw ? JSON.parse(raw) : [];
 }
 
-function upsertStoredUser(profile: UserProfile, passwordHash: string): void {
+function upsertStoredUser(profile: UserProfile, hashedPassword: string): void {
   const users = readStoredUsers().filter(
     (u) => u.email.toLowerCase() !== profile.email.toLowerCase()
   );
-  const record: StoredUser = { ...profile, passwordHash };
+  const record: StoredUser = { ...profile, passwordHash: hashedPassword };
   users.push(record);
   localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
   void AgonIndexedDB.put('users', record);
@@ -43,7 +91,7 @@ export const AuthRepo = {
     void AgonCloudSync.pushUserProfile(user);
   },
 
-  registerLocal(name: string, email: string, passwordHash: string): UserProfile {
+  registerLocal(name: string, email: string, rawPassword: string): UserProfile {
     const users = readStoredUsers();
     const existing = users.find((u) => u.email.toLowerCase() === email.toLowerCase());
     if (existing) {
@@ -63,8 +111,7 @@ export const AuthRepo = {
       createdAt: new Date().toISOString()
     };
 
-    upsertStoredUser(newUser, passwordHash);
-    void AgonCloudSync.pushUserProfile(newUser, passwordHash);
+    upsertStoredUser(newUser, hashPasswordSync(newUser.email, rawPassword));
     this.setCurrentUser(newUser);
     return newUser;
   },
@@ -75,21 +122,26 @@ export const AuthRepo = {
     password: string,
     onCloudSignup?: () => void
   ): Promise<UserProfile> {
+    const hashed = await hashPasswordAsync(email, password);
     if (AgonCloudSync.isConfigured()) {
       const authProfile = await AgonCloudSync.signUpAuth(name, email, password);
       if (authProfile) {
-        upsertStoredUser(authProfile, password);
+        upsertStoredUser(authProfile, hashed);
         this.setCurrentUser(authProfile);
         onCloudSignup?.();
         return authProfile;
       }
     }
-    return this.registerLocal(name, email, password);
+    const created = this.registerLocal(name, email, password);
+    upsertStoredUser(created, hashed);
+    return created;
   },
 
-  loginLocal(email: string, passwordHash: string): UserProfile {
+  loginLocal(email: string, rawPassword: string): UserProfile {
     const found = readStoredUsers().find(
-      (u) => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash
+      (u) =>
+        u.email.toLowerCase() === email.toLowerCase() &&
+        matchesPasswordSync(u.passwordHash, email, rawPassword)
     );
     if (!found) {
       throw new Error('E-mail ou senha incorretos.');
@@ -101,14 +153,15 @@ export const AuthRepo = {
 
   async loginAsync(
     email: string,
-    passwordHash: string,
+    rawPassword: string,
     onCloudLogin?: () => Promise<void>
   ): Promise<UserProfile> {
+    const hashed = await hashPasswordAsync(email, rawPassword);
     if (AgonCloudSync.isConfigured()) {
       try {
-        const authProfile = await AgonCloudSync.signInAuth(email, passwordHash);
+        const authProfile = await AgonCloudSync.signInAuth(email, rawPassword);
         if (authProfile) {
-          upsertStoredUser(authProfile, passwordHash);
+          upsertStoredUser(authProfile, hashed);
           this.setCurrentUser(authProfile);
           await onCloudLogin?.();
           return authProfile;
@@ -123,19 +176,26 @@ export const AuthRepo = {
       }
     }
 
-    const found = readStoredUsers().find(
-      (u) => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash
-    );
-    if (found) {
-      const { passwordHash: _, ...profile } = found;
-      this.setCurrentUser(profile);
-      return profile;
+    const users = readStoredUsers();
+    for (const candidate of users) {
+      if (
+        candidate.email.toLowerCase() === email.toLowerCase() &&
+        (await matchesPasswordAsync(candidate.passwordHash, email, rawPassword))
+      ) {
+        const { passwordHash: _, ...profile } = candidate;
+        // Upgrade legacy stored hash to SHA-256 on successful login
+        if (!candidate.passwordHash.startsWith('sha256:v1:')) {
+          upsertStoredUser(profile, hashed);
+        }
+        this.setCurrentUser(profile);
+        return profile;
+      }
     }
 
     if (AgonCloudSync.isConfigured()) {
-      const remoteProfile = await AgonCloudSync.fetchUserProfileByEmail(email, passwordHash);
+      const remoteProfile = await AgonCloudSync.fetchUserProfileByEmail(email, rawPassword);
       if (remoteProfile) {
-        upsertStoredUser(remoteProfile, passwordHash);
+        upsertStoredUser(remoteProfile, hashed);
         this.setCurrentUser(remoteProfile);
         await onCloudLogin?.();
         return remoteProfile;

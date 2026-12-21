@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { AuthRepo, CURRENT_USER_STORAGE_KEY } from './authRepo';
+import { AuthRepo, CURRENT_USER_STORAGE_KEY, USERS_STORAGE_KEY } from './authRepo';
 import { AgonCloudSync } from '../services/supabaseClient';
 import { AgonIndexedDB } from '../services/indexedDb';
 import type { UserProfile } from '../types';
@@ -38,6 +38,11 @@ describe('AuthRepo', () => {
     expect(user.email).toBe('abner@agon.app');
     expect(AuthRepo.getCurrentUser()?.id).toBe(user.id);
 
+    // Plaintext password must NEVER be stored in localStorage
+    const storedRaw = localStorage.getItem(USERS_STORAGE_KEY) || '';
+    expect(storedRaw).not.toContain('"secret"');
+    expect(storedRaw).toContain('v1:');
+
     expect(() => AuthRepo.registerLocal('Dup', 'abner@agon.app', 'secret')).toThrow(
       'Já existe uma conta cadastrada com este e-mail.'
     );
@@ -61,6 +66,8 @@ describe('AuthRepo', () => {
     const created = await AuthRepo.registerAsync('Cloud User', 'cloud@agon.app', 'pass', onCloudSignup);
     expect(created.id).toBe('usr_cloud_1');
     expect(onCloudSignup).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(USERS_STORAGE_KEY)).toContain('sha256:v1:');
+    expect(localStorage.getItem(USERS_STORAGE_KEY)).not.toContain('"pass"');
 
     vi.spyOn(AgonCloudSync, 'signUpAuth').mockResolvedValueOnce(null);
     const fallback = await AuthRepo.registerAsync('Local', 'local@agon.app', 'pass');
