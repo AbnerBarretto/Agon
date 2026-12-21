@@ -12,7 +12,14 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
-      include: ['src/services/**/*.ts', 'src/utils/**/*.ts', 'src/components/**/*.{ts,tsx}', 'src/tabs/**/*.{ts,tsx}'],
+      include: [
+        'src/services/**/*.ts',
+        'src/infra/**/*.ts',
+        'src/hooks/**/*.ts',
+        'src/utils/**/*.ts',
+        'src/components/**/*.{ts,tsx}',
+        'src/tabs/**/*.{ts,tsx}'
+      ],
       exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**']
     }
   }
