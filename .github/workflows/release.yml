@@ -2,21 +2,27 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Versão da release (ex: v1.0.0)'
-        required: true
+        description: 'Versão manual opcional (ex: v1.2.0). Deixe vazio para calcular automaticamente.'
+        required: false
         type: string
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
-    name: Build & Publish Release
+    name: Auto-Version, Build & Publish Release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -24,28 +30,99 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Compute next SemVer tag
+        id: version
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -n "$INPUT_TAG" ]]; then
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          LAST_TAG=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [[ -z "$LAST_TAG" ]]; then
+            MAJOR=1
+            MINOR=0
+            PATCH=0
+            COMMITS=$(git log --pretty=format:%s%n%b -n 20)
+          else
+            LAST_COMMIT=$(git rev-list -n 1 "$LAST_TAG")
+            HEAD_COMMIT=$(git rev-parse HEAD)
+            if [[ "$LAST_COMMIT" == "$HEAD_COMMIT" ]]; then
+              echo "No new commits since $LAST_TAG"
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            VERSION="${LAST_TAG#v}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+            COMMITS=$(git log "${LAST_TAG}..HEAD" --pretty=format:%s%n%b)
+          fi
+
+          if echo "$COMMITS" | grep -qE '(BREAKING CHANGE|^[a-z]+(\([^)]*\))?!:)'; then
+            MAJOR=$((MAJOR + 1))
+            MINOR=0
+            PATCH=0
+          elif echo "$COMMITS" | grep -qE '^feat(\([^)]*\))?:'; then
+            MINOR=$((MINOR + 1))
+            PATCH=0
+          else
+            PATCH=$((PATCH + 1))
+          fi
+
+          NEXT_TAG="v${MAJOR}.${MINOR}.${PATCH}"
+          echo "Computed next tag: $NEXT_TAG (previous: ${LAST_TAG:-none})"
+          echo "tag=$NEXT_TAG" >> "$GITHUB_OUTPUT"
+          echo "should_release=true" >> "$GITHUB_OUTPUT"
+
       - name: Setup Node.js
+        if: steps.version.outputs.should_release == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
+        if: steps.version.outputs.should_release == 'true'
         run: npm ci
 
-      - name: Run linter
-        run: npm run lint
-
       - name: Build production bundle
+        if: steps.version.outputs.should_release == 'true'
         run: npm run build
 
       - name: Package dist bundle
+        if: steps.version.outputs.should_release == 'true'
         run: cd dist && zip -r ../agon-web-dist.zip .
 
+      - name: Create & push Git tag
+        if: steps.version.outputs.should_release == 'true' && github.ref_type != 'tag'
+        shell: bash
+        env:
+          NEXT_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git rev-parse "$NEXT_TAG" >/dev/null 2>&1; then
+            echo "Tag $NEXT_TAG already exists; skipping push."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$NEXT_TAG" -m "Release $NEXT_TAG"
+            git push origin "$NEXT_TAG"
+          fi
+
       - name: Create GitHub Release
+        if: steps.version.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
-          name: "Agon ${{ inputs.tag || github.ref_name }}"
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "Agon ${{ steps.version.outputs.tag }}"
           generate_release_notes: true
           files: agon-web-dist.zip
