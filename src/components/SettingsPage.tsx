@@ -2,13 +2,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import type { UserProfile } from '../types';
 import type { ThemeMode } from '../services/storage';
 import {
-  ArrowLeft,
   Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   Download,
-  FileSpreadsheet,
   Globe,
   HardDrive,
   HelpCircle,
@@ -16,24 +14,29 @@ import {
   LogOut,
   Moon,
   Search,
-  Shield,
   ShieldCheck,
   Smartphone,
   Sun,
   Trash2,
   Upload,
-  User,
   UserCircle2,
   X
 } from 'lucide-react';
-import { useI18n, type SupportedLanguage } from '../i18n';
+import { useI18n } from '../i18n';
 import { useHistoryLayer } from '../utils/historyStack';
-
-const LANGUAGE_OPTIONS: Array<{ code: SupportedLanguage; label: string }> = [
-  { code: 'pt-BR', label: 'Português (BR)' },
-  { code: 'en-US', label: 'English (US)' },
-  { code: 'es-ES', label: 'Español' }
-];
+import {
+  flatRowStyle,
+  getSettingsWrapperStyle,
+  LANGUAGE_OPTIONS,
+  sectionBandStyle,
+  sectionTitleStyle
+} from './settings/settingsStyles';
+import {
+  AccountHubView,
+  AppearanceView,
+  SecurityPrivacyView,
+  SettingsStickyHeader
+} from './settings/SettingsSubViews';
 
 type SettingsView = 'root' | 'account' | 'security' | 'appearance';
 
@@ -54,8 +57,8 @@ interface SettingsPageProps {
 }
 
 /**
- * Flat, multi-level Agon Settings hub (root -> Account Hub -> Security & Privacy / Appearance)
- * with real-time search, zero heavy rounded cards, and History API back-stack support.
+ * Lean orchestrator for Agon's flat multi-level Settings hub.
+ * Subviews live in `./settings/SettingsSubViews.tsx`.
  */
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   currentUser,
@@ -94,6 +97,41 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isLangMenuOpen]);
 
+  if (!inlineMode && activeView === 'appearance') {
+    return (
+      <AppearanceView
+        theme={theme}
+        onChangeTheme={onChangeTheme}
+        onBack={() => setActiveView('root')}
+      />
+    );
+  }
+
+  if (!inlineMode && activeView === 'account') {
+    return (
+      <AccountHubView
+        currentUser={currentUser}
+        onBack={() => setActiveView('root')}
+        onOpenSecurity={() => setActiveView('security')}
+        onOpenExportModal={onOpenExportModal}
+        onOpenPrivacyPolicy={onOpenPrivacyPolicy}
+        onShowInfoModal={onShowInfoModal}
+      />
+    );
+  }
+
+  if (!inlineMode && activeView === 'security') {
+    return (
+      <SecurityPrivacyView
+        onBack={() => setActiveView('account')}
+        onShowInfoModal={onShowInfoModal}
+        onOpenExportModal={onOpenExportModal}
+        onRequestDeleteAccount={onRequestDeleteAccount}
+        onLogout={onLogout}
+      />
+    );
+  }
+
   const currentLangLabel =
     LANGUAGE_OPTIONS.find((opt) => opt.code === lang)?.label || 'Português (BR)';
   const currentThemeLabel =
@@ -105,344 +143,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     return terms.some((term) => term.toLowerCase().includes(normalizedQuery));
   };
 
-  const flatRowStyle: React.CSSProperties = {
-    width: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '14px',
-    padding: '14px 18px',
-    backgroundColor: 'transparent',
-    border: 'none',
-    color: 'var(--text-primary)',
-    cursor: 'pointer',
-    textAlign: 'left'
-  };
-
-  const sectionBandStyle: React.CSSProperties = {
-    height: '6px',
-    backgroundColor: 'var(--bg-surface)',
-    width: '100%'
-  };
-
-  const hairlineStyle: React.CSSProperties = {
-    height: '1px',
-    backgroundColor: 'var(--divider)',
-    marginLeft: '52px'
-  };
-
-  const sectionTitleStyle: React.CSSProperties = {
-    fontSize: '0.8rem',
-    fontWeight: 600,
-    color: 'var(--text-secondary)',
-    padding: '16px 18px 6px',
-    display: 'block'
-  };
-
-  const wrapperStyle: React.CSSProperties = inlineMode
-    ? { display: 'flex', flexDirection: 'column', gap: '0px' }
-    : {
-        position: 'fixed',
-        inset: 0,
-        zIndex: 90,
-        backgroundColor: 'var(--bg-primary)',
-        overflowY: 'auto',
-        paddingBottom: 'calc(40px + var(--safe-bottom))'
-      };
-
-  const renderStickyHeader = (title: string, onBack: () => void, rightSlot?: React.ReactNode) => (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 10,
-        backgroundColor: 'var(--bg-primary)',
-        borderBottom: '1px solid var(--divider)',
-        padding: 'calc(12px + var(--safe-top)) 14px 12px',
-        display: 'grid',
-        gridTemplateColumns: '40px 1fr 40px',
-        alignItems: 'center'
-      }}
-    >
-      <button
-        type="button"
-        onClick={onBack}
-        className="icon-btn"
-        style={{ backgroundColor: 'transparent' }}
-        aria-label={t('common.actions.back')}
-      >
-        <ArrowLeft size={21} />
-      </button>
-      <h1
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontSize: '1.05rem',
-          fontWeight: 800,
-          color: 'var(--text-primary)',
-          textAlign: 'center'
-        }}
-      >
-        {title}
-      </h1>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{rightSlot}</div>
-    </header>
-  );
-
-  // --- SUBVIEW: APARÊNCIA (CLARO / ESCURO) ---
-  if (!inlineMode && activeView === 'appearance') {
-    return (
-      <div
-        className="agon-settings-page"
-        style={wrapperStyle}
-        role="dialog"
-        aria-label={t('body.progress.appearanceTitle')}
-      >
-        {renderStickyHeader(t('body.progress.appearanceTitle'), () => setActiveView('root'))}
-        <div style={{ maxWidth: '600px', margin: '0 auto', paddingTop: '8px' }}>
-          <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', padding: '8px 18px 14px' }}>
-            {t('body.progress.appearanceDesc')}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => onChangeTheme('light')}
-            style={flatRowStyle}
-            aria-pressed={theme === 'light'}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <Sun size={20} strokeWidth={1.8} />
-              <span style={{ fontSize: '0.96rem', fontWeight: theme === 'light' ? 700 : 500 }}>
-                {t('body.progress.themeLight')}
-              </span>
-            </div>
-            {theme === 'light' && <Check size={18} color="var(--accent-primary)" />}
-          </button>
-
-          <div style={hairlineStyle} />
-
-          <button
-            type="button"
-            onClick={() => onChangeTheme('dark')}
-            style={flatRowStyle}
-            aria-pressed={theme === 'dark'}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <Moon size={20} strokeWidth={1.8} />
-              <span style={{ fontSize: '0.96rem', fontWeight: theme === 'dark' ? 700 : 500 }}>
-                {t('body.progress.themeDark')}
-              </span>
-            </div>
-            {theme === 'dark' && <Check size={18} color="var(--accent-primary)" />}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // --- SUBVIEW: CENTRAL DA CONTA (TELA 2) ---
-  if (!inlineMode && activeView === 'account') {
-    return (
-      <div
-        className="agon-settings-page"
-        style={wrapperStyle}
-        role="dialog"
-        aria-label={t('body.progress.accountHubTitle')}
-      >
-        {renderStickyHeader(
-          t('body.progress.accountHubTitle'),
-          () => setActiveView('root'),
-          <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '0.72rem',
-              fontWeight: 800,
-              color: 'var(--text-muted)',
-              letterSpacing: '0.04em'
-            }}
-          >
-            AGON
-          </span>
-        )}
-
-        <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-          <div style={{ padding: '18px 18px 14px', textAlign: 'center' }}>
-            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-              {t('body.progress.accountHubHeaderDesc')}
-            </p>
-          </div>
-
-          {/* Linha plana de perfil */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '14px',
-              padding: '12px 18px 18px'
-            }}
-          >
-            <div
-              style={{
-                width: '44px',
-                height: '44px',
-                borderRadius: '50%',
-                backgroundColor: 'var(--accent-primary)',
-                color: 'var(--accent-contrast)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: 'var(--font-display)',
-                fontWeight: 800,
-                fontSize: '1.05rem',
-                flexShrink: 0
-              }}
-            >
-              {(currentUser.name || 'A').charAt(0).toUpperCase()}
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <strong style={{ display: 'block', fontSize: '0.96rem', color: 'var(--text-primary)' }}>
-                {currentUser.name}
-              </strong>
-              <span style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
-                {currentUser.email}
-              </span>
-            </div>
-          </div>
-
-          <div style={sectionBandStyle} />
-
-          <span style={sectionTitleStyle}>{t('body.progress.accountSettingsSection')}</span>
-
-          <button type="button" onClick={() => setActiveView('security')} style={flatRowStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <Shield size={20} strokeWidth={1.8} />
-              <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.securityPageTitle')}</span>
-            </div>
-            <ChevronRight size={18} color="var(--text-muted)" />
-          </button>
-
-          <div style={hairlineStyle} />
-
-          <button
-            type="button"
-            onClick={() =>
-              onShowInfoModal(
-                t('body.progress.personalDetailsTitle'),
-                t('body.progress.personalDetailsModalMsg', {
-                  name: currentUser.name,
-                  email: currentUser.email
-                })
-              )
-            }
-            style={flatRowStyle}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <User size={20} strokeWidth={1.8} />
-              <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.personalDetailsTitle')}</span>
-            </div>
-            <ChevronRight size={18} color="var(--text-muted)" />
-          </button>
-
-          <div style={hairlineStyle} />
-
-          <button type="button" onClick={onOpenExportModal} style={flatRowStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <FileSpreadsheet size={20} strokeWidth={1.8} />
-              <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.yourInfoTitle')}</span>
-            </div>
-            <ChevronRight size={18} color="var(--text-muted)" />
-          </button>
-
-          {onOpenPrivacyPolicy && (
-            <>
-              <div style={hairlineStyle} />
-              <button type="button" onClick={onOpenPrivacyPolicy} style={flatRowStyle}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <ShieldCheck size={20} strokeWidth={1.8} />
-                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.privacyPolicyTitle')}</span>
-                </div>
-                <ChevronRight size={18} color="var(--text-muted)" />
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // --- SUBVIEW: SEGURANÇA E PRIVACIDADE (TELA 3) ---
-  if (!inlineMode && activeView === 'security') {
-    return (
-      <div
-        className="agon-settings-page"
-        style={wrapperStyle}
-        role="dialog"
-        aria-label={t('body.progress.securityPageTitle')}
-      >
-        {renderStickyHeader(t('body.progress.securityPageTitle'), () => setActiveView('account'))}
-
-        <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-          <div style={{ padding: '16px 18px 6px' }}>
-            <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-              {t('body.progress.securityAccessSection')}
-            </strong>
-            <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-              {t('body.progress.securityAccessDesc')}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              onShowInfoModal(
-                t('body.progress.offlineStorageModalTitle'),
-                t('body.progress.offlineStorageModalMsg')
-              )
-            }
-            style={flatRowStyle}
-          >
-            <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.offlineStorageTitle')}</span>
-            <ChevronRight size={18} color="var(--text-muted)" />
-          </button>
-
-          <div style={hairlineStyle} />
-
-          <button type="button" onClick={onLogout} style={flatRowStyle}>
-            <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.signOutBtn')}</span>
-            <ChevronRight size={18} color="var(--text-muted)" />
-          </button>
-
-          <div style={sectionBandStyle} />
-
-          <div style={{ padding: '16px 18px 6px' }}>
-            <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-              {t('body.progress.securityDataSection')}
-            </strong>
-            <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-              {t('body.progress.securityDataDesc')}
-            </span>
-          </div>
-
-          <button type="button" onClick={onOpenExportModal} style={flatRowStyle}>
-            <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{t('body.progress.exportBtn')}</span>
-            <ChevronRight size={18} color="var(--text-muted)" />
-          </button>
-
-          <div style={hairlineStyle} />
-
-          <button
-            type="button"
-            onClick={onRequestDeleteAccount}
-            style={{ ...flatRowStyle, color: 'var(--accent-crimson)' }}
-          >
-            <span style={{ fontSize: '0.95rem', fontWeight: 600 }}>{t('body.progress.deleteAccountBtn')}</span>
-            <ChevronRight size={18} color="var(--accent-crimson)" />
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // --- VIEW PRINCIPAL: CONFIGURAÇÕES (TELA 1) ---
   const showAccountSection = matchesSearch(
     t('body.progress.accountSection'),
     t('body.progress.accountHubTitle'),
@@ -506,14 +206,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   return (
     <div
       className={inlineMode ? undefined : 'agon-settings-page'}
-      style={wrapperStyle}
+      style={getSettingsWrapperStyle(inlineMode)}
       role={inlineMode ? undefined : 'dialog'}
       aria-label={t('body.progress.settingsPageTitle')}
     >
-      {!inlineMode && renderStickyHeader(t('body.progress.settingsPageTitle'), onClose)}
+      {!inlineMode && (
+        <SettingsStickyHeader title={t('body.progress.settingsPageTitle')} onBack={onClose} />
+      )}
 
       <div style={{ maxWidth: '600px', margin: inlineMode ? '0' : '0 auto' }}>
-        {/* Barra de busca estilo clean */}
         {!inlineMode && (
           <div style={{ padding: '12px 18px 8px' }}>
             <div
@@ -547,13 +248,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label={t('common.actions.close')}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    color: 'var(--text-muted)',
-                    display: 'flex',
-                    cursor: 'pointer'
-                  }}
+                  style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', display: 'flex', cursor: 'pointer' }}
                 >
                   <X size={15} />
                 </button>
@@ -568,38 +263,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </p>
         )}
 
-        {/* 1. Sua conta -> Central da Conta */}
         {showAccountSection && (
           <section>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '14px 18px 4px'
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px 4px' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                 {t('body.progress.accountSection')}
               </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: '0.76rem',
-                  fontWeight: 800,
-                  color: 'var(--text-secondary)',
-                  letterSpacing: '0.03em'
-                }}
-              >
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: '0.76rem', fontWeight: 800, color: 'var(--text-secondary)', letterSpacing: '0.03em' }}>
                 Agon
               </span>
             </div>
 
             <button
               type="button"
-              onClick={() => {
-                if (!inlineMode) setActiveView('account');
-              }}
+              onClick={() => { if (!inlineMode) setActiveView('account'); }}
               style={flatRowStyle}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
@@ -626,7 +303,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div style={sectionBandStyle} />
         )}
 
-        {/* 2. Como você usa o Agon */}
         {showHowYouUse && (
           <section>
             <span style={sectionTitleStyle}>{t('body.progress.howYouUseSection')}</span>
@@ -793,7 +469,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
         {showHowYouUse && (showPrivacyAndSupport || showLogout) && <div style={sectionBandStyle} />}
 
-        {/* 3. Privacidade e suporte */}
         {showPrivacyAndSupport && (
           <section>
             <span style={sectionTitleStyle}>{t('body.progress.privacySection')}</span>
@@ -874,7 +549,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
         {showPrivacyAndSupport && showLogout && <div style={sectionBandStyle} />}
 
-        {/* 4. Sessão */}
         {showLogout && (
           <section style={{ paddingTop: '4px' }}>
             <button
@@ -888,14 +562,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </div>
             </button>
 
-            <p
-              style={{
-                textAlign: 'center',
-                fontSize: '0.74rem',
-                color: 'var(--text-muted)',
-                padding: '12px 18px 8px'
-              }}
-            >
+            <p style={{ textAlign: 'center', fontSize: '0.74rem', color: 'var(--text-muted)', padding: '12px 18px 8px' }}>
               {t('body.progress.versionLabel')}
             </p>
           </section>

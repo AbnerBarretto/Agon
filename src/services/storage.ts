@@ -25,6 +25,26 @@ import {
 import { ptExercises } from '../i18n/locales/pt-BR/exercises';
 import { enExercises } from '../i18n/locales/en-US/exercises';
 import { esExercises } from '../i18n/locales/es-ES/exercises';
+import {
+  formatDateKey,
+  formatRelativeDate,
+  getISOWeekNumber,
+  getStartOfWeek
+} from './dateUtils';
+import {
+  applyWorkoutToStreak,
+  computeStreakFromSessions,
+  computeStreakStatus,
+  type StreakStatus
+} from './streakEngine';
+import {
+  computeMuscleFatigueMap,
+  computeVolumeMetrics,
+  type VolumeMetrics
+} from './analyticsEngine';
+
+export { formatDateKey, formatRelativeDate, getISOWeekNumber, getStartOfWeek };
+export type { StreakStatus, VolumeMetrics };
 
 const EXERCISE_NAME_MAPS: Record<'pt-BR' | 'en-US' | 'es-ES', Record<string, string>> = {
   'pt-BR': ptExercises,
@@ -54,53 +74,6 @@ export type PendingSyncOperation =
 
 export type ThemeMode = 'light' | 'dark';
 export type SupportedLanguage = 'pt-BR' | 'en-US' | 'es-ES';
-
-// Helper para calcular o número da semana ISO (Segunda a Domingo)
-export function getISOWeekNumber(d: Date): { week: number; year: number } {
-  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const dayNum = date.getUTCDay() || 7;
-  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil((((date.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-  return { week: weekNo, year: date.getUTCFullYear() };
-}
-
-// Obter início da semana atual (Segunda-feira 00:00:00)
-export function getStartOfWeek(d: Date): Date {
-  const date = new Date(d);
-  const day = date.getDay();
-  const diff = (day === 0 ? -6 : 1) - day; // Segunda-feira como dia 1
-  date.setDate(date.getDate() + diff);
-  date.setHours(0, 0, 0, 0);
-  return date;
-}
-
-// Formatar data YYYY-MM-DD
-export function formatDateKey(d: Date = new Date()): string {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-// Formatar data relativa legível (ex: "Hoje", "Ontem", "24/10")
-export function formatRelativeDate(dateStr?: string, lang: SupportedLanguage = 'pt-BR'): string {
-  const isEn = lang === 'en-US';
-  const isEs = lang === 'es-ES';
-  if (!dateStr) return isEn ? 'Not logged yet' : isEs ? 'Aún no registrado' : 'Ainda não realizado';
-  const todayKey = formatDateKey(new Date());
-  if (dateStr === todayKey) return isEn ? 'Trained today' : isEs ? 'Entrenado hoy' : 'Treinado hoje';
-
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (dateStr === formatDateKey(yesterday)) return isEn ? 'Trained yesterday' : isEs ? 'Entrenado ayer' : 'Treinado ontem';
-
-  const parts = dateStr.split('-');
-  if (parts.length === 3) {
-    return isEn ? `Last: ${parts[1]}/${parts[2]}` : isEs ? `Último: ${parts[2]}/${parts[1]}` : `Último: ${parts[2]}/${parts[1]}`;
-  }
-  return dateStr;
-}
 
 export class AgonStorageService {
   private static isHydrated = false;
@@ -782,91 +755,15 @@ export class AgonStorageService {
     return session;
   }
 
-  // --- GAMIFICAÇÃO & STREAK (Regra de até 2 faltas por semana) ---
+  // --- GAMIFICAÇÃO & STREAK (delegado ao streakEngine.ts) ---
   static updateStreakAfterWorkout(workoutDateKey: string) {
     const user = this.getCurrentUser();
     if (!user) return;
-
-    const workoutDate = new Date(workoutDateKey + 'T12:00:00');
-    const { week: workoutWeek, year: workoutYear } = getISOWeekNumber(workoutDate);
-
-    if (user.currentWeekNumber !== workoutWeek || user.currentYear !== workoutYear) {
-      if (user.missesThisWeek > 2) {
-        user.currentStreakDays = 0;
-      }
-      user.missesThisWeek = 0;
-      user.currentWeekNumber = workoutWeek;
-      user.currentYear = workoutYear;
-    }
-
-    if (user.lastWorkoutDate !== workoutDateKey) {
-      user.currentStreakDays += 1;
-      if (user.currentStreakDays > user.highestStreakDays) {
-        user.highestStreakDays = user.currentStreakDays;
-      }
-      user.lastWorkoutDate = workoutDateKey;
-    }
-
-    this.setCurrentUser(user);
+    this.setCurrentUser(applyWorkoutToStreak(user, workoutDateKey));
   }
 
-  static getStreakStatus(lang: SupportedLanguage = 'pt-BR'): {
-    currentStreakDays: number;
-    highestStreakDays: number;
-    shieldsRemaining: number;
-    missesThisWeek: number;
-    daysTrainedThisWeek: number;
-    weekDaysStatus: { dayName: string; dateKey: string; trained: boolean; isToday: boolean; isPast: boolean }[];
-  } {
-    const user = this.getCurrentUser();
-    const streak = user?.currentStreakDays || 0;
-    const highest = user?.highestStreakDays || 0;
-
-    const now = new Date();
-    const startOfWeek = getStartOfWeek(now);
-    const sessions = this.getWorkoutSessions();
-
-    const weekDaysStatus = [];
-    const dayNames =
-      lang === 'en-US'
-        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-        : lang === 'es-ES'
-          ? ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
-          : ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-    let daysTrainedCount = 0;
-    const todayKey = formatDateKey(now);
-
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(startOfWeek);
-      d.setDate(d.getDate() + i);
-      const dateKey = formatDateKey(d);
-      const trained = sessions.some(s => s.date === dateKey);
-      if (trained) daysTrainedCount++;
-
-      const isToday = dateKey === todayKey;
-      const isPast = d.getTime() < new Date().setHours(0, 0, 0, 0);
-
-      weekDaysStatus.push({
-        dayName: dayNames[i],
-        dateKey,
-        trained,
-        isToday,
-        isPast
-      });
-    }
-
-    const pastDaysWithoutWorkout = weekDaysStatus.filter(d => d.isPast && !d.trained).length;
-    const misses = Math.min(pastDaysWithoutWorkout, 7);
-    const shieldsRemaining = Math.max(0, 2 - misses);
-
-    return {
-      currentStreakDays: streak,
-      highestStreakDays: highest,
-      shieldsRemaining,
-      missesThisWeek: misses,
-      daysTrainedThisWeek: daysTrainedCount,
-      weekDaysStatus
-    };
+  static getStreakStatus(lang: SupportedLanguage = 'pt-BR'): StreakStatus {
+    return computeStreakStatus(this.getCurrentUser(), this.getWorkoutSessions(), lang);
   }
 
   // --- PESAGEM CORPORAL (Bodyweight) ---
@@ -899,185 +796,13 @@ export class AgonStorageService {
     return raw ? JSON.parse(raw) : [];
   }
 
-  // --- CÁLCULO REAL DE TONELAGEM & MÉTRICAS (Sem mocks!) ---
-  static getVolumeMetrics(): {
-    dailyVolumeKg: number;
-    weeklyVolumeKg: number;
-    monthlyVolumeKg: number;
-    totalAllTimeVolumeKg: number;
-    recentDailyTrends: { date: string; label: string; volumeKg: number }[];
-    recentWeeklyTrends: { weekLabel: string; volumeKg: number }[];
-    recentMonthlyTrends: { monthLabel: string; volumeKg: number }[];
-  } {
-    const sessions = this.getWorkoutSessions();
-    const now = new Date();
-    const todayKey = formatDateKey(now);
-    const startOfCurrentWeek = getStartOfWeek(now);
-    const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    let dailyVolumeKg = 0;
-    let weeklyVolumeKg = 0;
-    let monthlyVolumeKg = 0;
-    let totalAllTimeVolumeKg = 0;
-
-    const dailyMap = new Map<string, number>();
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      dailyMap.set(formatDateKey(d), 0);
-    }
-
-    // Semanas reais (últimas 4 semanas)
-    const weekRanges: { label: string; start: Date; end: Date; volumeKg: number }[] = [];
-    for (let w = 3; w >= 0; w--) {
-      const start = new Date(startOfCurrentWeek);
-      start.setDate(start.getDate() - w * 7);
-      const end = new Date(start);
-      end.setDate(end.getDate() + 7);
-      const label = w === 0 ? 'Atual' : w === 1 ? 'Passada' : `-${w} sem`;
-      weekRanges.push({ label, start, end, volumeKg: 0 });
-    }
-
-    // Meses reais (últimos 4 meses)
-    const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-    const monthBuckets: { key: string; monthLabel: string; volumeKg: number }[] = [];
-    for (let m = 3; m >= 0; m--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - m, 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      monthBuckets.push({
-        key,
-        monthLabel: monthNames[d.getMonth()],
-        volumeKg: 0
-      });
-    }
-
-    for (const session of sessions) {
-      const vol = session.totalVolumeKg || 0;
-      totalAllTimeVolumeKg += vol;
-
-      const sDate = new Date(session.date + 'T12:00:00');
-      if (session.date === todayKey) {
-        dailyVolumeKg += vol;
-      }
-      if (sDate >= startOfCurrentWeek) {
-        weeklyVolumeKg += vol;
-      }
-      if (sDate >= startOfCurrentMonth) {
-        monthlyVolumeKg += vol;
-      }
-
-      if (dailyMap.has(session.date)) {
-        dailyMap.set(session.date, (dailyMap.get(session.date) || 0) + vol);
-      }
-
-      for (const wr of weekRanges) {
-        if (sDate >= wr.start && sDate < wr.end) {
-          wr.volumeKg += vol;
-        }
-      }
-
-      const monthKey = session.date.slice(0, 7);
-      const mb = monthBuckets.find(b => b.key === monthKey);
-      if (mb) {
-        mb.volumeKg += vol;
-      }
-    }
-
-    const recentDailyTrends = Array.from(dailyMap.entries()).map(([date, volumeKg]) => {
-      const parts = date.split('-');
-      return {
-        date,
-        label: `${parts[2]}/${parts[1]}`,
-        volumeKg
-      };
-    });
-
-    const recentWeeklyTrends = weekRanges.map(w => ({
-      weekLabel: w.label,
-      volumeKg: w.volumeKg
-    }));
-
-    const recentMonthlyTrends = monthBuckets.map(m => ({
-      monthLabel: m.monthLabel,
-      volumeKg: m.volumeKg
-    }));
-
-    return {
-      dailyVolumeKg,
-      weeklyVolumeKg,
-      monthlyVolumeKg,
-      totalAllTimeVolumeKg,
-      recentDailyTrends,
-      recentWeeklyTrends,
-      recentMonthlyTrends
-    };
+  // --- CÁLCULO REAL DE TONELAGEM & MAPA MUSCULAR (delegado ao analyticsEngine.ts) ---
+  static getVolumeMetrics(): VolumeMetrics {
+    return computeVolumeMetrics(this.getWorkoutSessions());
   }
 
-  // --- MAPA MUSCULAR 2D & FADIGA/VOLUME DE ATIVAÇÃO ---
   static getMuscleFatigueMap(period: 'today' | 'week' | 'month' = 'week'): Record<MuscleGroup, MuscleFatigueVolume> {
-    const sessions = this.getWorkoutSessions();
-    const now = new Date();
-    const todayKey = formatDateKey(now);
-    const startOfWeek = getStartOfWeek(now);
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    const result: Record<MuscleGroup, MuscleFatigueVolume> = {
-      chest: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      front_delts: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      side_delts: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      rear_delts: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      biceps: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      triceps: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      forearms: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      abs: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      obliques: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      traps: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      lats: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      lower_back: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      glutes: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      quads: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      hamstrings: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 },
-      calves: { totalSets: 0, totalVolumeKg: 0, lastTrainedDate: '', intensityScore: 0 }
-    };
-
-    const filteredSessions = sessions.filter(s => {
-      const sDate = new Date(s.date + 'T12:00:00');
-      if (period === 'today') return s.date === todayKey;
-      if (period === 'week') return sDate >= startOfWeek;
-      if (period === 'month') return sDate >= startOfMonth;
-      return true;
-    });
-
-    for (const session of filteredSessions) {
-      for (const ex of session.exercises) {
-        const completedSets = ex.sets.filter(s => s.completed);
-        const setCount = completedSets.length;
-        const exVolume = completedSets.reduce((sum, s) => sum + (s.weightKg * s.reps), 0);
-
-        for (const muscle of ex.primaryMuscles) {
-          if (result[muscle]) {
-            result[muscle].totalSets += setCount;
-            result[muscle].totalVolumeKg += exVolume;
-            if (!result[muscle].lastTrainedDate || session.date > result[muscle].lastTrainedDate) {
-              result[muscle].lastTrainedDate = session.date;
-            }
-          }
-        }
-      }
-    }
-
-    let maxSets = 1;
-    for (const key in result) {
-      const m = result[key as MuscleGroup];
-      if (m.totalSets > maxSets) maxSets = m.totalSets;
-    }
-
-    for (const key in result) {
-      const m = result[key as MuscleGroup];
-      m.intensityScore = m.totalSets === 0 ? 0 : Math.min(1, Math.max(0.15, m.totalSets / maxSets));
-    }
-
-    return result;
+    return computeMuscleFatigueMap(this.getWorkoutSessions(), period);
   }
 
   // --- EXPORTAÇÃO E IMPORTAÇÃO DE BACKUP ---
@@ -1106,69 +831,8 @@ export class AgonStorageService {
   static recalculateStreakFromSessions(sessions: WorkoutSession[]): number {
     const user = this.getCurrentUser();
     if (!user) return 0;
-
-    const uniqueDates = Array.from(
-      new Set(sessions.map((s) => s.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))
-    ).sort();
-
-    if (uniqueDates.length === 0) {
-      return user.currentStreakDays || 0;
-    }
-
-    const weekCounts = new Map<string, { year: number; week: number; count: number }>();
-    for (const dateKey of uniqueDates) {
-      const dt = new Date(`${dateKey}T12:00:00`);
-      const { week, year } = getISOWeekNumber(dt);
-      const key = `${year}-W${String(week).padStart(2, '0')}`;
-      const existing = weekCounts.get(key);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        weekCounts.set(key, { year, week, count: 1 });
-      }
-    }
-
-    let currentStreak = 0;
-    let highestStreak = user.highestStreakDays || 0;
-    let prevWeekKey: string | null = null;
-    let prevDateMs: number | null = null;
-
-    for (const dateKey of uniqueDates) {
-      const dt = new Date(`${dateKey}T12:00:00`);
-      const { week, year } = getISOWeekNumber(dt);
-      const weekKey = `${year}-W${String(week).padStart(2, '0')}`;
-
-      if (prevDateMs !== null && prevWeekKey !== null && weekKey !== prevWeekKey) {
-        const diffDays = Math.round((dt.getTime() - prevDateMs) / (1000 * 60 * 60 * 24));
-        const prevEntry = weekCounts.get(prevWeekKey);
-        const prevMisses = prevEntry ? Math.max(0, 7 - prevEntry.count) : 7;
-        // Break streak if previous week exceeded 2 missed days or an entire week was skipped
-        if (prevMisses > 2 || diffDays > 10) {
-          currentStreak = 0;
-        }
-      }
-
-      currentStreak += 1;
-      if (currentStreak > highestStreak) {
-        highestStreak = currentStreak;
-      }
-      prevWeekKey = weekKey;
-      prevDateMs = dt.getTime();
-    }
-
-    const lastDateKey = uniqueDates[uniqueDates.length - 1];
-    const lastDt = new Date(`${lastDateKey}T12:00:00`);
-    const { week: lastWeek, year: lastYear } = getISOWeekNumber(lastDt);
-    const lastWeekEntry = weekCounts.get(`${lastYear}-W${String(lastWeek).padStart(2, '0')}`);
-
-    user.currentStreakDays = currentStreak;
-    user.highestStreakDays = highestStreak;
-    user.lastWorkoutDate = lastDateKey;
-    user.currentWeekNumber = lastWeek;
-    user.currentYear = lastYear;
-    user.missesThisWeek = lastWeekEntry ? Math.max(0, 7 - lastWeekEntry.count) : 0;
-
-    this.setCurrentUser(user);
+    const { updatedUser, currentStreak } = computeStreakFromSessions(user, sessions);
+    this.setCurrentUser(updatedUser);
     return currentStreak;
   }
 
