@@ -23,8 +23,11 @@ flowchart TB
     I18n["i18n/ (pt-BR, en-US, es-ES)"]
   end
 
-  subgraph State["Persistence & Sync Facade"]
-    Storage["services/storage.ts (AgonStorageService)"]
+  subgraph State["Application Services, Hooks & Infra Repositories"]
+    Hooks["hooks/useProgressViewModel.ts (MVVM)"]
+    ImportSvc["services/importExportService.ts"]
+    Storage["services/storage.ts (Thin Facade + Boot Hydration)"]
+    Repos["infra/ (syncQueue, routines, sessions, preferences, auth)"]
     History["utils/historyStack.ts (LIFO Layer Stack)"]
   end
 

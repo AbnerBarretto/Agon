@@ -8,23 +8,9 @@ import type {
   MuscleGroup, 
   MuscleFatigueVolume 
 } from '../types';
-import { 
-  PRELOADED_EXERCISES, 
-  PRELOADED_CARDIOS, 
-  PRELOADED_ROUTINE_TEMPLATES 
-} from '../data/exerciseCatalog';
+import { PRELOADED_ROUTINE_TEMPLATES } from '../data/exerciseCatalog';
 import { AgonIndexedDB } from './indexedDb';
 import { AgonCloudSync } from './supabaseClient';
-import {
-  buildRoutineFromSessions,
-  exportSessionsToAgonCsv,
-  exportSessionsToHevyCsv,
-  parseCsvWorkoutSessions,
-  resolveExerciseMatch
-} from '../utils/workoutCsv';
-import { ptExercises } from '../i18n/locales/pt-BR/exercises';
-import { enExercises } from '../i18n/locales/en-US/exercises';
-import { esExercises } from '../i18n/locales/es-ES/exercises';
 import {
   formatDateKey,
   formatRelativeDate,
@@ -43,17 +29,29 @@ import {
   type VolumeMetrics
 } from './analyticsEngine';
 import {
+  ImportExportService,
+  type CsvImportSummary,
+  type ExerciseTranslationSummary
+} from './importExportService';
+import {
   SyncQueueRepo,
   type PendingSyncOperation
 } from '../infra/syncQueueRepo';
+import { RoutinesRepo } from '../infra/routinesRepo';
+import { SessionsRepo } from '../infra/sessionsRepo';
+import { PreferencesRepo, type ThemeMode } from '../infra/preferencesRepo';
+import { AuthRepo } from '../infra/authRepo';
+import type { SupportedLanguage } from '../i18n/types';
 
 export { formatDateKey, formatRelativeDate, getISOWeekNumber, getStartOfWeek };
-export type { PendingSyncOperation, StreakStatus, VolumeMetrics };
-
-const EXERCISE_NAME_MAPS: Record<'pt-BR' | 'en-US' | 'es-ES', Record<string, string>> = {
-  'pt-BR': ptExercises,
-  'en-US': enExercises,
-  'es-ES': esExercises
+export type {
+  CsvImportSummary,
+  ExerciseTranslationSummary,
+  PendingSyncOperation,
+  StreakStatus,
+  SupportedLanguage,
+  ThemeMode,
+  VolumeMetrics
 };
 
 const STORAGE_KEYS = {
@@ -68,76 +66,33 @@ const STORAGE_KEYS = {
   LANGUAGE: 'agon_language'
 };
 
-export type ThemeMode = 'light' | 'dark';
-export type SupportedLanguage = 'pt-BR' | 'en-US' | 'es-ES';
-
 export class AgonStorageService {
   private static isHydrated = false;
   private static hasOnlineListener = false;
 
-  // --- TEMA (LIGHT / DARK) ---
+  // --- TEMA & IDIOMA (delegado ao PreferencesRepo) ---
   static getTheme(): ThemeMode {
-    const saved = localStorage.getItem(STORAGE_KEYS.THEME);
-    if (saved === 'dark' || saved === 'light') return saved;
-    return 'light';
+    return PreferencesRepo.getTheme();
   }
 
   static setTheme(theme: ThemeMode) {
-    localStorage.setItem(STORAGE_KEYS.THEME, theme);
-    this.syncDocumentTheme(theme);
-    void AgonIndexedDB.setMeta('theme', theme);
+    PreferencesRepo.setTheme(theme);
   }
 
   static applySavedTheme() {
-    const theme = this.getTheme();
-    this.syncDocumentTheme(theme);
+    PreferencesRepo.applySavedTheme();
   }
 
-  private static syncDocumentTheme(theme: ThemeMode) {
-    if (typeof document === 'undefined') return;
-    document.documentElement.setAttribute('data-theme', theme);
-    const schemeValue = theme === 'light' ? 'only light' : 'dark';
-    document.documentElement.style.colorScheme = schemeValue;
-
-    const themeColor = theme === 'dark' ? '#09090B' : '#FFFFFF';
-    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-      meta.setAttribute('content', themeColor);
-    });
-    const schemeMeta = document.querySelector('meta[name="color-scheme"]');
-    if (schemeMeta) {
-      schemeMeta.setAttribute('content', schemeValue);
-    }
-  }
-
-  // --- IDIOMA (PT-BR / EN-US / ES-ES) ---
   static getLanguage(): SupportedLanguage {
-    if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem(STORAGE_KEYS.LANGUAGE);
-      if (saved === 'pt-BR' || saved === 'en-US' || saved === 'es-ES') return saved;
-    }
-    if (typeof navigator !== 'undefined') {
-      const navLang = navigator.language?.toLowerCase() || '';
-      if (navLang.startsWith('en')) return 'en-US';
-      if (navLang.startsWith('es')) return 'es-ES';
-    }
-    return 'pt-BR';
+    return PreferencesRepo.getLanguage();
   }
 
   static setLanguage(lang: SupportedLanguage) {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.LANGUAGE, lang);
-    }
-    this.syncDocumentLanguage(lang);
-    void AgonIndexedDB.setMeta('language', lang);
+    PreferencesRepo.setLanguage(lang);
   }
 
   static applySavedLanguage() {
-    this.syncDocumentLanguage(this.getLanguage());
-  }
-
-  private static syncDocumentLanguage(lang: SupportedLanguage) {
-    if (typeof document === 'undefined') return;
-    document.documentElement.lang = lang;
+    PreferencesRepo.applySavedLanguage();
   }
 
   // --- INICIALIZAÇÃO & HIDRATAÇÃO (INDEXEDDB + SUPABASE) ---
@@ -167,7 +122,7 @@ export class AgonStorageService {
 
       if (idbTheme === 'light' || idbTheme === 'dark') {
         localStorage.setItem(STORAGE_KEYS.THEME, idbTheme);
-        this.syncDocumentTheme(idbTheme);
+        PreferencesRepo.syncDocumentTheme(idbTheme);
       }
 
       if (idbRoutines.length > 0) {
@@ -283,10 +238,6 @@ export class AgonStorageService {
     SyncQueueRepo.enqueue(op);
   }
 
-  private static dispatchOrQueue(op: PendingSyncOperation, pushFn: () => Promise<boolean>) {
-    SyncQueueRepo.dispatchOrQueue(op, pushFn);
-  }
-
   static async flushPendingSyncQueue(): Promise<number> {
     return SyncQueueRepo.flush();
   }
@@ -315,149 +266,38 @@ export class AgonStorageService {
     }
   }
 
-  // --- AUTENTICAÇÃO E PERFIL ---
+  // --- AUTENTICAÇÃO E PERFIL (delegado ao AuthRepo) ---
   static getCurrentUser(): UserProfile | null {
-    const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
-    if (!raw) return null;
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
+    return AuthRepo.getCurrentUser();
   }
 
   static setCurrentUser(user: UserProfile) {
-    localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(user));
-    void AgonIndexedDB.setMeta('currentUser', user);
-    void AgonCloudSync.pushUserProfile(user);
+    AuthRepo.setCurrentUser(user);
   }
 
   static async registerUserAsync(name: string, email: string, password: string): Promise<UserProfile> {
-    if (AgonCloudSync.isConfigured()) {
-      const authProfile = await AgonCloudSync.signUpAuth(name, email, password);
-      if (authProfile) {
-        const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-        const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-        const userWithAuth = { ...authProfile, passwordHash: password };
-        const filtered = users.filter(u => u.email.toLowerCase() !== authProfile.email.toLowerCase());
-        filtered.push(userWithAuth);
-        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(filtered));
-        void AgonIndexedDB.put('users', userWithAuth);
-        this.setCurrentUser(authProfile);
-        void this.syncAllToCloud();
-        return authProfile;
-      }
-    }
-    return this.registerUser(name, email, password);
+    return AuthRepo.registerAsync(name, email, password, () => {
+      void this.syncAllToCloud();
+    });
   }
 
   static registerUser(name: string, email: string, passwordHash: string): UserProfile {
-    const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-    const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-
-    const existing = users.find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (existing) {
-      throw new Error('Já existe uma conta cadastrada com este e-mail.');
-    }
-
-    const { week, year } = getISOWeekNumber(new Date());
-    const newUser: UserProfile = {
-      id: 'usr_' + Date.now(),
-      email: email.toLowerCase(),
-      name,
-      currentStreakDays: 0,
-      highestStreakDays: 0,
-      missesThisWeek: 0,
-      currentWeekNumber: week,
-      currentYear: year,
-      createdAt: new Date().toISOString()
-    };
-
-    const userWithAuth = { ...newUser, passwordHash };
-    users.push(userWithAuth);
-    localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-    void AgonIndexedDB.put('users', userWithAuth);
-    void AgonCloudSync.pushUserProfile(newUser, passwordHash);
-    this.setCurrentUser(newUser);
-    return newUser;
+    return AuthRepo.registerLocal(name, email, passwordHash);
   }
 
   static async loginUserAsync(email: string, passwordHash: string): Promise<UserProfile> {
-    // 1. Tenta autenticar direto pelo Supabase Auth (Authentication -> Users)
-    if (AgonCloudSync.isConfigured()) {
-      try {
-        const authProfile = await AgonCloudSync.signInAuth(email, passwordHash);
-        if (authProfile) {
-          const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-          const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-          const filtered = users.filter(u => u.email.toLowerCase() !== authProfile.email.toLowerCase());
-          const userWithAuth = { ...authProfile, passwordHash };
-          filtered.push(userWithAuth);
-          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(filtered));
-          void AgonIndexedDB.put('users', userWithAuth);
-          this.setCurrentUser(authProfile);
-          this.isHydrated = false;
-          await this.hydrateFromDatabase();
-          return authProfile;
-        }
-      } catch (err) {
-        // Se for erro explícito de senha ou confirmação de e-mail, propaga
-        if (err instanceof Error && (
-          err.message.includes('incorretos') ||
-          err.message.includes('Confirme seu e-mail')
-        )) {
-          throw err;
-        }
-      }
-    }
-
-    // 2. Fallback local (modo offline ou conta criada antes do Supabase)
-    const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-    const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-
-    const found = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash);
-    if (found) {
-      const { passwordHash: _, ...profile } = found;
-      this.setCurrentUser(profile);
-      return profile;
-    }
-
-    // 3. Fallback na tabela profiles caso exista lá sem Supabase Auth
-    if (AgonCloudSync.isConfigured()) {
-      const remoteProfile = await AgonCloudSync.fetchUserProfileByEmail(email, passwordHash);
-      if (remoteProfile) {
-        const userWithAuth = { ...remoteProfile, passwordHash };
-        users.push(userWithAuth);
-        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-        void AgonIndexedDB.put('users', userWithAuth);
-        this.setCurrentUser(remoteProfile);
-        this.isHydrated = false;
-        await this.hydrateFromDatabase();
-        return remoteProfile;
-      }
-    }
-
-    throw new Error('Conta não encontrada. Se for seu primeiro acesso aqui, clique em "Criar conta".');
+    return AuthRepo.loginAsync(email, passwordHash, async () => {
+      this.isHydrated = false;
+      await this.hydrateFromDatabase();
+    });
   }
 
   static loginUser(email: string, passwordHash: string): UserProfile {
-    const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-    const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-
-    const found = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash);
-    if (!found) {
-      throw new Error('E-mail ou senha incorretos.');
-    }
-
-    const { passwordHash: _, ...profile } = found;
-    this.setCurrentUser(profile);
-    return profile;
+    return AuthRepo.loginLocal(email, passwordHash);
   }
 
   static logoutUser() {
-    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
-    void AgonIndexedDB.setMeta('currentUser', null);
-    void AgonCloudSync.signOutAuth();
+    AuthRepo.logout();
   }
 
   static async deleteCurrentAccountAsync(): Promise<boolean> {
@@ -502,193 +342,70 @@ export class AgonStorageService {
   }
 
   // --- ROTINAS ---
+  // --- ROTINAS & CATÁLOGO (delegado ao RoutinesRepo) ---
   static getRoutines(): Routine[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.ROUTINES);
-    if (!raw) {
-      this.initializeDefaults();
-      return PRELOADED_ROUTINE_TEMPLATES;
-    }
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return PRELOADED_ROUTINE_TEMPLATES;
-    }
+    return RoutinesRepo.getRoutines();
   }
 
   static saveRoutine(routine: Routine): Routine[] {
-    const routines = this.getRoutines();
-    const index = routines.findIndex(r => r.id === routine.id);
-    if (index >= 0) {
-      routines[index] = routine;
-    } else {
-      routines.push(routine);
-    }
-    localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
-    void AgonIndexedDB.putAll('routines', routines);
-
-    const user = this.getCurrentUser();
-    if (user) {
-      this.dispatchOrQueue(
-        { key: `routine:${routine.id}`, kind: 'routine', userId: user.id, routine },
-        () => AgonCloudSync.pushRoutine(user.id, routine)
-      );
-    }
-    return routines;
+    return RoutinesRepo.saveRoutine(routine, this.getCurrentUser()?.id);
   }
 
   static setActiveRoutine(routineId: string) {
-    const routines = this.getRoutines().map(r => ({
-      ...r,
-      isActive: r.id === routineId
-    }));
-    localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
-    void AgonIndexedDB.putAll('routines', routines);
-
-    const user = this.getCurrentUser();
-    if (user) {
-      for (const r of routines) {
-        void AgonCloudSync.pushRoutine(user.id, r);
-      }
-    }
+    RoutinesRepo.setActiveRoutine(routineId, this.getCurrentUser()?.id);
   }
 
   static getActiveRoutine(): Routine | undefined {
-    const routines = this.getRoutines();
-    return routines.find(r => r.isActive) || routines[0];
+    return RoutinesRepo.getActiveRoutine();
   }
 
   static deleteRoutine(routineId: string): Routine[] {
-    const routines = this.getRoutines().filter(r => r.id !== routineId);
-    if (routines.length > 0 && !routines.some(r => r.isActive)) {
-      routines[0].isActive = true;
-    }
-    localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
-    void AgonIndexedDB.putAll('routines', routines);
-    this.dispatchOrQueue(
-      { key: `delete_routine:${routineId}`, kind: 'delete_routine', routineId },
-      () => AgonCloudSync.deleteRoutineRemote(routineId)
-    );
-    return routines;
+    return RoutinesRepo.deleteRoutine(routineId);
   }
 
   // --- EXERCÍCIOS E CARDIOS ---
   static getCustomExercises(): ExerciseDefinition[] {
-    const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_EXERCISES);
-    return customRaw ? JSON.parse(customRaw) : [];
+    return RoutinesRepo.getCustomExercises();
   }
 
   static getAllExercises(): ExerciseDefinition[] {
-    return [...PRELOADED_EXERCISES, ...this.getCustomExercises()];
+    return RoutinesRepo.getAllExercises();
   }
 
   static addCustomExercise(exercise: Omit<ExerciseDefinition, 'id' | 'isCustom'>): ExerciseDefinition {
-    const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_EXERCISES);
-    const custom: ExerciseDefinition[] = customRaw ? JSON.parse(customRaw) : [];
-    const newEx: ExerciseDefinition = {
-      ...exercise,
-      id: 'custom_ex_' + Date.now(),
-      isCustom: true
-    };
-    custom.push(newEx);
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(custom));
-    void AgonIndexedDB.put('custom_exercises', newEx);
-
-    const user = this.getCurrentUser();
-    if (user) {
-      this.dispatchOrQueue(
-        { key: `custom_exercise:${newEx.id}`, kind: 'custom_exercise', userId: user.id, exercise: newEx },
-        () => AgonCloudSync.pushCustomExercise(user.id, newEx)
-      );
-    }
-    return newEx;
+    return RoutinesRepo.addCustomExercise(exercise, this.getCurrentUser()?.id);
   }
 
   static getAllCardios(): CardioDefinition[] {
-    const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_CARDIOS);
-    const custom: CardioDefinition[] = customRaw ? JSON.parse(customRaw) : [];
-    return [...PRELOADED_CARDIOS, ...custom];
+    return RoutinesRepo.getAllCardios();
   }
 
   static addCustomCardio(cardio: Omit<CardioDefinition, 'id' | 'isCustom'>): CardioDefinition {
-    const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_CARDIOS);
-    const custom: CardioDefinition[] = customRaw ? JSON.parse(customRaw) : [];
-    const newCardio: CardioDefinition = {
-      ...cardio,
-      id: 'custom_cardio_' + Date.now(),
-      isCustom: true
-    };
-    custom.push(newCardio);
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_CARDIOS, JSON.stringify(custom));
-    void AgonIndexedDB.put('custom_cardios', newCardio);
-    return newCardio;
+    return RoutinesRepo.addCustomCardio(cardio);
   }
 
-  // --- SESSÕES DE TREINO, MEMÓRIA DE CARGAS & HISTÓRICO ---
+  // --- SESSÕES DE TREINO, MEMÓRIA DE CARGAS & HISTÓRICO (delegado ao SessionsRepo) ---
   static getWorkoutSessions(): WorkoutSession[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.WORKOUT_SESSIONS);
-    if (!raw) return [];
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return [];
-    }
+    return SessionsRepo.getSessions();
   }
 
-  // Busca a última performance real de um exercício (Memória Automática de Carga)
   static getLastExercisePerformance(exerciseId: string): {
     date: string;
     sets: WorkoutSetRecord[];
     bestWeightKg: number;
     bestReps: number;
   } | null {
-    const sessions = this.getWorkoutSessions();
-    for (const session of sessions) {
-      const foundEx = session.exercises.find(e => e.exerciseId === exerciseId);
-      if (foundEx && foundEx.sets.length > 0) {
-        const completedSets = foundEx.sets.filter(s => s.completed);
-        const setsToUse = completedSets.length > 0 ? completedSets : foundEx.sets;
-        let bestWeightKg = 0;
-        let bestReps = 0;
-        for (const s of setsToUse) {
-          if (s.weightKg > bestWeightKg || (s.weightKg === bestWeightKg && s.reps > bestReps)) {
-            bestWeightKg = s.weightKg;
-            bestReps = s.reps;
-          }
-        }
-        return {
-          date: session.date,
-          sets: setsToUse,
-          bestWeightKg,
-          bestReps
-        };
-      }
-    }
-    return null;
+    return SessionsRepo.getLastExercisePerformance(exerciseId);
   }
 
-  // Busca a última sessão realizada de um dia específico da rotina
   static getLastDaySession(routineDayId: string, dayName?: string): WorkoutSession | null {
-    const sessions = this.getWorkoutSessions();
-    return sessions.find(s =>
-      s.routineDayId === routineDayId ||
-      (dayName && s.dayName.toLowerCase() === dayName.toLowerCase())
-    ) || null;
+    return SessionsRepo.getLastDaySession(routineDayId, dayName);
   }
 
   static saveWorkoutSession(session: WorkoutSession): WorkoutSession {
-    const sessions = this.getWorkoutSessions();
-    sessions.unshift(session); // mais recente primeiro
-    localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(sessions));
-    void AgonIndexedDB.put('sessions', session);
-    this.dispatchOrQueue(
-      { key: `session:${session.id}`, kind: 'session', session },
-      () => AgonCloudSync.pushWorkoutSession(session)
-    );
-
-    // Atualizar Streak do usuário
+    SessionsRepo.prependSession(session);
     this.updateStreakAfterWorkout(session.date);
 
-    // Se registrou peso corporal, salvar no histórico de pesagem
     if (session.userBodyweightKg && session.userBodyweightKg > 0) {
       this.logBodyweight(session.userBodyweightKg, session.date);
     }
@@ -707,34 +424,13 @@ export class AgonStorageService {
     return computeStreakStatus(this.getCurrentUser(), this.getWorkoutSessions(), lang);
   }
 
-  // --- PESAGEM CORPORAL (Bodyweight) ---
+  // --- PESAGEM CORPORAL (delegado ao SessionsRepo) ---
   static logBodyweight(weightKg: number, dateKey: string = formatDateKey()) {
-    const raw = localStorage.getItem(STORAGE_KEYS.BODYWEIGHT_LOGS);
-    const logs: { date: string; weightKg: number }[] = raw ? JSON.parse(raw) : [];
-
-    const existingIdx = logs.findIndex(l => l.date === dateKey);
-    if (existingIdx >= 0) {
-      logs[existingIdx].weightKg = weightKg;
-    } else {
-      logs.push({ date: dateKey, weightKg });
-    }
-
-    logs.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(logs));
-    void AgonIndexedDB.put('bodyweight', { date: dateKey, weightKg });
-
-    const user = this.getCurrentUser();
-    if (user) {
-      this.dispatchOrQueue(
-        { key: `bodyweight:${user.id}:${dateKey}`, kind: 'bodyweight', userId: user.id, date: dateKey, weightKg },
-        () => AgonCloudSync.pushBodyweight(user.id, dateKey, weightKg)
-      );
-    }
+    SessionsRepo.logBodyweight(weightKg, dateKey, this.getCurrentUser()?.id);
   }
 
   static getBodyweightLogs(): { date: string; weightKg: number }[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.BODYWEIGHT_LOGS);
-    return raw ? JSON.parse(raw) : [];
+    return SessionsRepo.getBodyweightLogs();
   }
 
   // --- CÁLCULO REAL DE TONELAGEM & MAPA MUSCULAR (delegado ao analyticsEngine.ts) ---
@@ -746,27 +442,17 @@ export class AgonStorageService {
     return computeMuscleFatigueMap(this.getWorkoutSessions(), period);
   }
 
-  // --- EXPORTAÇÃO E IMPORTAÇÃO DE BACKUP ---
+  // --- EXPORTAÇÃO E IMPORTAÇÃO (delegado ao ImportExportService) ---
   static exportDataJSON(): string {
-    const data = {
-      version: '2.0.0',
-      exportedAt: new Date().toISOString(),
-      user: this.getCurrentUser(),
-      routines: this.getRoutines(),
-      customExercises: localStorage.getItem(STORAGE_KEYS.CUSTOM_EXERCISES),
-      customCardios: localStorage.getItem(STORAGE_KEYS.CUSTOM_CARDIOS),
-      workoutSessions: this.getWorkoutSessions(),
-      bodyweightLogs: this.getBodyweightLogs()
-    };
-    return JSON.stringify(data, null, 2);
+    return ImportExportService.exportDataJSON();
   }
 
   static exportDataCSV(): string {
-    return exportSessionsToAgonCsv(this.getWorkoutSessions());
+    return ImportExportService.exportDataCSV();
   }
 
   static exportHevyCSV(): string {
-    return exportSessionsToHevyCsv(this.getWorkoutSessions());
+    return ImportExportService.exportHevyCSV();
   }
 
   static recalculateStreakFromSessions(sessions: WorkoutSession[]): number {
@@ -777,227 +463,17 @@ export class AgonStorageService {
     return currentStreak;
   }
 
-  /**
-   * On-demand migration: translates already-saved workout sessions and routines
-   * (e.g. imported earlier in Spanish/English) into the currently selected Agon language
-   * and links them to official catalog IDs so muscle maps remain accurate.
-   */
-  static translateImportedExercisesToCurrentLanguage(): {
-    updatedExercisesCount: number;
-    updatedSessionsCount: number;
-    updatedRoutinesCount: number;
-  } {
-    const currentLang = this.getLanguage();
-    const nameMap = EXERCISE_NAME_MAPS[currentLang] || ptExercises;
-
-    const resolveLocalized = (exerciseId: string, currentName: string) => {
-      const byId = PRELOADED_EXERCISES.find((e) => e.id === exerciseId);
-      if (byId) {
-        return {
-          id: byId.id,
-          name: nameMap[byId.id] || byId.name,
-          primaryMuscles: byId.primaryMuscles
-        };
-      }
-      const matched = resolveExerciseMatch(currentName, PRELOADED_EXERCISES);
-      if (!matched.isNew) {
-        return {
-          id: matched.id,
-          name: nameMap[matched.id] || matched.name,
-          primaryMuscles: matched.primaryMuscles
-        };
-      }
-      return null;
-    };
-
-    let updatedExercisesCount = 0;
-    let updatedSessionsCount = 0;
-    const sessions = this.getWorkoutSessions();
-    const nextSessions = sessions.map((session) => {
-      let sessionChanged = false;
-      const nextExercises = session.exercises.map((ex) => {
-        const target = resolveLocalized(ex.exerciseId, ex.exerciseName);
-        if (!target) return ex;
-        if (target.id !== ex.exerciseId || target.name !== ex.exerciseName) {
-          sessionChanged = true;
-          updatedExercisesCount += 1;
-          return {
-            ...ex,
-            exerciseId: target.id,
-            exerciseName: target.name,
-            primaryMuscles: target.primaryMuscles
-          };
-        }
-        return ex;
-      });
-      if (sessionChanged) {
-        updatedSessionsCount += 1;
-        return { ...session, exercises: nextExercises };
-      }
-      return session;
-    });
-
-    if (updatedSessionsCount > 0) {
-      localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(nextSessions));
-      void AgonIndexedDB.putAll('sessions', nextSessions);
-    }
-
-    let updatedRoutinesCount = 0;
-    const routines = this.getRoutines();
-    const nextRoutines = routines.map((routine) => {
-      let routineChanged = false;
-      const nextDays = routine.days.map((day) => {
-        const nextExercises = day.exercises.map((cfg) => {
-          const target = resolveLocalized(cfg.exerciseId, cfg.customName || '');
-          if (!target) return cfg;
-          if (target.id !== cfg.exerciseId || cfg.customName !== target.name) {
-            routineChanged = true;
-            updatedExercisesCount += 1;
-            return {
-              ...cfg,
-              exerciseId: target.id,
-              customName: target.name
-            };
-          }
-          return cfg;
-        });
-        return { ...day, exercises: nextExercises };
-      });
-      if (routineChanged) {
-        updatedRoutinesCount += 1;
-        return { ...routine, days: nextDays };
-      }
-      return routine;
-    });
-
-    if (updatedRoutinesCount > 0) {
-      localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(nextRoutines));
-      void AgonIndexedDB.putAll('routines', nextRoutines);
-    }
-
-    return { updatedExercisesCount, updatedSessionsCount, updatedRoutinesCount };
+  static translateImportedExercisesToCurrentLanguage(): ExerciseTranslationSummary {
+    return ImportExportService.translateImportedExercisesToCurrentLanguage();
   }
 
-  static importDataCSV(csvText: string): {
-    ok: boolean;
-    importedCount: number;
-    format: string;
-    emptyFile?: boolean;
-    createdRoutineDays?: number;
-    addedExercisesCount?: number;
-    currentStreakDays?: number;
-  } {
-    try {
-      const userId = this.getCurrentUser()?.id || 'anon';
-      const allKnownExercises = this.getAllExercises();
-      const currentLang = this.getLanguage();
-      const nameMap = EXERCISE_NAME_MAPS[currentLang] || ptExercises;
-      const parsed = parseCsvWorkoutSessions(csvText, userId, allKnownExercises, (id, fallback) =>
-        nameMap[id] || fallback
-      );
-      if (parsed.format === 'unknown') {
-        return { ok: false, importedCount: 0, format: parsed.format };
-      }
-      if (parsed.sessions.length === 0) {
-        return { ok: true, importedCount: 0, format: parsed.format, emptyFile: true };
-      }
-
-      // 1. Register newly discovered exercises as custom exercises (idempotent)
-      const existingCustom = this.getCustomExercises();
-      const knownIds = new Set(allKnownExercises.map((e) => e.id));
-      const knownNames = new Set(allKnownExercises.map((e) => e.name.toLowerCase()));
-      const newCustomExercises = parsed.discoveredExercises.filter(
-        (ex) => !knownIds.has(ex.id) && !knownNames.has(ex.name.toLowerCase())
-      );
-
-      if (newCustomExercises.length > 0) {
-        const mergedCustom = [...existingCustom, ...newCustomExercises];
-        localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(mergedCustom));
-        void AgonIndexedDB.putAll('custom_exercises', mergedCustom);
-      }
-
-      // 2. Deduplicate and merge workout sessions
-      const existing = this.getWorkoutSessions();
-      const existingSignatures = new Set(
-        existing.map((s) => `${s.dayName.toLowerCase()}__${s.date}__${s.totalVolumeKg}`)
-      );
-
-      const newSessions = parsed.sessions.filter((s) => {
-        const sig = `${s.dayName.toLowerCase()}__${s.date}__${s.totalVolumeKg}`;
-        if (existingSignatures.has(sig)) return false;
-        existingSignatures.add(sig);
-        return true;
-      });
-
-      const merged = [...newSessions, ...existing].sort((a, b) =>
-        b.startTime.localeCompare(a.startTime)
-      );
-
-      localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(merged));
-      void AgonIndexedDB.putAll('sessions', merged);
-      for (const session of newSessions) {
-        this.dispatchOrQueue(
-          { key: `session:${session.id}`, kind: 'session', session },
-          () => AgonCloudSync.pushWorkoutSession(session)
-        );
-      }
-
-      // 3. Reconstruct/update Routine from imported sessions
-      const existingRoutines = this.getRoutines();
-      const { routine, newDaysCount } = buildRoutineFromSessions(
-        parsed.sessions,
-        parsed.format,
-        existingRoutines
-      );
-      const routineIdx = existingRoutines.findIndex((r) => r.id === routine.id);
-      const updatedRoutines =
-        routineIdx >= 0
-          ? existingRoutines.map((r, i) => (i === routineIdx ? routine : r))
-          : [routine, ...existingRoutines];
-      localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(updatedRoutines));
-      void AgonIndexedDB.putAll('routines', updatedRoutines);
-
-      // 4. Recalculate streak across chronological history
-      const currentStreak =
-        newSessions.length > 0 || (merged.length > 0 && (this.getCurrentUser()?.currentStreakDays || 0) === 0)
-          ? this.recalculateStreakFromSessions(merged)
-          : this.getCurrentUser()?.currentStreakDays || 0;
-
-      return {
-        ok: true,
-        importedCount: newSessions.length,
-        format: parsed.format,
-        createdRoutineDays: newDaysCount,
-        addedExercisesCount: newCustomExercises.length,
-        currentStreakDays: currentStreak
-      };
-    } catch (e) {
-      console.error('Falha ao importar planilha CSV:', e);
-      return { ok: false, importedCount: 0, format: 'unknown' };
-    }
+  static importDataCSV(csvText: string): CsvImportSummary {
+    return ImportExportService.importDataCSV(csvText);
   }
 
   static importDataJSON(jsonStr: string): boolean {
-    try {
-      const data = JSON.parse(jsonStr);
-      if (data.user) this.setCurrentUser(data.user);
-      if (data.routines) {
-        localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(data.routines));
-        void AgonIndexedDB.putAll('routines', data.routines);
-      }
-      if (data.workoutSessions) {
-        localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(data.workoutSessions));
-        void AgonIndexedDB.putAll('sessions', data.workoutSessions);
-      }
-      if (data.bodyweightLogs) {
-        localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(data.bodyweightLogs));
-        void AgonIndexedDB.putAll('bodyweight', data.bodyweightLogs);
-      }
+    return ImportExportService.importDataJSON(jsonStr, () => {
       void this.syncAllToCloud();
-      return true;
-    } catch (e) {
-      console.error('Falha ao importar backup:', e);
-      return false;
-    }
+    });
   }
 }
