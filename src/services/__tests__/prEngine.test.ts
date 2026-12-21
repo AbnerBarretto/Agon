@@ -4,6 +4,7 @@ import {
   computeHistoricalPRs,
   detectSetPR,
   detectSessionPRs,
+  findBestPRSetIndex,
 } from '../prEngine';
 import type { WorkoutExerciseLog, WorkoutSession } from '../../types';
 
@@ -105,5 +106,9 @@ describe('prEngine', () => {
       weightKg: 90,
       reps: 8,
     });
+
+    // Only the single highest completed PR set index (index 1: 90x8) is returned
+    expect(findBestPRSetIndex(activeExercises[0].sets, historical.bench)).toBe(1);
+    expect(findBestPRSetIndex(activeExercises[1].sets, undefined)).toBeNull();
   });
 });

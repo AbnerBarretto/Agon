@@ -2,7 +2,7 @@ import React from 'react';
 import { Activity, Check, ChevronDown, ChevronUp, Plus, Trophy } from 'lucide-react';
 import type { WorkoutExerciseLog } from '../types';
 import type { PreviousExerciseRef } from '../services/workoutEngine';
-import { detectSetPR, type ExercisePRRecord } from '../services/prEngine';
+import { detectSetPR, findBestPRSetIndex, type ExercisePRRecord } from '../services/prEngine';
 import { useI18n } from '../i18n';
 
 interface ActiveWorkoutExerciseCardProps {
@@ -39,9 +39,8 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
   const { t, getCatalogName } = useI18n();
   const doneCount = exercise.sets.filter((s) => s.completed).length;
   const allSetsDone = doneCount === exercise.sets.length && exercise.sets.length > 0;
-  const hasNewPR = exercise.sets.some(
-    (s) => s.completed && detectSetPR(s.weightKg, s.reps, s.isWarmup, historicalPR).isPR
-  );
+  const bestPRSetIdx = findBestPRSetIndex(exercise.sets, historicalPR);
+  const hasNewPR = bestPRSetIdx !== null;
 
   return (
     <div
@@ -177,10 +176,10 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {exercise.sets.map((s, sIdx) => {
-              const setPR = s.completed
+              const isSetPR = sIdx === bestPRSetIdx;
+              const setPR = isSetPR
                 ? detectSetPR(s.weightKg, s.reps, s.isWarmup, historicalPR)
                 : null;
-              const isSetPR = Boolean(setPR?.isPR);
 
               return (
                 <div

@@ -97,6 +97,46 @@ export function detectSetPR(
 }
 
 /**
+ * Returns the index of the single highest completed working set that beats the historical PR,
+ * or null if no set in the exercise beats the historical baseline.
+ * Ranked by estimated 1RM, then weightKg, then set volume (weightKg * reps).
+ */
+export function findBestPRSetIndex(
+  sets: WorkoutExerciseLog['sets'],
+  historical: ExercisePRRecord | undefined
+): number | null {
+  if (!historical) return null;
+
+  let bestIdx: number | null = null;
+  let best1RM = -1;
+  let bestWeight = -1;
+  let bestVolume = -1;
+
+  for (let i = 0; i < sets.length; i++) {
+    const s = sets[i];
+    if (!s.completed) continue;
+    const check = detectSetPR(s.weightKg, s.reps, s.isWarmup, historical);
+    if (!check.isPR) continue;
+
+    const vol = s.weightKg * s.reps;
+    const isBetter =
+      bestIdx === null ||
+      check.estimated1RM > best1RM ||
+      (check.estimated1RM === best1RM && s.weightKg > bestWeight) ||
+      (check.estimated1RM === best1RM && s.weightKg === bestWeight && vol > bestVolume);
+
+    if (isBetter) {
+      bestIdx = i;
+      best1RM = check.estimated1RM;
+      bestWeight = s.weightKg;
+      bestVolume = vol;
+    }
+  }
+
+  return bestIdx;
+}
+
+/**
  * Summarizes the top new Personal Record per exercise achieved during the active workout.
  */
 export function detectSessionPRs(

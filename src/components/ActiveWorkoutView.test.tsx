@@ -253,17 +253,26 @@ describe('ActiveWorkoutView', () => {
       />
     );
 
-    // Beat previous 60kg x 10 PR with 70kg x 10
+    // Beat previous 60kg x 10 PR on Set 1 (70kg x 10) -> Set 1 gets PR badge
     const weightInputs = screen.getAllByLabelText(/Carga da série/i);
     fireEvent.change(weightInputs[0], { target: { value: '70' } });
     const checkButtons = screen.getAllByLabelText(/Marcar série .* como concluída/i);
     fireEvent.click(checkButtons[0]);
 
-    // Live golden PR badge appears specifically on the set 1 tuple (and NOT on set 2)
+    expect(document.querySelectorAll('[data-pr-row="true"]')).toHaveLength(1);
+    expect(screen.getByText('Novo PR!')).toBeInTheDocument();
+
+    // Add a 3rd set so completing Set 2 doesn't auto-collapse, then beat Set 1 on Set 2 (80kg x 10)
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar série$/i }));
+    const updatedWeightInputs = screen.getAllByLabelText(/Carga da série/i);
+    fireEvent.change(updatedWeightInputs[1], { target: { value: '80' } });
+    const updatedCheckButtons = screen.getAllByLabelText(/Marcar série .* como concluída/i);
+    fireEvent.click(updatedCheckButtons[1]);
+
+    // Still ONLY ONE tuple highlighted (the highest PR: Set 2 with 80kg x 10 -> 1RM est. 106.7 kg)
     const prRows = document.querySelectorAll('[data-pr-row="true"]');
     expect(prRows).toHaveLength(1);
-    expect(screen.getByText('Novo PR!')).toBeInTheDocument();
-    expect(screen.getByText(/1RM est\./i)).toBeInTheDocument();
+    expect(prRows[0].textContent).toContain('106.7');
 
     // Finish modal displays the Personal Records celebration card with Est. 1RM
     fireEvent.click(screen.getByRole('button', { name: /Finalizar treino/i }));
