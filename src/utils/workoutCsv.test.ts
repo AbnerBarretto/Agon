@@ -250,4 +250,15 @@ describe('workoutCsv (Hevy & Agon CSV export/import)', () => {
     const parsed = parseCsvWorkoutSessions('foo,bar\n1,2', 'user_1', sampleExercises);
     expect(parsed.sessions).toHaveLength(0);
   });
+
+  it('neutralizes CSV formula injection payloads on export', () => {
+    const maliciousSession = {
+      ...sampleSession,
+      dayName: '=CMD|" /C calc"!A0',
+      notes: '@SUM(1+1)',
+    };
+    const csv = exportSessionsToAgonCsv([maliciousSession]);
+    expect(csv).toContain("'=CMD|");
+    expect(csv).toContain("'@SUM(1+1)");
+  });
 });

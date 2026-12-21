@@ -139,7 +139,11 @@ const MONTH_MAP: Record<string, number> = {
 
 function escapeCsvCell(value: string | number | undefined | null, delimiter = ','): string {
   if (value === undefined || value === null) return '';
-  const str = String(value);
+  let str = String(value);
+  // Prevent CSV formula injection (Excel / Google Sheets) on non-numeric strings
+  if (/^[=+\-@\t\r]/.test(str) && !/^-?\d+(\.\d+)?$/.test(str)) {
+    str = `'${str}`;
+  }
   if (str.includes(delimiter) || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }

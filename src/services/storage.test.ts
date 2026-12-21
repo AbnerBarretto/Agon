@@ -409,4 +409,11 @@ describe('AgonStorageService', () => {
     const synced = await AgonStorageService.syncAllToCloud();
     expect(synced).toBe(true);
   });
+
+  it('rejects oversized or malformed JSON/CSV imports safely', () => {
+    const oversized = 'a'.repeat(5 * 1024 * 1024 + 10);
+    expect(AgonStorageService.importDataCSV(oversized).ok).toBe(false);
+    expect(AgonStorageService.importDataJSON(oversized)).toBe(false);
+    expect(AgonStorageService.importDataJSON('[]')).toBe(false);
+  });
 });
