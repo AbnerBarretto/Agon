@@ -259,13 +259,15 @@ describe('ActiveWorkoutView', () => {
     const checkButtons = screen.getAllByLabelText(/Marcar série .* como concluída/i);
     fireEvent.click(checkButtons[0]);
 
-    // Live golden PR badge appears on the exercise card
+    // Live golden PR badge appears specifically on the set 1 tuple (and NOT on set 2)
+    const prRows = document.querySelectorAll('[data-pr-row="true"]');
+    expect(prRows).toHaveLength(1);
     expect(screen.getByText('Novo PR!')).toBeInTheDocument();
+    expect(screen.getByText(/1RM est\./i)).toBeInTheDocument();
 
     // Finish modal displays the Personal Records celebration card with Est. 1RM
     fireEvent.click(screen.getByRole('button', { name: /Finalizar treino/i }));
     expect(screen.getByText(/Recordes pessoais \(1\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/1RM est\./i)).toBeInTheDocument();
   });
 
   it('clears weight and reps to empty string without leaving a confusing leading zero', () => {

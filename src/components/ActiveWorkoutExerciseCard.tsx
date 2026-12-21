@@ -88,7 +88,7 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
             >
               {getCatalogName(exercise.exerciseId, exercise.exerciseName)}
             </h3>
-            {hasNewPR && (
+            {isCollapsed && hasNewPR && (
               <span
                 style={{
                   display: 'inline-flex',
@@ -176,91 +176,130 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {exercise.sets.map((s, sIdx) => (
-              <div
-                key={`${exIdx}-${sIdx}-${s.isWarmup ? 'w' : s.setNumber}`}
-                className={`set-table-row ${s.completed ? 'completed' : ''}`}
-              >
-                <button
-                  type="button"
-                  onClick={() => onOpenSetMenu(sIdx)}
-                  className="tabular-nums"
-                  title={t('workout.active.setOptionsTitle')}
-                  style={{
-                    width: '32px',
-                    height: '34px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: s.isWarmup ? 'rgba(245, 158, 11, 0.14)' : 'var(--bg-input)',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 800,
-                    fontSize: '0.86rem',
-                    color: s.completed
-                      ? 'var(--accent-emerald)'
-                      : s.isWarmup
-                        ? '#D97706'
-                        : 'var(--text-primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    margin: '0 auto',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {s.isWarmup ? 'A' : s.setNumber}
-                </button>
+            {exercise.sets.map((s, sIdx) => {
+              const setPR = s.completed
+                ? detectSetPR(s.weightKg, s.reps, s.isWarmup, historicalPR)
+                : null;
+              const isSetPR = Boolean(setPR?.isPR);
 
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  value={s.weightKg === 0 ? '' : s.weightKg}
-                  placeholder="0"
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) =>
-                    onUpdateWeight(sIdx, e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))
+              return (
+                <div
+                  key={`${exIdx}-${sIdx}-${s.isWarmup ? 'w' : s.setNumber}`}
+                  data-pr-row={isSetPR ? 'true' : 'false'}
+                  style={
+                    isSetPR
+                      ? {
+                          borderRadius: '10px',
+                          backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                          borderLeft: '3px solid #F59E0B',
+                          paddingBottom: '6px',
+                        }
+                      : undefined
                   }
-                  className="set-input"
-                  aria-label={t('workout.active.weightAria', { num: s.setNumber })}
-                />
-
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  value={s.reps === 0 ? '' : s.reps}
-                  placeholder="0"
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) =>
-                    onUpdateReps(sIdx, e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0))
-                  }
-                  className="set-input"
-                  aria-label={t('workout.active.repsAria', { num: s.setNumber })}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => onToggleSetCompleted(sIdx)}
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '10px',
-                    border: 'none',
-                    backgroundColor: s.completed ? 'var(--accent-primary)' : 'var(--bg-input)',
-                    color: s.completed ? 'var(--accent-contrast)' : 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    margin: '0 auto',
-                    transition: 'all 0.15s ease',
-                  }}
-                  aria-label={t('workout.active.completeAria', { num: s.setNumber })}
                 >
-                  <Check size={18} strokeWidth={2.6} />
-                </button>
-              </div>
-            ))}
+                  <div className={`set-table-row ${s.completed ? 'completed' : ''}`}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenSetMenu(sIdx)}
+                      className="tabular-nums"
+                      title={t('workout.active.setOptionsTitle')}
+                      style={{
+                        width: '32px',
+                        height: '34px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: s.isWarmup ? 'rgba(245, 158, 11, 0.14)' : 'var(--bg-input)',
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 800,
+                        fontSize: '0.86rem',
+                        color: s.completed
+                          ? 'var(--accent-emerald)'
+                          : s.isWarmup
+                            ? '#D97706'
+                            : 'var(--text-primary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        margin: '0 auto',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {s.isWarmup ? 'A' : s.setNumber}
+                    </button>
+
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      value={s.weightKg === 0 ? '' : s.weightKg}
+                      placeholder="0"
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) =>
+                        onUpdateWeight(sIdx, e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))
+                      }
+                      className="set-input"
+                      aria-label={t('workout.active.weightAria', { num: s.setNumber })}
+                    />
+
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      value={s.reps === 0 ? '' : s.reps}
+                      placeholder="0"
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) =>
+                        onUpdateReps(sIdx, e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0))
+                      }
+                      className="set-input"
+                      aria-label={t('workout.active.repsAria', { num: s.setNumber })}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => onToggleSetCompleted(sIdx)}
+                      style={{
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        backgroundColor: s.completed ? 'var(--accent-primary)' : 'var(--bg-input)',
+                        color: s.completed ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        margin: '0 auto',
+                        transition: 'all 0.15s ease',
+                      }}
+                      aria-label={t('workout.active.completeAria', { num: s.setNumber })}
+                    >
+                      <Check size={18} strokeWidth={2.6} />
+                    </button>
+                  </div>
+
+                  {isSetPR && setPR && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '2px 10px 0',
+                        color: '#D97706',
+                        fontSize: '0.7rem',
+                        fontWeight: 800,
+                      }}
+                    >
+                      <Trophy size={11} />
+                      <span>{t('workout.active.prBadge')}</span>
+                      <span style={{ opacity: 0.75, fontWeight: 600 }}>
+                        · {t('workout.active.prEst1rm', { value: setPR.estimated1RM })}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <div
