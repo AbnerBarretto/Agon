@@ -69,7 +69,10 @@ export const esWorkout: typeof ptWorkout = {
     addAnotherSet: 'Añadir otra serie',
     addWarmupSet: 'Añadir serie de calentamiento',
     deleteSet: 'Eliminar serie',
-    deleteSetMin: 'Eliminar serie (mínimo 1 serie)'
+    deleteSetMin: 'Eliminar serie (mínimo 1 serie)',
+    prBadge: '¡Nuevo PR!',
+    prSummaryTitle: 'Récords personales ({count})',
+    prEst1rm: '1RM est. {value} kg'
   },
   timers: {
     restTitle: 'Descanso',

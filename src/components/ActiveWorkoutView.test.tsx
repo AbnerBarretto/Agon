@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ActiveWorkoutView } from './ActiveWorkoutView';
+import { AgonStorageService } from '../services/storage';
 import { AgonCloudSync } from '../services/supabaseClient';
 import { agonHistory } from '../utils/historyStack';
 import type { RoutineDay } from '../types';
@@ -216,5 +217,54 @@ describe('ActiveWorkoutView', () => {
     expect(saved.cardios[0].intensity).toBe('intenso');
     expect(saved.cardios[0].completed).toBe(true);
     expect(allButtons.length).toBeGreaterThan(0);
+  });
+
+  it('detects and celebrates a new Personal Record (PR) during workout and in finish summary', () => {
+    localStorage.clear();
+    AgonStorageService.initializeDefaults();
+    AgonStorageService.saveWorkoutSession({
+      id: 'prev_session_pr',
+      userId: 'u1',
+      routineId: 'r1',
+      routineDayId: 'day_1',
+      dayName: 'Peito & Tríceps',
+      date: '2026-12-18',
+      startTime: '2026-12-18T10:00:00.000Z',
+      endTime: '2026-12-18T10:45:00.000Z',
+      durationSeconds: 2700,
+      totalVolumeKg: 600,
+      exercises: [
+        {
+          exerciseId: 'supino-reto-barra',
+          exerciseName: 'Supino Reto com Barra',
+          primaryMuscles: ['chest'],
+          sets: [{ setNumber: 1, reps: 10, weightKg: 60, completed: true }],
+        },
+      ],
+      cardios: [],
+    });
+
+    render(
+      <ActiveWorkoutView
+        routineDay={sampleDay}
+        routineName="ABC"
+        onFinish={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    // Beat previous 60kg x 10 PR with 70kg x 10
+    const weightInputs = screen.getAllByLabelText(/Carga da série/i);
+    fireEvent.change(weightInputs[0], { target: { value: '70' } });
+    const checkButtons = screen.getAllByLabelText(/Marcar série .* como concluída/i);
+    fireEvent.click(checkButtons[0]);
+
+    // Live golden PR badge appears on the exercise card
+    expect(screen.getByText('Novo PR!')).toBeInTheDocument();
+
+    // Finish modal displays the Personal Records celebration card with Est. 1RM
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar treino/i }));
+    expect(screen.getByText(/Recordes pessoais \(1\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/1RM est\./i)).toBeInTheDocument();
   });
 });

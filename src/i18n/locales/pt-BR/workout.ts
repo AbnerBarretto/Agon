@@ -67,7 +67,10 @@ export const ptWorkout = {
     addAnotherSet: 'Adicionar outra série',
     addWarmupSet: 'Adicionar série de aquecimento',
     deleteSet: 'Excluir série',
-    deleteSetMin: 'Excluir série (mínimo 1 série)'
+    deleteSetMin: 'Excluir série (mínimo 1 série)',
+    prBadge: 'Novo PR!',
+    prSummaryTitle: 'Recordes pessoais ({count})',
+    prEst1rm: '1RM est. {value} kg'
   },
   timers: {
     restTitle: 'Descanso',

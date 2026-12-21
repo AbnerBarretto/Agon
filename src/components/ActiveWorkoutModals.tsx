@@ -1,6 +1,7 @@
 import React from 'react';
-import { Flame, Plus, Trash2 } from 'lucide-react';
+import { Flame, Plus, Trash2, Trophy } from 'lucide-react';
 import type { WorkoutExerciseLog } from '../types';
+import type { SessionExercisePR } from '../services/prEngine';
 import { useI18n } from '../i18n';
 import { formatWorkoutTimer } from '../services/workoutEngine';
 
@@ -11,6 +12,7 @@ interface FinishWorkoutModalProps {
   totalVolumeKg: number;
   completedSetsCount: number;
   totalSetsCount: number;
+  sessionPRs?: SessionExercisePR[];
   bodyweightInput: string;
   workoutNotes: string;
   onBodyweightChange: (val: string) => void;
@@ -26,6 +28,7 @@ export const FinishWorkoutModal: React.FC<FinishWorkoutModalProps> = ({
   totalVolumeKg,
   completedSetsCount,
   totalSetsCount,
+  sessionPRs = [],
   bodyweightInput,
   workoutNotes,
   onBodyweightChange,
@@ -87,6 +90,55 @@ export const FinishWorkoutModal: React.FC<FinishWorkoutModalProps> = ({
             </span>
           </div>
         </div>
+
+        {sessionPRs.length > 0 && (
+          <div
+            style={{
+              backgroundColor: 'rgba(245, 158, 11, 0.1)',
+              border: '1px solid rgba(245, 158, 11, 0.28)',
+              borderRadius: '14px',
+              padding: '12px 14px',
+              marginBottom: '20px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                color: '#D97706',
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: '0.84rem',
+                marginBottom: '8px',
+              }}
+            >
+              <Trophy size={15} />
+              <span>{t('workout.active.prSummaryTitle', { count: sessionPRs.length })}</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {sessionPRs.map((pr) => (
+                <div
+                  key={pr.exerciseId}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontSize: '0.8rem',
+                    gap: '8px',
+                  }}
+                >
+                  <strong style={{ color: 'var(--text-primary)' }}>
+                    {getCatalogName(pr.exerciseId, pr.exerciseName)}
+                  </strong>
+                  <span className="tabular-nums" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    {pr.weightKg}kg × {pr.reps} · {t('workout.active.prEst1rm', { value: pr.estimated1RM })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '24px' }}>
           <div>

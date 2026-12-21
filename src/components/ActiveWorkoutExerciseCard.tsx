@@ -1,7 +1,8 @@
 import React from 'react';
-import { Activity, Check, ChevronDown, ChevronUp, Plus } from 'lucide-react';
+import { Activity, Check, ChevronDown, ChevronUp, Plus, Trophy } from 'lucide-react';
 import type { WorkoutExerciseLog } from '../types';
 import type { PreviousExerciseRef } from '../services/workoutEngine';
+import { detectSetPR, type ExercisePRRecord } from '../services/prEngine';
 import { useI18n } from '../i18n';
 
 interface ActiveWorkoutExerciseCardProps {
@@ -9,6 +10,7 @@ interface ActiveWorkoutExerciseCardProps {
   exIdx: number;
   isCollapsed: boolean;
   prevRef: PreviousExerciseRef | null | undefined;
+  historicalPR?: ExercisePRRecord;
   onToggleCollapse: () => void;
   onOpenMuscleModal: () => void;
   onOpenSetMenu: (setIdx: number) => void;
@@ -24,6 +26,7 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
   exIdx,
   isCollapsed,
   prevRef,
+  historicalPR,
   onToggleCollapse,
   onOpenMuscleModal,
   onOpenSetMenu,
@@ -36,6 +39,9 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
   const { t, getCatalogName } = useI18n();
   const doneCount = exercise.sets.filter((s) => s.completed).length;
   const allSetsDone = doneCount === exercise.sets.length && exercise.sets.length > 0;
+  const hasNewPR = exercise.sets.some(
+    (s) => s.completed && detectSetPR(s.weightKg, s.reps, s.isWarmup, historicalPR).isPR
+  );
 
   return (
     <div
@@ -82,6 +88,25 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
             >
               {getCatalogName(exercise.exerciseId, exercise.exerciseName)}
             </h3>
+            {hasNewPR && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  padding: '2px 7px',
+                  borderRadius: '999px',
+                  backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                  color: '#D97706',
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                  flexShrink: 0,
+                }}
+              >
+                <Trophy size={11} />
+                <span>{t('workout.active.prBadge')}</span>
+              </span>
+            )}
           </div>
 
           {!isCollapsed && (
