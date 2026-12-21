@@ -24,7 +24,8 @@
     </a>
     <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
     <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19" />
-    <img src="https://img.shields.io/badge/Tests-79%20passing-22c55e?logo=vitest&logoColor=white" alt="Vitest" />
+    <img src="https://img.shields.io/badge/Tests-103%20passing-22c55e?logo=vitest&logoColor=white" alt="Vitest" />
+    <img src="https://img.shields.io/badge/Coverage-90%25%2B-10b981?logo=vitest&logoColor=white" alt="Coverage" />
   </p>
 </div>
 
@@ -128,7 +129,7 @@ npm run dev
 | --- | --- |
 | `npm run dev` | Start Vite dev server with HMR |
 | `npm run build` | Type-check (`tsc -b`) and build production bundle |
-| `npm test` | Run all Vitest unit & integration test suites (`23` files, `79` tests) |
+| `npm test` | Run all Vitest unit & integration test suites (`27` files, `103` tests) |
 | `npm run test:coverage` | Run tests with V8 coverage report |
 | `npm run lint` | Run Oxlint static analysis |
 | `npm run android:sync` | Build web assets and sync with Capacitor Android project |

@@ -20,7 +20,16 @@ export default defineConfig({
         'src/components/**/*.{ts,tsx}',
         'src/tabs/**/*.{ts,tsx}'
       ],
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**']
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+      thresholds: {
+        lines: 90,
+        statements: 87,
+        functions: 85,
+        'src/services/*Engine.ts': {
+          lines: 95,
+          functions: 95
+        }
+      }
     }
   }
 });
