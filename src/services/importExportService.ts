@@ -162,6 +162,9 @@ export const ImportExportService = {
 
   importDataCSV(csvText: string): CsvImportSummary {
     try {
+      if (!csvText || csvText.length > 5 * 1024 * 1024) {
+        return { ok: false, importedCount: 0, format: 'unknown' };
+      }
       const user = AuthRepo.getCurrentUser();
       const userId = user?.id || 'anon';
       const allKnownExercises = RoutinesRepo.getAllExercises();
@@ -253,11 +256,15 @@ export const ImportExportService = {
 
   importDataJSON(jsonStr: string, onAfterRestore?: () => void): boolean {
     try {
+      if (!jsonStr || jsonStr.length > 5 * 1024 * 1024) return false;
       const data = JSON.parse(jsonStr);
-      if (data.user) AuthRepo.setCurrentUser(data.user);
-      if (data.routines) RoutinesRepo.saveAllRoutines(data.routines);
-      if (data.workoutSessions) SessionsRepo.saveAllSessions(data.workoutSessions);
-      if (data.bodyweightLogs) SessionsRepo.saveAllBodyweightLogs(data.bodyweightLogs);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+      if (data.user && typeof data.user === 'object' && !Array.isArray(data.user)) {
+        AuthRepo.setCurrentUser(data.user);
+      }
+      if (Array.isArray(data.routines)) RoutinesRepo.saveAllRoutines(data.routines);
+      if (Array.isArray(data.workoutSessions)) SessionsRepo.saveAllSessions(data.workoutSessions);
+      if (Array.isArray(data.bodyweightLogs)) SessionsRepo.saveAllBodyweightLogs(data.bodyweightLogs);
       onAfterRestore?.();
       return true;
     } catch (e) {
