@@ -1,0 +1,464 @@
+import { useState, useEffect, useRef } from 'react';
+import type {
+  RoutineDay,
+  WorkoutSession,
+  WorkoutExerciseLog,
+  WorkoutCardioLog,
+  CardioIntensity,
+  ExerciseDefinition,
+} from '../types';
+import { AgonStorageService, formatDateKey } from '../services/storage';
+import {
+  buildInitialCardioLogs,
+  buildInitialExerciseLogs,
+  calculateWarmupWeight,
+  calculateWorkoutVolume,
+  cleanRoutineDayTitle,
+  renumberSets,
+  type PreviousExerciseRef,
+} from '../services/workoutEngine';
+import SoundService from '../utils/audio';
+import {
+  cancelRestEndNotification,
+  scheduleRestEndNotification,
+  triggerNativeHaptic,
+} from '../utils/nativeBridge';
+import confetti from 'canvas-confetti';
+import type { AgonModalState } from '../components/AgonConfirmModal';
+import { useHistoryLayer } from '../utils/historyStack';
+import { useI18n } from '../i18n';
+
+interface UseActiveWorkoutParams {
+  routineDay: RoutineDay;
+  routineName: string;
+  onFinish: (session: WorkoutSession) => void;
+  onCancel: () => void;
+}
+
+export function useActiveWorkoutViewModel({
+  routineDay,
+  routineName,
+  onFinish,
+  onCancel,
+}: UseActiveWorkoutParams) {
+  const { t } = useI18n();
+  const [secondsElapsed, setSecondsElapsed] = useState(0);
+  const workoutStartedAtRef = useRef<number | null>(null);
+
+  const [restSecondsLeft, setRestSecondsLeft] = useState<number>(0);
+  const [restTargetSeconds, setRestTargetSeconds] = useState<number>(60);
+  const [isRestRunning, setIsRestRunning] = useState<boolean>(false);
+  const restEndTimeRef = useRef<number | null>(null);
+  const lastAlertedSecondRef = useRef<number | null>(null);
+
+  const [collapsedExercises, setCollapsedExercises] = useState<Record<number, boolean>>({});
+  const [setMenuTarget, setSetMenuTarget] = useState<{ exIdx: number; setIdx: number } | null>(null);
+
+  const [modalConfig, setModalConfig] = useState<AgonModalState>({
+    isOpen: false,
+    title: '',
+    message: '',
+  });
+
+  const [previousRefs] = useState<Record<string, PreviousExerciseRef | null>>(() => {
+    const map: Record<string, PreviousExerciseRef | null> = {};
+    for (const cfg of routineDay.exercises) {
+      const perf = AgonStorageService.getLastExercisePerformance(cfg.exerciseId);
+      map[cfg.exerciseId] = perf
+        ? { date: perf.date, bestWeightKg: perf.bestWeightKg, bestReps: perf.bestReps }
+        : null;
+    }
+    return map;
+  });
+
+  const [exercises, setExercises] = useState<WorkoutExerciseLog[]>(() =>
+    buildInitialExerciseLogs(
+      routineDay,
+      AgonStorageService.getAllExercises(),
+      (id) => AgonStorageService.getLastExercisePerformance(id)
+    )
+  );
+
+  const [cardios, setCardios] = useState<WorkoutCardioLog[]>(() =>
+    buildInitialCardioLogs(routineDay)
+  );
+
+  const [isFinishing, setIsFinishing] = useState(false);
+  const [bodyweightInput, setBodyweightInput] = useState<string>('');
+  const [workoutNotes, setWorkoutNotes] = useState<string>('');
+  const [activeMuscleExercise, setActiveMuscleExercise] = useState<ExerciseDefinition | null>(null);
+
+  const requestDiscardWorkout = () => {
+    setModalConfig({
+      isOpen: true,
+      type: 'danger',
+      title: t('workout.active.discardTitle'),
+      message: t('workout.active.discardMsg'),
+      confirmText: t('workout.active.discardConfirm'),
+      cancelText: t('workout.active.keepTraining'),
+      onConfirm: onCancel,
+    });
+  };
+
+  useHistoryLayer(true, requestDiscardWorkout, 'active-workout');
+  useHistoryLayer(Boolean(setMenuTarget), () => setSetMenuTarget(null), 'set-actions-modal');
+  useHistoryLayer(isFinishing, () => setIsFinishing(false), 'finish-workout-modal');
+
+  const handleOpenMuscleModal = (exId: string, exName: string) => {
+    const all = AgonStorageService.getAllExercises();
+    const found = all.find(
+      (e) => e.id === exId || e.name.toLowerCase() === exName.toLowerCase()
+    );
+    if (found) {
+      setActiveMuscleExercise(found);
+    } else {
+      setActiveMuscleExercise({
+        id: exId,
+        name: exName,
+        primaryMuscles: ['chest'],
+        category: 'peito',
+        defaultSets: 3,
+        defaultReps: 10,
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (workoutStartedAtRef.current === null) {
+      workoutStartedAtRef.current = Date.now();
+    }
+    const syncElapsed = () => {
+      const startedAt = workoutStartedAtRef.current ?? Date.now();
+      setSecondsElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    };
+    const interval = setInterval(syncElapsed, 1000);
+    document.addEventListener('visibilitychange', syncElapsed);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', syncElapsed);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      void cancelRestEndNotification();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isRestRunning) return;
+
+    const syncRest = () => {
+      const endAt = restEndTimeRef.current;
+      if (!endAt) return;
+      const remaining = Math.ceil((endAt - Date.now()) / 1000);
+      if (remaining <= 0) {
+        restEndTimeRef.current = null;
+        lastAlertedSecondRef.current = null;
+        setRestSecondsLeft(0);
+        setIsRestRunning(false);
+        SoundService.playFinishAlert();
+        void triggerNativeHaptic('success');
+        void cancelRestEndNotification();
+        return;
+      }
+
+      setRestSecondsLeft(remaining);
+      if (remaining <= 3 && lastAlertedSecondRef.current !== remaining) {
+        lastAlertedSecondRef.current = remaining;
+        SoundService.playTick();
+      }
+    };
+
+    const timer = setInterval(syncRest, 500);
+    document.addEventListener('visibilitychange', syncRest);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncRest);
+    };
+  }, [isRestRunning]);
+
+  const startAutoRestTimer = (exIndex: number) => {
+    const cfg = routineDay.exercises[exIndex];
+    const duration = cfg?.restSeconds || 60;
+    const exName = exercises[exIndex]?.exerciseName;
+    restEndTimeRef.current = Date.now() + duration * 1000;
+    lastAlertedSecondRef.current = null;
+    setRestTargetSeconds(duration);
+    setRestSecondsLeft(duration);
+    setIsRestRunning(true);
+    void scheduleRestEndNotification(duration, exName);
+  };
+
+  const stopRestTimer = () => {
+    restEndTimeRef.current = null;
+    lastAlertedSecondRef.current = null;
+    setIsRestRunning(false);
+    setRestSecondsLeft(0);
+    void cancelRestEndNotification();
+  };
+
+  const toggleManualRest = () => {
+    if (isRestRunning) {
+      stopRestTimer();
+    } else {
+      restEndTimeRef.current = Date.now() + restTargetSeconds * 1000;
+      lastAlertedSecondRef.current = null;
+      setRestSecondsLeft(restTargetSeconds);
+      setIsRestRunning(true);
+      void scheduleRestEndNotification(restTargetSeconds);
+    }
+  };
+
+  const adjustRestTime = (deltaSeconds: number) => {
+    const currentRemaining = restEndTimeRef.current
+      ? Math.max(0, Math.ceil((restEndTimeRef.current - Date.now()) / 1000))
+      : restSecondsLeft;
+    const next = Math.max(0, currentRemaining + deltaSeconds);
+    if (next === 0) {
+      stopRestTimer();
+      return;
+    }
+    restEndTimeRef.current = Date.now() + next * 1000;
+    setRestSecondsLeft(next);
+    void scheduleRestEndNotification(next);
+  };
+
+  const toggleExerciseCollapsed = (exIdx: number) => {
+    setCollapsedExercises((c) => ({ ...c, [exIdx]: !c[exIdx] }));
+  };
+
+  const toggleSetCompleted = (exIndex: number, setIndex: number) => {
+    setExercises((prev) => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      const sets = [...ex.sets];
+      const nextCompleted = !sets[setIndex].completed;
+      sets[setIndex] = { ...sets[setIndex], completed: nextCompleted };
+      ex.sets = sets;
+      copy[exIndex] = ex;
+
+      if (nextCompleted) {
+        void triggerNativeHaptic('light');
+        startAutoRestTimer(exIndex);
+        if (sets.every((s) => s.completed)) {
+          setCollapsedExercises((c) => ({ ...c, [exIndex]: true }));
+        }
+      }
+      return copy;
+    });
+  };
+
+  const updateSetWeight = (exIndex: number, setIndex: number, val: number) => {
+    setExercises((prev) => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      const sets = [...ex.sets];
+      sets[setIndex] = { ...sets[setIndex], weightKg: val };
+      ex.sets = sets;
+      copy[exIndex] = ex;
+      return copy;
+    });
+  };
+
+  const updateSetReps = (exIndex: number, setIndex: number, val: number) => {
+    setExercises((prev) => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      const sets = [...ex.sets];
+      sets[setIndex] = { ...sets[setIndex], reps: val };
+      ex.sets = sets;
+      copy[exIndex] = ex;
+      return copy;
+    });
+  };
+
+  const addExtraSet = (exIndex: number, afterSetIndex?: number) => {
+    setExercises((prev) => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      const refIdx = afterSetIndex !== undefined ? afterSetIndex : ex.sets.length - 1;
+      const refSet = ex.sets[refIdx] || ex.sets[ex.sets.length - 1];
+      const newSet = {
+        setNumber: ex.sets.length + 1,
+        reps: refSet ? refSet.reps : 10,
+        weightKg: refSet ? refSet.weightKg : 20,
+        completed: false,
+        isWarmup: false,
+      };
+      const nextSets = [...ex.sets];
+      if (afterSetIndex !== undefined) {
+        nextSets.splice(afterSetIndex + 1, 0, newSet);
+      } else {
+        nextSets.push(newSet);
+      }
+      ex.sets = renumberSets(nextSets);
+      copy[exIndex] = ex;
+      return copy;
+    });
+    setCollapsedExercises((c) => ({ ...c, [exIndex]: false }));
+  };
+
+  const addWarmupSet = (exIndex: number, atSetIndex?: number) => {
+    setExercises((prev) => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      const refSet = (atSetIndex !== undefined ? ex.sets[atSetIndex] : ex.sets[0]) || ex.sets[0];
+      const warmupSet = {
+        setNumber: 0,
+        reps: refSet ? Math.max(8, refSet.reps) : 12,
+        weightKg: calculateWarmupWeight(refSet?.weightKg),
+        completed: false,
+        isWarmup: true,
+      };
+      const nextSets = [...ex.sets];
+      const insertIdx = atSetIndex !== undefined ? atSetIndex : 0;
+      nextSets.splice(insertIdx, 0, warmupSet);
+      ex.sets = renumberSets(nextSets);
+      copy[exIndex] = ex;
+      return copy;
+    });
+    setCollapsedExercises((c) => ({ ...c, [exIndex]: false }));
+  };
+
+  const removeSpecificSet = (exIndex: number, setIndex: number) => {
+    setExercises((prev) => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      if (ex.sets.length <= 1) return prev;
+      ex.sets = renumberSets(ex.sets.filter((_, idx) => idx !== setIndex));
+      copy[exIndex] = ex;
+      return copy;
+    });
+  };
+
+  const removeLastSet = (exIndex: number) => {
+    setExercises((prev) => {
+      const copy = [...prev];
+      const ex = { ...copy[exIndex] };
+      if (ex.sets.length <= 1) return prev;
+      ex.sets = renumberSets(ex.sets.slice(0, -1));
+      copy[exIndex] = ex;
+      return copy;
+    });
+  };
+
+  const toggleCardioCompleted = (index: number) => {
+    setCardios((prev) => {
+      const copy = [...prev];
+      copy[index] = { ...copy[index], completed: !copy[index].completed };
+      return copy;
+    });
+  };
+
+  const updateCardioIntensity = (index: number, intensity: CardioIntensity) => {
+    setCardios((prev) => {
+      const copy = [...prev];
+      copy[index] = { ...copy[index], intensity };
+      return copy;
+    });
+  };
+
+  const updateCardioDuration = (index: number, durationMinutes: number) => {
+    setCardios((prev) => {
+      const copy = [...prev];
+      copy[index] = { ...copy[index], durationMinutes };
+      return copy;
+    });
+  };
+
+  const totalVolumeKg = calculateWorkoutVolume(exercises);
+  const totalSetsCount = exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
+  const completedSetsCount = exercises.reduce(
+    (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
+    0
+  );
+  const progressPercent = totalSetsCount > 0 ? (completedSetsCount / totalSetsCount) * 100 : 0;
+  const cleanDayTitle = cleanRoutineDayTitle(routineDay.name);
+
+  const handleOpenFinishModal = () => {
+    setIsFinishing(true);
+    try {
+      confetti({
+        particleCount: 60,
+        spread: 55,
+        origin: { y: 0.65 },
+        colors: ['#09090B', '#10B981', '#71717A'],
+      });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleConfirmFinish = () => {
+    const user = AgonStorageService.getCurrentUser();
+    const bw = parseFloat(bodyweightInput.replace(',', '.'));
+
+    const session: WorkoutSession = {
+      id: 'session_' + Date.now(),
+      userId: user?.id || 'anon',
+      routineId: routineDay.id,
+      routineDayId: routineDay.id,
+      routineName,
+      dayName: routineDay.name,
+      date: formatDateKey(),
+      startTime: new Date(Date.now() - secondsElapsed * 1000).toISOString(),
+      endTime: new Date().toISOString(),
+      durationSeconds: secondsElapsed,
+      exercises,
+      cardios,
+      totalVolumeKg,
+      userBodyweightKg: !isNaN(bw) && bw > 0 ? bw : undefined,
+      notes: workoutNotes,
+    };
+
+    AgonStorageService.saveWorkoutSession(session);
+    onFinish(session);
+  };
+
+  return {
+    secondsElapsed,
+    restSecondsLeft,
+    isRestRunning,
+    collapsedExercises,
+    setMenuTarget,
+    setSetMenuTarget,
+    modalConfig,
+    closeModal: () => setModalConfig((prev) => ({ ...prev, isOpen: false })),
+    previousRefs,
+    exercises,
+    cardios,
+    isFinishing,
+    setIsFinishing,
+    bodyweightInput,
+    setBodyweightInput,
+    workoutNotes,
+    setWorkoutNotes,
+    activeMuscleExercise,
+    closeMuscleModal: () => setActiveMuscleExercise(null),
+    totalVolumeKg,
+    totalSetsCount,
+    completedSetsCount,
+    progressPercent,
+    cleanDayTitle,
+    requestDiscardWorkout,
+    handleOpenMuscleModal,
+    toggleManualRest,
+    stopRestTimer,
+    adjustRestTime,
+    toggleExerciseCollapsed,
+    toggleSetCompleted,
+    updateSetWeight,
+    updateSetReps,
+    addExtraSet,
+    addWarmupSet,
+    removeSpecificSet,
+    removeLastSet,
+    toggleCardioCompleted,
+    updateCardioIntensity,
+    updateCardioDuration,
+    handleOpenFinishModal,
+    handleConfirmFinish,
+  };
+}
