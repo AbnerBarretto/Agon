@@ -47,9 +47,12 @@ import {
 } from '../infra/syncQueueRepo';
 import { RoutinesRepo } from '../infra/routinesRepo';
 import { SessionsRepo } from '../infra/sessionsRepo';
+import { PreferencesRepo, type ThemeMode } from '../infra/preferencesRepo';
+import { AuthRepo } from '../infra/authRepo';
+import type { SupportedLanguage } from '../i18n/types';
 
 export { formatDateKey, formatRelativeDate, getISOWeekNumber, getStartOfWeek };
-export type { PendingSyncOperation, StreakStatus, VolumeMetrics };
+export type { PendingSyncOperation, StreakStatus, SupportedLanguage, ThemeMode, VolumeMetrics };
 
 const EXERCISE_NAME_MAPS: Record<'pt-BR' | 'en-US' | 'es-ES', Record<string, string>> = {
   'pt-BR': ptExercises,
@@ -69,76 +72,33 @@ const STORAGE_KEYS = {
   LANGUAGE: 'agon_language'
 };
 
-export type ThemeMode = 'light' | 'dark';
-export type SupportedLanguage = 'pt-BR' | 'en-US' | 'es-ES';
-
 export class AgonStorageService {
   private static isHydrated = false;
   private static hasOnlineListener = false;
 
-  // --- TEMA (LIGHT / DARK) ---
+  // --- TEMA & IDIOMA (delegado ao PreferencesRepo) ---
   static getTheme(): ThemeMode {
-    const saved = localStorage.getItem(STORAGE_KEYS.THEME);
-    if (saved === 'dark' || saved === 'light') return saved;
-    return 'light';
+    return PreferencesRepo.getTheme();
   }
 
   static setTheme(theme: ThemeMode) {
-    localStorage.setItem(STORAGE_KEYS.THEME, theme);
-    this.syncDocumentTheme(theme);
-    void AgonIndexedDB.setMeta('theme', theme);
+    PreferencesRepo.setTheme(theme);
   }
 
   static applySavedTheme() {
-    const theme = this.getTheme();
-    this.syncDocumentTheme(theme);
+    PreferencesRepo.applySavedTheme();
   }
 
-  private static syncDocumentTheme(theme: ThemeMode) {
-    if (typeof document === 'undefined') return;
-    document.documentElement.setAttribute('data-theme', theme);
-    const schemeValue = theme === 'light' ? 'only light' : 'dark';
-    document.documentElement.style.colorScheme = schemeValue;
-
-    const themeColor = theme === 'dark' ? '#09090B' : '#FFFFFF';
-    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-      meta.setAttribute('content', themeColor);
-    });
-    const schemeMeta = document.querySelector('meta[name="color-scheme"]');
-    if (schemeMeta) {
-      schemeMeta.setAttribute('content', schemeValue);
-    }
-  }
-
-  // --- IDIOMA (PT-BR / EN-US / ES-ES) ---
   static getLanguage(): SupportedLanguage {
-    if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem(STORAGE_KEYS.LANGUAGE);
-      if (saved === 'pt-BR' || saved === 'en-US' || saved === 'es-ES') return saved;
-    }
-    if (typeof navigator !== 'undefined') {
-      const navLang = navigator.language?.toLowerCase() || '';
-      if (navLang.startsWith('en')) return 'en-US';
-      if (navLang.startsWith('es')) return 'es-ES';
-    }
-    return 'pt-BR';
+    return PreferencesRepo.getLanguage();
   }
 
   static setLanguage(lang: SupportedLanguage) {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.LANGUAGE, lang);
-    }
-    this.syncDocumentLanguage(lang);
-    void AgonIndexedDB.setMeta('language', lang);
+    PreferencesRepo.setLanguage(lang);
   }
 
   static applySavedLanguage() {
-    this.syncDocumentLanguage(this.getLanguage());
-  }
-
-  private static syncDocumentLanguage(lang: SupportedLanguage) {
-    if (typeof document === 'undefined') return;
-    document.documentElement.lang = lang;
+    PreferencesRepo.applySavedLanguage();
   }
 
   // --- INICIALIZAÇÃO & HIDRATAÇÃO (INDEXEDDB + SUPABASE) ---
@@ -168,7 +128,7 @@ export class AgonStorageService {
 
       if (idbTheme === 'light' || idbTheme === 'dark') {
         localStorage.setItem(STORAGE_KEYS.THEME, idbTheme);
-        this.syncDocumentTheme(idbTheme);
+        PreferencesRepo.syncDocumentTheme(idbTheme);
       }
 
       if (idbRoutines.length > 0) {
@@ -316,149 +276,38 @@ export class AgonStorageService {
     }
   }
 
-  // --- AUTENTICAÇÃO E PERFIL ---
+  // --- AUTENTICAÇÃO E PERFIL (delegado ao AuthRepo) ---
   static getCurrentUser(): UserProfile | null {
-    const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
-    if (!raw) return null;
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
+    return AuthRepo.getCurrentUser();
   }
 
   static setCurrentUser(user: UserProfile) {
-    localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(user));
-    void AgonIndexedDB.setMeta('currentUser', user);
-    void AgonCloudSync.pushUserProfile(user);
+    AuthRepo.setCurrentUser(user);
   }
 
   static async registerUserAsync(name: string, email: string, password: string): Promise<UserProfile> {
-    if (AgonCloudSync.isConfigured()) {
-      const authProfile = await AgonCloudSync.signUpAuth(name, email, password);
-      if (authProfile) {
-        const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-        const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-        const userWithAuth = { ...authProfile, passwordHash: password };
-        const filtered = users.filter(u => u.email.toLowerCase() !== authProfile.email.toLowerCase());
-        filtered.push(userWithAuth);
-        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(filtered));
-        void AgonIndexedDB.put('users', userWithAuth);
-        this.setCurrentUser(authProfile);
-        void this.syncAllToCloud();
-        return authProfile;
-      }
-    }
-    return this.registerUser(name, email, password);
+    return AuthRepo.registerAsync(name, email, password, () => {
+      void this.syncAllToCloud();
+    });
   }
 
   static registerUser(name: string, email: string, passwordHash: string): UserProfile {
-    const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-    const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-
-    const existing = users.find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (existing) {
-      throw new Error('Já existe uma conta cadastrada com este e-mail.');
-    }
-
-    const { week, year } = getISOWeekNumber(new Date());
-    const newUser: UserProfile = {
-      id: 'usr_' + Date.now(),
-      email: email.toLowerCase(),
-      name,
-      currentStreakDays: 0,
-      highestStreakDays: 0,
-      missesThisWeek: 0,
-      currentWeekNumber: week,
-      currentYear: year,
-      createdAt: new Date().toISOString()
-    };
-
-    const userWithAuth = { ...newUser, passwordHash };
-    users.push(userWithAuth);
-    localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-    void AgonIndexedDB.put('users', userWithAuth);
-    void AgonCloudSync.pushUserProfile(newUser, passwordHash);
-    this.setCurrentUser(newUser);
-    return newUser;
+    return AuthRepo.registerLocal(name, email, passwordHash);
   }
 
   static async loginUserAsync(email: string, passwordHash: string): Promise<UserProfile> {
-    // 1. Tenta autenticar direto pelo Supabase Auth (Authentication -> Users)
-    if (AgonCloudSync.isConfigured()) {
-      try {
-        const authProfile = await AgonCloudSync.signInAuth(email, passwordHash);
-        if (authProfile) {
-          const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-          const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-          const filtered = users.filter(u => u.email.toLowerCase() !== authProfile.email.toLowerCase());
-          const userWithAuth = { ...authProfile, passwordHash };
-          filtered.push(userWithAuth);
-          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(filtered));
-          void AgonIndexedDB.put('users', userWithAuth);
-          this.setCurrentUser(authProfile);
-          this.isHydrated = false;
-          await this.hydrateFromDatabase();
-          return authProfile;
-        }
-      } catch (err) {
-        // Se for erro explícito de senha ou confirmação de e-mail, propaga
-        if (err instanceof Error && (
-          err.message.includes('incorretos') ||
-          err.message.includes('Confirme seu e-mail')
-        )) {
-          throw err;
-        }
-      }
-    }
-
-    // 2. Fallback local (modo offline ou conta criada antes do Supabase)
-    const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-    const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-
-    const found = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash);
-    if (found) {
-      const { passwordHash: _, ...profile } = found;
-      this.setCurrentUser(profile);
-      return profile;
-    }
-
-    // 3. Fallback na tabela profiles caso exista lá sem Supabase Auth
-    if (AgonCloudSync.isConfigured()) {
-      const remoteProfile = await AgonCloudSync.fetchUserProfileByEmail(email, passwordHash);
-      if (remoteProfile) {
-        const userWithAuth = { ...remoteProfile, passwordHash };
-        users.push(userWithAuth);
-        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-        void AgonIndexedDB.put('users', userWithAuth);
-        this.setCurrentUser(remoteProfile);
-        this.isHydrated = false;
-        await this.hydrateFromDatabase();
-        return remoteProfile;
-      }
-    }
-
-    throw new Error('Conta não encontrada. Se for seu primeiro acesso aqui, clique em "Criar conta".');
+    return AuthRepo.loginAsync(email, passwordHash, async () => {
+      this.isHydrated = false;
+      await this.hydrateFromDatabase();
+    });
   }
 
   static loginUser(email: string, passwordHash: string): UserProfile {
-    const usersRaw = localStorage.getItem(STORAGE_KEYS.USERS);
-    const users: Array<UserProfile & { passwordHash: string }> = usersRaw ? JSON.parse(usersRaw) : [];
-
-    const found = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === passwordHash);
-    if (!found) {
-      throw new Error('E-mail ou senha incorretos.');
-    }
-
-    const { passwordHash: _, ...profile } = found;
-    this.setCurrentUser(profile);
-    return profile;
+    return AuthRepo.loginLocal(email, passwordHash);
   }
 
   static logoutUser() {
-    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
-    void AgonIndexedDB.setMeta('currentUser', null);
-    void AgonCloudSync.signOutAuth();
+    AuthRepo.logout();
   }
 
   static async deleteCurrentAccountAsync(): Promise<boolean> {
