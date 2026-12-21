@@ -10,7 +10,6 @@ import type {
 } from '../types';
 import { 
   PRELOADED_EXERCISES, 
-  PRELOADED_CARDIOS, 
   PRELOADED_ROUTINE_TEMPLATES 
 } from '../data/exerciseCatalog';
 import { AgonIndexedDB } from './indexedDb';
@@ -46,6 +45,7 @@ import {
   SyncQueueRepo,
   type PendingSyncOperation
 } from '../infra/syncQueueRepo';
+import { RoutinesRepo } from '../infra/routinesRepo';
 
 export { formatDateKey, formatRelativeDate, getISOWeekNumber, getStartOfWeek };
 export type { PendingSyncOperation, StreakStatus, VolumeMetrics };
@@ -502,125 +502,46 @@ export class AgonStorageService {
   }
 
   // --- ROTINAS ---
+  // --- ROTINAS & CATÁLOGO (delegado ao RoutinesRepo) ---
   static getRoutines(): Routine[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.ROUTINES);
-    if (!raw) {
-      this.initializeDefaults();
-      return PRELOADED_ROUTINE_TEMPLATES;
-    }
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return PRELOADED_ROUTINE_TEMPLATES;
-    }
+    return RoutinesRepo.getRoutines();
   }
 
   static saveRoutine(routine: Routine): Routine[] {
-    const routines = this.getRoutines();
-    const index = routines.findIndex(r => r.id === routine.id);
-    if (index >= 0) {
-      routines[index] = routine;
-    } else {
-      routines.push(routine);
-    }
-    localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
-    void AgonIndexedDB.putAll('routines', routines);
-
-    const user = this.getCurrentUser();
-    if (user) {
-      this.dispatchOrQueue(
-        { key: `routine:${routine.id}`, kind: 'routine', userId: user.id, routine },
-        () => AgonCloudSync.pushRoutine(user.id, routine)
-      );
-    }
-    return routines;
+    return RoutinesRepo.saveRoutine(routine, this.getCurrentUser()?.id);
   }
 
   static setActiveRoutine(routineId: string) {
-    const routines = this.getRoutines().map(r => ({
-      ...r,
-      isActive: r.id === routineId
-    }));
-    localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
-    void AgonIndexedDB.putAll('routines', routines);
-
-    const user = this.getCurrentUser();
-    if (user) {
-      for (const r of routines) {
-        void AgonCloudSync.pushRoutine(user.id, r);
-      }
-    }
+    RoutinesRepo.setActiveRoutine(routineId, this.getCurrentUser()?.id);
   }
 
   static getActiveRoutine(): Routine | undefined {
-    const routines = this.getRoutines();
-    return routines.find(r => r.isActive) || routines[0];
+    return RoutinesRepo.getActiveRoutine();
   }
 
   static deleteRoutine(routineId: string): Routine[] {
-    const routines = this.getRoutines().filter(r => r.id !== routineId);
-    if (routines.length > 0 && !routines.some(r => r.isActive)) {
-      routines[0].isActive = true;
-    }
-    localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines));
-    void AgonIndexedDB.putAll('routines', routines);
-    this.dispatchOrQueue(
-      { key: `delete_routine:${routineId}`, kind: 'delete_routine', routineId },
-      () => AgonCloudSync.deleteRoutineRemote(routineId)
-    );
-    return routines;
+    return RoutinesRepo.deleteRoutine(routineId);
   }
 
   // --- EXERCÍCIOS E CARDIOS ---
   static getCustomExercises(): ExerciseDefinition[] {
-    const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_EXERCISES);
-    return customRaw ? JSON.parse(customRaw) : [];
+    return RoutinesRepo.getCustomExercises();
   }
 
   static getAllExercises(): ExerciseDefinition[] {
-    return [...PRELOADED_EXERCISES, ...this.getCustomExercises()];
+    return RoutinesRepo.getAllExercises();
   }
 
   static addCustomExercise(exercise: Omit<ExerciseDefinition, 'id' | 'isCustom'>): ExerciseDefinition {
-    const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_EXERCISES);
-    const custom: ExerciseDefinition[] = customRaw ? JSON.parse(customRaw) : [];
-    const newEx: ExerciseDefinition = {
-      ...exercise,
-      id: 'custom_ex_' + Date.now(),
-      isCustom: true
-    };
-    custom.push(newEx);
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(custom));
-    void AgonIndexedDB.put('custom_exercises', newEx);
-
-    const user = this.getCurrentUser();
-    if (user) {
-      this.dispatchOrQueue(
-        { key: `custom_exercise:${newEx.id}`, kind: 'custom_exercise', userId: user.id, exercise: newEx },
-        () => AgonCloudSync.pushCustomExercise(user.id, newEx)
-      );
-    }
-    return newEx;
+    return RoutinesRepo.addCustomExercise(exercise, this.getCurrentUser()?.id);
   }
 
   static getAllCardios(): CardioDefinition[] {
-    const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_CARDIOS);
-    const custom: CardioDefinition[] = customRaw ? JSON.parse(customRaw) : [];
-    return [...PRELOADED_CARDIOS, ...custom];
+    return RoutinesRepo.getAllCardios();
   }
 
   static addCustomCardio(cardio: Omit<CardioDefinition, 'id' | 'isCustom'>): CardioDefinition {
-    const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_CARDIOS);
-    const custom: CardioDefinition[] = customRaw ? JSON.parse(customRaw) : [];
-    const newCardio: CardioDefinition = {
-      ...cardio,
-      id: 'custom_cardio_' + Date.now(),
-      isCustom: true
-    };
-    custom.push(newCardio);
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_CARDIOS, JSON.stringify(custom));
-    void AgonIndexedDB.put('custom_cardios', newCardio);
-    return newCardio;
+    return RoutinesRepo.addCustomCardio(cardio);
   }
 
   // --- SESSÕES DE TREINO, MEMÓRIA DE CARGAS & HISTÓRICO ---
