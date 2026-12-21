@@ -55,11 +55,12 @@ src/
 
 ## 4. Incremental Migration Plan (Strangler Pattern)
 
-No big-bang rewrites. Each step ships as an independent, ~150–400 line PR passing `oxlint`, `vitest`, and `tsc -b && vite build`:
+No big-bang rewrites. Each step shipped as an independent, ~150–350 line PR passing `oxlint`, `vitest`, and `tsc -b && vite build`:
 
-1. **Done (PR #27):** Extract pure `dateUtils.ts`, `streakEngine.ts`, `analyticsEngine.ts`; split `SettingsPage` subviews; publish `docs/SYSTEM_DESIGN.md`.
-2. **Next:** Decompose remaining responsibilities in `storage.ts` into focused repositories (`syncQueueRepo`, `routinesRepo`, `sessionsRepo`, `authRepo`) behind the existing `AgonStorageService` facade.
-3. **Then:** Extract ViewModel hooks for complex screens (`useActiveWorkout`, `useProgressExport`) and gradually move slices into `src/features/`.
+1. **Done (PR #27):** Extract pure domain engines (`dateUtils.ts`, `streakEngine.ts`, `analyticsEngine.ts`), split `SettingsPage` subviews, and publish `docs/SYSTEM_DESIGN.md`.
+2. **Done (PRs #30–#34):** Decompose `storage.ts` (~1,398 → ~470 lines) into dedicated infrastructure repositories (`src/infra/syncQueueRepo.ts`, `routinesRepo.ts`, `sessionsRepo.ts`, `preferencesRepo.ts`, `authRepo.ts`) and `src/services/importExportService.ts` behind the `AgonStorageService` facade.
+3. **Done (PR #35):** Introduce MVVM ViewModel hook layer (`src/hooks/useProgressViewModel.ts`), decoupling `ProgressTab.tsx` from direct `AgonStorageService` calls.
+4. **Next optional polish:** Extract ViewModel hooks for `ActiveWorkoutView` / `RoutinesTab` and add Vite route-level `React.lazy` code-splitting.
 
 ## 5. Consequences
 
