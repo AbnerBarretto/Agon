@@ -46,6 +46,7 @@ import {
   type PendingSyncOperation
 } from '../infra/syncQueueRepo';
 import { RoutinesRepo } from '../infra/routinesRepo';
+import { SessionsRepo } from '../infra/sessionsRepo';
 
 export { formatDateKey, formatRelativeDate, getISOWeekNumber, getStartOfWeek };
 export type { PendingSyncOperation, StreakStatus, VolumeMetrics };
@@ -544,72 +545,28 @@ export class AgonStorageService {
     return RoutinesRepo.addCustomCardio(cardio);
   }
 
-  // --- SESSÕES DE TREINO, MEMÓRIA DE CARGAS & HISTÓRICO ---
+  // --- SESSÕES DE TREINO, MEMÓRIA DE CARGAS & HISTÓRICO (delegado ao SessionsRepo) ---
   static getWorkoutSessions(): WorkoutSession[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.WORKOUT_SESSIONS);
-    if (!raw) return [];
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return [];
-    }
+    return SessionsRepo.getSessions();
   }
 
-  // Busca a última performance real de um exercício (Memória Automática de Carga)
   static getLastExercisePerformance(exerciseId: string): {
     date: string;
     sets: WorkoutSetRecord[];
     bestWeightKg: number;
     bestReps: number;
   } | null {
-    const sessions = this.getWorkoutSessions();
-    for (const session of sessions) {
-      const foundEx = session.exercises.find(e => e.exerciseId === exerciseId);
-      if (foundEx && foundEx.sets.length > 0) {
-        const completedSets = foundEx.sets.filter(s => s.completed);
-        const setsToUse = completedSets.length > 0 ? completedSets : foundEx.sets;
-        let bestWeightKg = 0;
-        let bestReps = 0;
-        for (const s of setsToUse) {
-          if (s.weightKg > bestWeightKg || (s.weightKg === bestWeightKg && s.reps > bestReps)) {
-            bestWeightKg = s.weightKg;
-            bestReps = s.reps;
-          }
-        }
-        return {
-          date: session.date,
-          sets: setsToUse,
-          bestWeightKg,
-          bestReps
-        };
-      }
-    }
-    return null;
+    return SessionsRepo.getLastExercisePerformance(exerciseId);
   }
 
-  // Busca a última sessão realizada de um dia específico da rotina
   static getLastDaySession(routineDayId: string, dayName?: string): WorkoutSession | null {
-    const sessions = this.getWorkoutSessions();
-    return sessions.find(s =>
-      s.routineDayId === routineDayId ||
-      (dayName && s.dayName.toLowerCase() === dayName.toLowerCase())
-    ) || null;
+    return SessionsRepo.getLastDaySession(routineDayId, dayName);
   }
 
   static saveWorkoutSession(session: WorkoutSession): WorkoutSession {
-    const sessions = this.getWorkoutSessions();
-    sessions.unshift(session); // mais recente primeiro
-    localStorage.setItem(STORAGE_KEYS.WORKOUT_SESSIONS, JSON.stringify(sessions));
-    void AgonIndexedDB.put('sessions', session);
-    this.dispatchOrQueue(
-      { key: `session:${session.id}`, kind: 'session', session },
-      () => AgonCloudSync.pushWorkoutSession(session)
-    );
-
-    // Atualizar Streak do usuário
+    SessionsRepo.prependSession(session);
     this.updateStreakAfterWorkout(session.date);
 
-    // Se registrou peso corporal, salvar no histórico de pesagem
     if (session.userBodyweightKg && session.userBodyweightKg > 0) {
       this.logBodyweight(session.userBodyweightKg, session.date);
     }
@@ -628,34 +585,13 @@ export class AgonStorageService {
     return computeStreakStatus(this.getCurrentUser(), this.getWorkoutSessions(), lang);
   }
 
-  // --- PESAGEM CORPORAL (Bodyweight) ---
+  // --- PESAGEM CORPORAL (delegado ao SessionsRepo) ---
   static logBodyweight(weightKg: number, dateKey: string = formatDateKey()) {
-    const raw = localStorage.getItem(STORAGE_KEYS.BODYWEIGHT_LOGS);
-    const logs: { date: string; weightKg: number }[] = raw ? JSON.parse(raw) : [];
-
-    const existingIdx = logs.findIndex(l => l.date === dateKey);
-    if (existingIdx >= 0) {
-      logs[existingIdx].weightKg = weightKg;
-    } else {
-      logs.push({ date: dateKey, weightKg });
-    }
-
-    logs.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    localStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOGS, JSON.stringify(logs));
-    void AgonIndexedDB.put('bodyweight', { date: dateKey, weightKg });
-
-    const user = this.getCurrentUser();
-    if (user) {
-      this.dispatchOrQueue(
-        { key: `bodyweight:${user.id}:${dateKey}`, kind: 'bodyweight', userId: user.id, date: dateKey, weightKg },
-        () => AgonCloudSync.pushBodyweight(user.id, dateKey, weightKg)
-      );
-    }
+    SessionsRepo.logBodyweight(weightKg, dateKey, this.getCurrentUser()?.id);
   }
 
   static getBodyweightLogs(): { date: string; weightKg: number }[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.BODYWEIGHT_LOGS);
-    return raw ? JSON.parse(raw) : [];
+    return SessionsRepo.getBodyweightLogs();
   }
 
   // --- CÁLCULO REAL DE TONELAGEM & MAPA MUSCULAR (delegado ao analyticsEngine.ts) ---
