@@ -1,0 +1,105 @@
+import { describe, it, expect } from 'vitest';
+import {
+  formatWorkoutTimer,
+  renumberSets,
+  calculateWarmupWeight,
+  calculateWorkoutVolume,
+  cleanRoutineDayTitle,
+  buildInitialExerciseLogs,
+  buildInitialCardioLogs,
+} from '../workoutEngine';
+import type { ExerciseDefinition, RoutineDay, WorkoutExerciseLog } from '../../types';
+
+describe('workoutEngine', () => {
+  it('formats timers as MM:SS under 1 hour and HH:MM:SS at or above 1 hour', () => {
+    expect(formatWorkoutTimer(0)).toBe('00:00');
+    expect(formatWorkoutTimer(65)).toBe('01:05');
+    expect(formatWorkoutTimer(3661)).toBe('01:01:01');
+    expect(formatWorkoutTimer(-10)).toBe('00:00');
+  });
+
+  it('renumbers working sets sequentially while keeping warmup sets at 0', () => {
+    const sets: WorkoutExerciseLog['sets'] = [
+      { setNumber: 1, reps: 12, weightKg: 20, completed: false, isWarmup: true },
+      { setNumber: 9, reps: 10, weightKg: 60, completed: false, isWarmup: false },
+      { setNumber: 5, reps: 8, weightKg: 60, completed: false, isWarmup: true },
+      { setNumber: 3, reps: 8, weightKg: 65, completed: true, isWarmup: false },
+    ];
+    const result = renumberSets(sets);
+    expect(result.map((s) => s.setNumber)).toEqual([0, 1, 0, 2]);
+  });
+
+  it('calculates warmup weight as ~50% rounded to nearest 2 kg with fallback', () => {
+    expect(calculateWarmupWeight(undefined)).toBe(10);
+    expect(calculateWarmupWeight(0)).toBe(10);
+    expect(calculateWarmupWeight(2)).toBe(2);
+    expect(calculateWarmupWeight(60)).toBe(30);
+    expect(calculateWarmupWeight(55)).toBe(28);
+  });
+
+  it('calculates total volume only from completed sets', () => {
+    const exercises: WorkoutExerciseLog[] = [
+      {
+        exerciseId: 'bench',
+        exerciseName: 'Bench Press',
+        primaryMuscles: ['chest'],
+        sets: [
+          { setNumber: 1, reps: 10, weightKg: 80, completed: true },
+          { setNumber: 2, reps: 8, weightKg: 80, completed: false },
+        ],
+      },
+      {
+        exerciseId: 'row',
+        exerciseName: 'Row',
+        primaryMuscles: ['lats'],
+        sets: [{ setNumber: 1, reps: 12, weightKg: 50, completed: true }],
+      },
+    ];
+    expect(calculateWorkoutVolume(exercises)).toBe(1400);
+  });
+
+  it('cleans legacy Portuguese Treino prefixes from day titles', () => {
+    expect(cleanRoutineDayTitle('Treino A - Push')).toBe('Push');
+    expect(cleanRoutineDayTitle('Treino B2: Pull')).toBe('Pull');
+    expect(cleanRoutineDayTitle('Legs')).toBe('Legs');
+  });
+
+  it('hydrates initial exercise and cardio logs using last performance when available', () => {
+    const routineDay: RoutineDay = {
+      id: 'day-1',
+      name: 'Treino A - Push',
+      exercises: [
+        { exerciseId: 'bench', targetSets: 2, targetReps: 10, targetWeightKg: 40, restSeconds: 90 },
+      ],
+      cardios: [{ cardioId: 'run', name: 'Treadmill', durationMinutes: 20, intensity: 'moderado' }],
+    };
+    const catalog: ExerciseDefinition[] = [
+      {
+        id: 'bench',
+        name: 'Bench Press',
+        primaryMuscles: ['chest'],
+        category: 'peito',
+        defaultSets: 3,
+        defaultReps: 10,
+      },
+    ];
+
+    const logs = buildInitialExerciseLogs(routineDay, catalog, () => ({
+      date: '2026-12-19',
+      bestWeightKg: 80,
+      bestReps: 8,
+      sets: [{ reps: 8, weightKg: 80 }],
+    }));
+
+    expect(logs).toHaveLength(1);
+    expect(logs[0].exerciseName).toBe('Bench Press');
+    expect(logs[0].sets).toHaveLength(2);
+    expect(logs[0].sets[0]).toMatchObject({ setNumber: 1, reps: 8, weightKg: 80, completed: false });
+    expect(logs[0].sets[1]).toMatchObject({ setNumber: 2, reps: 8, weightKg: 80, completed: false });
+
+    const cardios = buildInitialCardioLogs(routineDay);
+    expect(cardios).toEqual([
+      { cardioId: 'run', name: 'Treadmill', durationMinutes: 20, intensity: 'moderado', completed: false },
+    ]);
+  });
+});
