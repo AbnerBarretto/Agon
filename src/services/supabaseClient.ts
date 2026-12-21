@@ -207,7 +207,7 @@ export class AgonCloudSync {
     }
   }
 
-  static async pushUserProfile(user: UserProfile, passwordHash?: string): Promise<boolean> {
+  static async pushUserProfile(user: UserProfile): Promise<boolean> {
     const supabase = getSupabaseClient();
     if (!supabase) return false;
     try {
@@ -223,21 +223,9 @@ export class AgonCloudSync {
         last_workout_date: user.lastWorkoutDate || null,
         updated_at: new Date().toISOString()
       };
-      if (passwordHash) {
-        payload.password_hash = passwordHash;
-      }
       const { error } = await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
       if (error) {
         console.error('[Agon Cloud] Erro ao salvar perfil no Supabase:', error.message);
-        if (error.message.includes('password_hash')) {
-          delete payload.password_hash;
-          const retry = await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
-          if (retry.error) {
-            console.error('[Agon Cloud] Erro no retry ao salvar perfil:', retry.error.message);
-            return false;
-          }
-          return true;
-        }
         return false;
       }
       return true;
