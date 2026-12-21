@@ -21,6 +21,15 @@ import {
   exportSessionsToHevyCsv,
   parseCsvWorkoutSessions
 } from '../utils/workoutCsv';
+import { ptExercises } from '../i18n/locales/pt-BR/exercises';
+import { enExercises } from '../i18n/locales/en-US/exercises';
+import { esExercises } from '../i18n/locales/es-ES/exercises';
+
+const EXERCISE_NAME_MAPS: Record<'pt-BR' | 'en-US' | 'es-ES', Record<string, string>> = {
+  'pt-BR': ptExercises,
+  'en-US': enExercises,
+  'es-ES': esExercises
+};
 
 const STORAGE_KEYS = {
   CURRENT_USER: 'agon_current_user',
@@ -43,7 +52,7 @@ export type PendingSyncOperation =
   | { key: string; kind: 'custom_exercise'; userId: string; exercise: ExerciseDefinition };
 
 export type ThemeMode = 'light' | 'dark';
-export type SupportedLanguage = 'pt-BR' | 'en-US';
+export type SupportedLanguage = 'pt-BR' | 'en-US' | 'es-ES';
 
 // Helper para calcular o número da semana ISO (Segunda a Domingo)
 export function getISOWeekNumber(d: Date): { week: number; year: number } {
@@ -76,17 +85,18 @@ export function formatDateKey(d: Date = new Date()): string {
 // Formatar data relativa legível (ex: "Hoje", "Ontem", "24/10")
 export function formatRelativeDate(dateStr?: string, lang: SupportedLanguage = 'pt-BR'): string {
   const isEn = lang === 'en-US';
-  if (!dateStr) return isEn ? 'Not logged yet' : 'Ainda não realizado';
+  const isEs = lang === 'es-ES';
+  if (!dateStr) return isEn ? 'Not logged yet' : isEs ? 'Aún no registrado' : 'Ainda não realizado';
   const todayKey = formatDateKey(new Date());
-  if (dateStr === todayKey) return isEn ? 'Trained today' : 'Treinado hoje';
+  if (dateStr === todayKey) return isEn ? 'Trained today' : isEs ? 'Entrenado hoy' : 'Treinado hoje';
 
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  if (dateStr === formatDateKey(yesterday)) return isEn ? 'Trained yesterday' : 'Treinado ontem';
+  if (dateStr === formatDateKey(yesterday)) return isEn ? 'Trained yesterday' : isEs ? 'Entrenado ayer' : 'Treinado ontem';
 
   const parts = dateStr.split('-');
   if (parts.length === 3) {
-    return isEn ? `Last: ${parts[1]}/${parts[2]}` : `Último: ${parts[2]}/${parts[1]}`;
+    return isEn ? `Last: ${parts[1]}/${parts[2]}` : isEs ? `Último: ${parts[2]}/${parts[1]}` : `Último: ${parts[2]}/${parts[1]}`;
   }
   return dateStr;
 }
@@ -129,14 +139,16 @@ export class AgonStorageService {
     }
   }
 
-  // --- IDIOMA (PT-BR / EN-US) ---
+  // --- IDIOMA (PT-BR / EN-US / ES-ES) ---
   static getLanguage(): SupportedLanguage {
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem(STORAGE_KEYS.LANGUAGE);
-      if (saved === 'pt-BR' || saved === 'en-US') return saved;
+      if (saved === 'pt-BR' || saved === 'en-US' || saved === 'es-ES') return saved;
     }
-    if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('en')) {
-      return 'en-US';
+    if (typeof navigator !== 'undefined') {
+      const navLang = navigator.language?.toLowerCase() || '';
+      if (navLang.startsWith('en')) return 'en-US';
+      if (navLang.startsWith('es')) return 'es-ES';
     }
     return 'pt-BR';
   }
@@ -817,7 +829,9 @@ export class AgonStorageService {
     const dayNames =
       lang === 'en-US'
         ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-        : ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+        : lang === 'es-ES'
+          ? ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+          : ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     let daysTrainedCount = 0;
     const todayKey = formatDateKey(now);
 
@@ -1169,7 +1183,11 @@ export class AgonStorageService {
     try {
       const userId = this.getCurrentUser()?.id || 'anon';
       const allKnownExercises = this.getAllExercises();
-      const parsed = parseCsvWorkoutSessions(csvText, userId, allKnownExercises);
+      const currentLang = this.getLanguage();
+      const nameMap = EXERCISE_NAME_MAPS[currentLang] || ptExercises;
+      const parsed = parseCsvWorkoutSessions(csvText, userId, allKnownExercises, (id, fallback) =>
+        nameMap[id] || fallback
+      );
       if (parsed.format === 'unknown') {
         return { ok: false, importedCount: 0, format: parsed.format };
       }

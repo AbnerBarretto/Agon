@@ -2,13 +2,15 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { AgonStorageService, formatRelativeDate } from '../services/storage';
 import { ptBR, type TranslationSchema } from './locales/pt-BR';
 import { enUS } from './locales/en-US';
+import { esES } from './locales/es-ES';
 import type { SupportedLanguage, TranslationParams } from './types';
 
 export type { SupportedLanguage, TranslationParams } from './types';
 
 const LOCALES: Record<SupportedLanguage, TranslationSchema> = {
   'pt-BR': ptBR,
-  'en-US': enUS
+  'en-US': enUS,
+  'es-ES': esES
 };
 
 type LeafKeys<T, Prefix extends string = ''> = T extends string
