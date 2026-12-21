@@ -244,28 +244,56 @@ describe('ActiveWorkoutView', () => {
       cardios: [],
     });
 
+    const multiExerciseDay: RoutineDay = {
+      ...sampleDay,
+      exercises: [
+        ...sampleDay.exercises,
+        {
+          exerciseId: 'triceps-corda',
+          targetSets: 2,
+          targetReps: 12,
+          targetWeightKg: 25,
+          restSeconds: 60,
+        },
+      ],
+    };
+
     render(
       <ActiveWorkoutView
-        routineDay={sampleDay}
+        routineDay={multiExerciseDay}
         routineName="ABC"
         onFinish={vi.fn()}
         onCancel={vi.fn()}
       />
     );
 
-    // Beat previous 60kg x 10 PR with 70kg x 10
+    // Beat previous 60kg x 10 PR on Exercise 1 Set 1 (70kg x 10) -> Set 1 gets PR badge
     const weightInputs = screen.getAllByLabelText(/Carga da série/i);
     fireEvent.change(weightInputs[0], { target: { value: '70' } });
     const checkButtons = screen.getAllByLabelText(/Marcar série .* como concluída/i);
     fireEvent.click(checkButtons[0]);
 
-    // Live golden PR badge appears on the exercise card
+    expect(document.querySelectorAll('[data-pr-row="true"]')).toHaveLength(1);
     expect(screen.getByText('Novo PR!')).toBeInTheDocument();
 
-    // Finish modal displays the Personal Records celebration card with Est. 1RM
+    // Add a 3rd set on Exercise 1 so completing Set 2 doesn't auto-collapse, then beat Set 1 on Set 2 (80kg x 10)
+    fireEvent.click(screen.getAllByRole('button', { name: /Adicionar série$/i })[0]);
+    const updatedWeightInputs = screen.getAllByLabelText(/Carga da série/i);
+    fireEvent.change(updatedWeightInputs[1], { target: { value: '80' } });
+    const updatedCheckButtons = screen.getAllByLabelText(/Marcar série .* como concluída/i);
+    fireEvent.click(updatedCheckButtons[1]);
+
+    // Exercise 1 still has ONLY ONE PR row (the highest: 80kg x 10 -> 106.7)
+    expect(document.querySelectorAll('[data-pr-row="true"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-pr-row="true"]')[0].textContent).toContain('106.7');
+
+    // Now complete Set 1 on Exercise 2 (brand-new exercise with no prior history) -> ALSO gets its own PR badge!
+    fireEvent.click(updatedCheckButtons[3]);
+    expect(document.querySelectorAll('[data-pr-row="true"]')).toHaveLength(2);
+
+    // Finish modal displays BOTH exercises in Personal Records celebration card
     fireEvent.click(screen.getByRole('button', { name: /Finalizar treino/i }));
-    expect(screen.getByText(/Recordes pessoais \(1\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/1RM est\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Recordes pessoais \(2\)/i)).toBeInTheDocument();
   });
 
   it('clears weight and reps to empty string without leaving a confusing leading zero', () => {

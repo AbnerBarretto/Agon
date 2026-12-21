@@ -20,7 +20,8 @@ import {
 import {
   computeHistoricalPRs,
   detectSessionPRs,
-  detectSetPR,
+  findBestPRSetIndex,
+  lookupHistoricalPR,
   type ExercisePRRecord,
 } from '../services/prEngine';
 import SoundService from '../utils/audio';
@@ -250,13 +251,9 @@ export function useActiveWorkoutViewModel({
       copy[exIndex] = ex;
 
       if (nextCompleted) {
-        const prCheck = detectSetPR(
-          sets[setIndex].weightKg,
-          sets[setIndex].reps,
-          sets[setIndex].isWarmup,
-          historicalPRs[ex.exerciseId]
-        );
-        if (prCheck.isPR) {
+        const baseline = lookupHistoricalPR(historicalPRs, ex.exerciseId, ex.exerciseName);
+        const bestPRIdx = findBestPRSetIndex(sets, baseline);
+        if (bestPRIdx === setIndex) {
           void triggerNativeHaptic('success');
           try {
             confetti({

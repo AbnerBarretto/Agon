@@ -9,6 +9,7 @@ import { FinishWorkoutModal, SetActionsModal } from './ActiveWorkoutModals';
 import { useI18n } from '../i18n';
 import { useActiveWorkoutViewModel } from '../hooks/useActiveWorkoutViewModel';
 import { formatWorkoutTimer } from '../services/workoutEngine';
+import { lookupHistoricalPR } from '../services/prEngine';
 
 interface ActiveWorkoutViewProps {
   routineDay: RoutineDay;
@@ -193,7 +194,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             exIdx={exIdx}
             isCollapsed={!!collapsedExercises[exIdx]}
             prevRef={previousRefs[ex.exerciseId]}
-            historicalPR={historicalPRs[ex.exerciseId]}
+            historicalPR={lookupHistoricalPR(historicalPRs, ex.exerciseId, ex.exerciseName)}
             onToggleCollapse={() => toggleExerciseCollapsed(exIdx)}
             onOpenMuscleModal={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
             onOpenSetMenu={(setIdx) => setSetMenuTarget({ exIdx, setIdx })}
