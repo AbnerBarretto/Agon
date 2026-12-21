@@ -23,13 +23,30 @@ export function processSharedImportPayload(payload: SharedImportPayload): Shared
   if (isCsv) {
     const result = AgonStorageService.importDataCSV(content);
     if (result.ok) {
+      const formatLabel = result.format === 'hevy' ? 'Hevy' : 'Agon';
+      const extras: string[] = [];
+      if (result.createdRoutineDays && result.createdRoutineDays > 0) {
+        extras.push(
+          `${result.createdRoutineDays} ${result.createdRoutineDays === 1 ? 'dia de rotina criado' : 'dias de rotina criados'}`
+        );
+      }
+      if (result.addedExercisesCount && result.addedExercisesCount > 0) {
+        extras.push(
+          `${result.addedExercisesCount} ${result.addedExercisesCount === 1 ? 'exercício adicionado' : 'exercícios adicionados'}`
+        );
+      }
+      if (result.currentStreakDays && result.currentStreakDays > 0 && result.importedCount > 0) {
+        extras.push(`Sequência: ${result.currentStreakDays} ${result.currentStreakDays === 1 ? 'dia' : 'dias'}`);
+      }
+      const suffix = extras.length > 0 ? ` • ${extras.join(' • ')}.` : '.';
+
       return {
         ok: true,
         title: result.emptyFile ? 'Planilha sem treinos' : 'Dados importados',
         message: result.emptyFile
-          ? `A planilha (${result.format === 'hevy' ? 'Hevy' : 'Agon'}) foi reconhecida, mas ainda não possui nenhum treino registrado.`
+          ? `A planilha (${formatLabel}) foi reconhecida, mas ainda não possui nenhum treino registrado.`
           : result.importedCount > 0
-            ? `${result.importedCount} ${result.importedCount === 1 ? 'sessão importada' : 'sessões importadas'} da planilha (${result.format === 'hevy' ? 'Hevy' : 'Agon'}).`
+            ? `${result.importedCount} ${result.importedCount === 1 ? 'sessão importada' : 'sessões importadas'} da planilha (${formatLabel})${suffix}`
             : 'Todas as sessões da planilha já estavam registradas no seu histórico.'
       };
     }

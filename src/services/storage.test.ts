@@ -219,6 +219,50 @@ describe('AgonStorageService', () => {
     expect(AgonStorageService.importDataJSON('{invalid')).toBe(false);
   });
 
+  it('imports Hevy CSV completely: creates routine, registers custom exercises, recalculates streak, and stays idempotent', () => {
+    AgonStorageService.registerUser('Abner', 'hevy@agon.app', '123456');
+    const csv = [
+      'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe',
+      '"Push","14 Dec 2026, 10:00","14 Dec 2026, 10:50","Strong","Custom Pec Fly",,,0,normal,50,12,,,8',
+      '"Pull","15 Dec 2026, 10:00","15 Dec 2026, 10:50",,"Single-Arm Landmine Row",,,0,normal,60,10,,,9',
+      '"Legs","16 Dec 2026, 10:00","16 Dec 2026, 10:50",,"Single-Leg Calf Press",,,0,failure,80,15,,,10',
+      '"Push","17 Dec 2026, 10:00","17 Dec 2026, 10:50",,"Custom Pec Fly",,,0,normal,55,10,,,8.5',
+      '"Pull","18 Dec 2026, 10:00","18 Dec 2026, 10:50",,"Single-Arm Landmine Row",,,0,normal,65,10,,,9'
+    ].join('\n');
+
+    const first = AgonStorageService.importDataCSV(csv);
+    expect(first.ok).toBe(true);
+    expect(first.format).toBe('hevy');
+    expect(first.importedCount).toBe(5);
+    expect(first.createdRoutineDays).toBe(3);
+    expect(first.addedExercisesCount).toBe(3);
+    expect(first.currentStreakDays).toBe(5);
+
+    // Routine reconstructed with 3 days
+    const importedRoutine = AgonStorageService.getRoutines().find((r) => r.id === 'routine_imported_hevy');
+    expect(importedRoutine).toBeDefined();
+    expect(importedRoutine!.days.map((d) => d.name).sort()).toEqual(['Legs', 'Pull', 'Push']);
+
+    // Custom exercises saved with inferred muscles
+    const calfEx = AgonStorageService.getCustomExercises().find((e) => e.name === 'Single-Leg Calf Press');
+    expect(calfEx?.primaryMuscles).toEqual(['calves']);
+    const rowEx = AgonStorageService.getCustomExercises().find((e) => e.name === 'Single-Arm Landmine Row');
+    expect(rowEx?.primaryMuscles).toEqual(['lats']);
+
+    // Streak updated on user profile
+    const user = AgonStorageService.getCurrentUser()!;
+    expect(user.currentStreakDays).toBe(5);
+    expect(user.highestStreakDays).toBe(5);
+    expect(user.lastWorkoutDate).toBe('2026-12-18');
+
+    // Re-importing the same CSV is idempotent (no duplicate sessions, days, or custom exercises)
+    const second = AgonStorageService.importDataCSV(csv);
+    expect(second.ok).toBe(true);
+    expect(second.importedCount).toBe(0);
+    expect(second.createdRoutineDays).toBe(0);
+    expect(second.addedExercisesCount).toBe(0);
+  });
+
   it('queues failed cloud writes offline, flushes them later, and deletes account cleanly', async () => {
     const user = AgonStorageService.registerUser('Abner', 'offline@agon.app', '123456');
     vi.spyOn(AgonCloudSync, 'isConfigured').mockReturnValue(true);

@@ -16,6 +16,7 @@ import {
 import { AgonIndexedDB } from './indexedDb';
 import { AgonCloudSync } from './supabaseClient';
 import {
+  buildRoutineFromSessions,
   exportSessionsToAgonCsv,
   exportSessionsToHevyCsv,
   parseCsvWorkoutSessions
@@ -644,10 +645,13 @@ export class AgonStorageService {
   }
 
   // --- EXERCÍCIOS E CARDIOS ---
-  static getAllExercises(): ExerciseDefinition[] {
+  static getCustomExercises(): ExerciseDefinition[] {
     const customRaw = localStorage.getItem(STORAGE_KEYS.CUSTOM_EXERCISES);
-    const custom: ExerciseDefinition[] = customRaw ? JSON.parse(customRaw) : [];
-    return [...PRELOADED_EXERCISES, ...custom];
+    return customRaw ? JSON.parse(customRaw) : [];
+  }
+
+  static getAllExercises(): ExerciseDefinition[] {
+    return [...PRELOADED_EXERCISES, ...this.getCustomExercises()];
   }
 
   static addCustomExercise(exercise: Omit<ExerciseDefinition, 'id' | 'isCustom'>): ExerciseDefinition {
@@ -1084,15 +1088,88 @@ export class AgonStorageService {
     return exportSessionsToHevyCsv(this.getWorkoutSessions());
   }
 
+  static recalculateStreakFromSessions(sessions: WorkoutSession[]): number {
+    const user = this.getCurrentUser();
+    if (!user) return 0;
+
+    const uniqueDates = Array.from(
+      new Set(sessions.map((s) => s.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))
+    ).sort();
+
+    if (uniqueDates.length === 0) {
+      return user.currentStreakDays || 0;
+    }
+
+    const weekCounts = new Map<string, { year: number; week: number; count: number }>();
+    for (const dateKey of uniqueDates) {
+      const dt = new Date(`${dateKey}T12:00:00`);
+      const { week, year } = getISOWeekNumber(dt);
+      const key = `${year}-W${String(week).padStart(2, '0')}`;
+      const existing = weekCounts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        weekCounts.set(key, { year, week, count: 1 });
+      }
+    }
+
+    let currentStreak = 0;
+    let highestStreak = user.highestStreakDays || 0;
+    let prevWeekKey: string | null = null;
+    let prevDateMs: number | null = null;
+
+    for (const dateKey of uniqueDates) {
+      const dt = new Date(`${dateKey}T12:00:00`);
+      const { week, year } = getISOWeekNumber(dt);
+      const weekKey = `${year}-W${String(week).padStart(2, '0')}`;
+
+      if (prevDateMs !== null && prevWeekKey !== null && weekKey !== prevWeekKey) {
+        const diffDays = Math.round((dt.getTime() - prevDateMs) / (1000 * 60 * 60 * 24));
+        const prevEntry = weekCounts.get(prevWeekKey);
+        const prevMisses = prevEntry ? Math.max(0, 7 - prevEntry.count) : 7;
+        // Break streak if previous week exceeded 2 missed days or an entire week was skipped
+        if (prevMisses > 2 || diffDays > 10) {
+          currentStreak = 0;
+        }
+      }
+
+      currentStreak += 1;
+      if (currentStreak > highestStreak) {
+        highestStreak = currentStreak;
+      }
+      prevWeekKey = weekKey;
+      prevDateMs = dt.getTime();
+    }
+
+    const lastDateKey = uniqueDates[uniqueDates.length - 1];
+    const lastDt = new Date(`${lastDateKey}T12:00:00`);
+    const { week: lastWeek, year: lastYear } = getISOWeekNumber(lastDt);
+    const lastWeekEntry = weekCounts.get(`${lastYear}-W${String(lastWeek).padStart(2, '0')}`);
+
+    user.currentStreakDays = currentStreak;
+    user.highestStreakDays = highestStreak;
+    user.lastWorkoutDate = lastDateKey;
+    user.currentWeekNumber = lastWeek;
+    user.currentYear = lastYear;
+    user.missesThisWeek = lastWeekEntry ? Math.max(0, 7 - lastWeekEntry.count) : 0;
+
+    this.setCurrentUser(user);
+    return currentStreak;
+  }
+
   static importDataCSV(csvText: string): {
     ok: boolean;
     importedCount: number;
     format: string;
     emptyFile?: boolean;
+    createdRoutineDays?: number;
+    addedExercisesCount?: number;
+    currentStreakDays?: number;
   } {
     try {
       const userId = this.getCurrentUser()?.id || 'anon';
-      const parsed = parseCsvWorkoutSessions(csvText, userId, this.getAllExercises());
+      const allKnownExercises = this.getAllExercises();
+      const parsed = parseCsvWorkoutSessions(csvText, userId, allKnownExercises);
       if (parsed.format === 'unknown') {
         return { ok: false, importedCount: 0, format: parsed.format };
       }
@@ -1100,6 +1177,21 @@ export class AgonStorageService {
         return { ok: true, importedCount: 0, format: parsed.format, emptyFile: true };
       }
 
+      // 1. Register newly discovered exercises as custom exercises (idempotent)
+      const existingCustom = this.getCustomExercises();
+      const knownIds = new Set(allKnownExercises.map((e) => e.id));
+      const knownNames = new Set(allKnownExercises.map((e) => e.name.toLowerCase()));
+      const newCustomExercises = parsed.discoveredExercises.filter(
+        (ex) => !knownIds.has(ex.id) && !knownNames.has(ex.name.toLowerCase())
+      );
+
+      if (newCustomExercises.length > 0) {
+        const mergedCustom = [...existingCustom, ...newCustomExercises];
+        localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(mergedCustom));
+        void AgonIndexedDB.putAll('custom_exercises', mergedCustom);
+      }
+
+      // 2. Deduplicate and merge workout sessions
       const existing = this.getWorkoutSessions();
       const existingSignatures = new Set(
         existing.map((s) => `${s.dayName.toLowerCase()}__${s.date}__${s.totalVolumeKg}`)
@@ -1125,7 +1217,35 @@ export class AgonStorageService {
         );
       }
 
-      return { ok: true, importedCount: newSessions.length, format: parsed.format };
+      // 3. Reconstruct/update Routine from imported sessions
+      const existingRoutines = this.getRoutines();
+      const { routine, newDaysCount } = buildRoutineFromSessions(
+        parsed.sessions,
+        parsed.format,
+        existingRoutines
+      );
+      const routineIdx = existingRoutines.findIndex((r) => r.id === routine.id);
+      const updatedRoutines =
+        routineIdx >= 0
+          ? existingRoutines.map((r, i) => (i === routineIdx ? routine : r))
+          : [routine, ...existingRoutines];
+      localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(updatedRoutines));
+      void AgonIndexedDB.putAll('routines', updatedRoutines);
+
+      // 4. Recalculate streak across chronological history
+      const currentStreak =
+        newSessions.length > 0 || (merged.length > 0 && (this.getCurrentUser()?.currentStreakDays || 0) === 0)
+          ? this.recalculateStreakFromSessions(merged)
+          : this.getCurrentUser()?.currentStreakDays || 0;
+
+      return {
+        ok: true,
+        importedCount: newSessions.length,
+        format: parsed.format,
+        createdRoutineDays: newDaysCount,
+        addedExercisesCount: newCustomExercises.length,
+        currentStreakDays: currentStreak
+      };
     } catch (e) {
       console.error('Falha ao importar planilha CSV:', e);
       return { ok: false, importedCount: 0, format: 'unknown' };

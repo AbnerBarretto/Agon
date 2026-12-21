@@ -102,12 +102,18 @@ export interface Routine {
   createdAt: string;
 }
 
+export type WorkoutSetType = 'normal' | 'warmup' | 'failure' | 'dropset';
+
 export interface WorkoutSetRecord {
   setNumber: number;
   reps: number;
   weightKg: number;
   completed: boolean;
   isWarmup?: boolean;
+  setType?: WorkoutSetType;
+  rpe?: number;
+  distanceKm?: number;
+  durationSeconds?: number;
 }
 
 export interface WorkoutExerciseLog {
@@ -115,6 +121,8 @@ export interface WorkoutExerciseLog {
   exerciseName: string;
   primaryMuscles: MuscleGroup[];
   sets: WorkoutSetRecord[];
+  notes?: string;
+  supersetId?: string;
 }
 
 export interface WorkoutCardioLog {
