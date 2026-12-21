@@ -37,6 +37,14 @@
 
 Rather than a CRUD prototype, Agon is structured around explicit architectural boundaries, pure domain engines, automated CI/CD, and multi-tier offline persistence.
 
+<p align="center">
+  <img src="docs/screenshots/today-workout.png" alt="Today & Workout Split" width="245" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/muscle-map.png" alt="Interactive 2D Muscle Map" width="245" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/progress.png" alt="Volume Analytics & Workout History" width="245" />
+</p>
+
 ---
 
 ## Key Engineering Highlights
