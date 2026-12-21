@@ -44,7 +44,7 @@ describe('App full History API (pushState + popstate) navigation', () => {
 
     // Starts on LandingPage at '/'
     expect(window.location.pathname).toBe('/');
-    expect(screen.getByText(/Treine com Foco\./i)).toBeInTheDocument();
+    expect(await screen.findByText(/Treine com Foco\./i)).toBeInTheDocument();
 
     // Open & close Landing install dialog via Browser Back
     fireEvent.click(screen.getByRole('button', { name: /Instalar App/i }));
@@ -56,7 +56,7 @@ describe('App full History API (pushState + popstate) navigation', () => {
     // Navigate to Privacy Policy ('/privacidade') and return via Browser Back
     fireEvent.click(screen.getByRole('link', { name: /Política de Privacidade/i }));
     expect(window.location.pathname).toBe('/privacidade');
-    expect(screen.getByText(/Política de Privacidade — Agon/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Política de Privacidade — Agon/i)).toBeInTheDocument();
     await triggerBack();
     expect(window.location.pathname).toBe('/');
 
@@ -77,11 +77,11 @@ describe('App full History API (pushState + popstate) navigation', () => {
     // Navigate across footer tabs: Rotinas -> Corpo
     fireEvent.click(screen.getByRole('button', { name: /Rotinas/i }));
     expect(window.location.pathname).toBe('/app/rotinas');
-    expect(screen.getByRole('heading', { name: 'Rotinas' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Rotinas' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Corpo/i }));
     expect(window.location.pathname).toBe('/app/corpo');
-    expect(screen.getByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
 
     // Browser Back unwinds Corpo -> Rotinas -> Hoje -> Landing
     await triggerBack();
@@ -113,7 +113,7 @@ describe('App full History API (pushState + popstate) navigation', () => {
     // Clicking Profile icon redirects immediately to /app/evolucao (no intermediate menu)
     fireEvent.click(screen.getByRole('button', { name: /Meu perfil/i }));
     expect(window.location.pathname).toBe('/app/evolucao');
-    expect(screen.getByRole('heading', { name: 'Evolução' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Evolução' })).toBeInTheDocument();
 
     // Topbar now shows Settings gear instead of Profile icon
     const settingsBtn = screen.getByRole('button', { name: /Configurações/i });
