@@ -2,6 +2,8 @@
 
 This document describes the core engineering decisions, module boundaries, offline-first sync architecture, navigation model, and complexity trade-offs in **Agon** (React + TypeScript + Vite + Capacitor Android + Supabase).
 
+> **Architecture Decision Record:** See [ADR-001: Feature-Based Layered Architecture](./ADR-001-architecture.md) for the formal architecture choice, dependency rules, and incremental migration plan.
+
 ## 1. High-Level Architecture
 
 ```mermaid
