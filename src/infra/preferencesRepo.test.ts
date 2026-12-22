@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PreferencesRepo } from './preferencesRepo';
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  NOTIFICATIONS_STORAGE_KEY,
+  PreferencesRepo
+} from './preferencesRepo';
 
 describe('PreferencesRepo (infra)', () => {
   beforeEach(() => {
@@ -29,5 +33,41 @@ describe('PreferencesRepo (infra)', () => {
     PreferencesRepo.setLanguage('en-US');
     expect(PreferencesRepo.getLanguage()).toBe('en-US');
     expect(document.documentElement.lang).toBe('en-US');
+  });
+
+  it('persists notification preferences and falls back safely on invalid or corrupted storage', () => {
+    expect(PreferencesRepo.getNotificationPreferences()).toEqual(DEFAULT_NOTIFICATION_PREFERENCES);
+
+    PreferencesRepo.setNotificationPreferences({
+      enabled: false,
+      reminderHour: 20,
+      reminderMinute: 30,
+      inactivityDaysThreshold: 3,
+      streakRiskAlerts: false
+    });
+    expect(PreferencesRepo.getNotificationPreferences()).toEqual({
+      enabled: false,
+      reminderHour: 20,
+      reminderMinute: 30,
+      inactivityDaysThreshold: 3,
+      streakRiskAlerts: false
+    });
+
+    // Out-of-range values fall back to defaults
+    localStorage.setItem(
+      NOTIFICATIONS_STORAGE_KEY,
+      JSON.stringify({
+        enabled: 'yes',
+        reminderHour: 99,
+        reminderMinute: -5,
+        inactivityDaysThreshold: 9,
+        streakRiskAlerts: null
+      })
+    );
+    expect(PreferencesRepo.getNotificationPreferences()).toEqual(DEFAULT_NOTIFICATION_PREFERENCES);
+
+    // Corrupted JSON falls back to defaults
+    localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, '{invalid');
+    expect(PreferencesRepo.getNotificationPreferences()).toEqual(DEFAULT_NOTIFICATION_PREFERENCES);
   });
 });
