@@ -73,6 +73,37 @@ export const enBody: typeof ptBody = {
     appearanceDesc: 'Choose between light or dark theme',
     themeLight: 'Light',
     themeDark: 'Dark',
+    notificationsTitle: 'Notifications',
+    notificationsOn: 'On',
+    notificationsOff: 'Off',
+    notificationsDesc:
+      'Get friendly nudges when you have not trained in a while or when your streak is at risk.',
+    notificationsEnabledLabel: 'Workout & streak reminders',
+    notificationsEnabledHint: 'Reminds you after missed days so you never lose momentum.',
+    notificationsTimeLabel: 'Preferred reminder time',
+    notificationsTimeHint: 'Choose what time of day you want to be nudged.',
+    notificationsDaysLabel: 'Notify after how many days off',
+    notificationsDaysOption: '{days} {unit}',
+    notificationsDaySingular: 'day',
+    notificationsDayPlural: 'days',
+    notificationsStreakRiskLabel: 'Streak-at-risk alerts',
+    notificationsStreakRiskHint:
+      'Sends a priority warning when your weekly rest buffer runs out.',
+    notificationsNextLabel: 'Next scheduled reminder',
+    notificationsNextValue: '{date} at {time}',
+    notificationsNoneScheduled: 'Turn reminders on to schedule automatic nudges.',
+    notificationsTestBtn: 'Send test notification',
+    notificationsTestSentTitle: 'Notification sent!',
+    notificationsTestSentMsg:
+      'You should see the sample alert shortly. Whenever you stay away too long, Agon will nudge you automatically.',
+    notificationsTestDeniedTitle: 'Permission blocked',
+    notificationsTestDeniedMsg:
+      'Notifications are blocked by your device or browser. Enable notifications for Agon in system settings.',
+    notificationsTestUnsupportedTitle: 'Not supported in this browser',
+    notificationsTestUnsupportedMsg:
+      'This browser does not support system notifications. You will still see in-app streak alerts when opening Agon.',
+    notificationsPermissionDeniedBanner:
+      'Notification permission is denied. Enable it in device settings to receive background reminders.',
     privacySection: 'Privacy & security',
     privacyPolicyTitle: 'Privacy Policy',
     privacyPolicyDesc: 'How your workout data is protected',

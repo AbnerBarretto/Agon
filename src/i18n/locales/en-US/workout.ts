@@ -6,6 +6,8 @@ export const enWorkout: typeof ptWorkout = {
   daySingular: 'day',
   dayPlural: 'day',
   readyForToday: "Ready for today's session",
+  streakAlertDismiss: 'Dismiss alert',
+  streakAlertAction: 'Train now',
   metrics: {
     workouts: 'Workouts',
     time: 'Time',
