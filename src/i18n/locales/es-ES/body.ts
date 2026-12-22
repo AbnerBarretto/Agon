@@ -73,6 +73,37 @@ export const esBody: typeof ptBody = {
     appearanceDesc: 'Elige entre tema claro u oscuro',
     themeLight: 'Claro',
     themeDark: 'Oscuro',
+    notificationsTitle: 'Notificaciones',
+    notificationsOn: 'Activas',
+    notificationsOff: 'Desactivadas',
+    notificationsDesc:
+      'Recibe avisos cuando lleves días sin entrenar o cuando tu racha esté a punto de terminar.',
+    notificationsEnabledLabel: 'Recordatorios de entreno y racha',
+    notificationsEnabledHint: 'Te avisa si pasas días sin entrenar para no perder el ritmo.',
+    notificationsTimeLabel: 'Hora preferida del aviso',
+    notificationsTimeHint: 'Elige la hora del día en la que prefieres recibir el recordatorio.',
+    notificationsDaysLabel: 'Avisar tras cuántos días sin entrenar',
+    notificationsDaysOption: '{days} {unit}',
+    notificationsDaySingular: 'día',
+    notificationsDayPlural: 'días',
+    notificationsStreakRiskLabel: 'Alerta de racha en riesgo',
+    notificationsStreakRiskHint:
+      'Envía un aviso prioritario cuando se agoten tus días de descanso de la semana.',
+    notificationsNextLabel: 'Próximo aviso programado',
+    notificationsNextValue: '{date} a las {time}',
+    notificationsNoneScheduled: 'Activa los recordatorios para programar avisos automáticos.',
+    notificationsTestBtn: 'Probar notificación',
+    notificationsTestSentTitle: '¡Notificación enviada!',
+    notificationsTestSentMsg:
+      'Verás el aviso de ejemplo en unos segundos. Cuando lleves días sin entrenar, Agon te avisará automáticamente.',
+    notificationsTestDeniedTitle: 'Permiso bloqueado',
+    notificationsTestDeniedMsg:
+      'Las notificaciones están bloqueadas en el dispositivo o navegador. Actívalas para Agon en los ajustes del sistema.',
+    notificationsTestUnsupportedTitle: 'No disponible en este navegador',
+    notificationsTestUnsupportedMsg:
+      'Este navegador no admite notificaciones del sistema. Seguirás viendo alertas de racha dentro de Agon.',
+    notificationsPermissionDeniedBanner:
+      'Permiso de notificaciones denegado. Actívalo en los ajustes del dispositivo para recibir avisos en segundo plano.',
     privacySection: 'Privacidad y seguridad',
     privacyPolicyTitle: 'Política de Privacidad',
     privacyPolicyDesc: 'Cómo se protegen tus datos de entrenamiento',

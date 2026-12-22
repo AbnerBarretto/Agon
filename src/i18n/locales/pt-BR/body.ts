@@ -71,6 +71,37 @@ export const ptBody = {
     appearanceDesc: 'Escolha entre tema claro ou escuro',
     themeLight: 'Claro',
     themeDark: 'Escuro',
+    notificationsTitle: 'Notificações',
+    notificationsOn: 'Ativas',
+    notificationsOff: 'Desativadas',
+    notificationsDesc:
+      'Receba avisos quando ficar tempo sem treinar ou quando sua sequência estiver prestes a acabar.',
+    notificationsEnabledLabel: 'Lembretes de treino e sequência',
+    notificationsEnabledHint: 'Avisa se você passar dias sem treinar para não perder o ritmo.',
+    notificationsTimeLabel: 'Horário preferido do aviso',
+    notificationsTimeHint: 'Escolha a hora do dia em que prefere ser lembrado.',
+    notificationsDaysLabel: 'Avisar após quantos dias sem treinar',
+    notificationsDaysOption: '{days} {unit}',
+    notificationsDaySingular: 'dia',
+    notificationsDayPlural: 'dias',
+    notificationsStreakRiskLabel: 'Alerta de sequência em risco',
+    notificationsStreakRiskHint:
+      'Envia um aviso reforçado quando seus dias de descanso da semana acabarem.',
+    notificationsNextLabel: 'Próximo aviso agendado',
+    notificationsNextValue: '{date} às {time}',
+    notificationsNoneScheduled: 'Ative os lembretes para agendar avisos automáticos.',
+    notificationsTestBtn: 'Testar notificação',
+    notificationsTestSentTitle: 'Notificação enviada!',
+    notificationsTestSentMsg:
+      'Você deverá ver o aviso de exemplo em instantes. Quando ficar tempo sem treinar, o Agon avisará automaticamente.',
+    notificationsTestDeniedTitle: 'Permissão bloqueada',
+    notificationsTestDeniedMsg:
+      'As notificações estão bloqueadas no sistema ou navegador. Ative a permissão para o Agon nas configurações do aparelho.',
+    notificationsTestUnsupportedTitle: 'Aviso indisponível neste navegador',
+    notificationsTestUnsupportedMsg:
+      'Este navegador não suporta notificações do sistema. Você ainda verá alertas de sequência ao abrir o Agon.',
+    notificationsPermissionDeniedBanner:
+      'Permissão de notificação negada no sistema. Ative nas configurações do aparelho para receber avisos em segundo plano.',
     privacySection: 'Privacidade e segurança',
     privacyPolicyTitle: 'Política de Privacidade',
     privacyPolicyDesc: 'Como seus dados de treino são protegidos',

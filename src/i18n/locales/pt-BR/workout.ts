@@ -4,6 +4,8 @@ export const ptWorkout = {
   daySingular: 'dia',
   dayPlural: 'dias',
   readyForToday: 'Pronto para o treino de hoje',
+  streakAlertDismiss: 'Dispensar aviso',
+  streakAlertAction: 'Treinar agora',
   metrics: {
     workouts: 'Treinos',
     time: 'Tempo',

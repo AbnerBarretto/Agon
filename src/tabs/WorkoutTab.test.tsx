@@ -40,4 +40,37 @@ describe('WorkoutTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(screen.getByRole('button', { name: /Finalizar treino/i })).toBeInTheDocument();
   });
+
+  it('displays the in-app streak alert banner when inactive and supports CTA + dismiss', () => {
+    const user = AgonStorageService.registerUser('Abner', 'abner@agon.app', '123456');
+    const threeDaysAgo = new Date();
+    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+    const oldDateKey = `${threeDaysAgo.getFullYear()}-${String(threeDaysAgo.getMonth() + 1).padStart(2, '0')}-${String(threeDaysAgo.getDate()).padStart(2, '0')}`;
+    const inactiveUser = {
+      ...user,
+      currentStreakDays: 5,
+      lastWorkoutDate: oldDateKey
+    };
+    AgonStorageService.setCurrentUser(inactiveUser);
+
+    render(
+      <WorkoutTab
+        currentUser={inactiveUser}
+        onWorkoutCompleted={vi.fn()}
+        onNavigateToRoutines={vi.fn()}
+      />
+    );
+
+    const statusBanner = screen.getByRole('status');
+    expect(statusBanner).toBeInTheDocument();
+
+    // CTA opens start confirmation modal
+    fireEvent.click(screen.getByRole('button', { name: 'Treinar agora' }));
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    // Dismiss button hides banner
+    fireEvent.click(screen.getByRole('button', { name: 'Dispensar aviso' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
 });
