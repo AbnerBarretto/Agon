@@ -244,4 +244,33 @@ describe('nativeBridge Capacitor plugins & PWA helpers', () => {
     await cancelStreakReminders();
     expect(mockNotifCancel).toHaveBeenCalled();
   });
+
+  it('handles Web Notification API permissions and test notifications on web/PWA', async () => {
+    mockIsNativePlatform.mockReturnValue(false);
+    const originalNotification = window.Notification;
+
+    const notifCtor = vi.fn();
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    Object.defineProperty(window, 'Notification', {
+      value: Object.assign(notifCtor, { permission: 'default', requestPermission }),
+      configurable: true
+    });
+
+    expect(await checkNotificationPermission()).toBe('prompt');
+    expect(await requestNotificationPermission()).toBe('granted');
+    expect(await sendTestNotification('Web title', 'Web body')).toBe('sent');
+    expect(notifCtor).toHaveBeenCalledTimes(1);
+
+    Object.defineProperty(window, 'Notification', {
+      value: Object.assign(vi.fn(), { permission: 'denied', requestPermission: vi.fn().mockResolvedValue('denied') }),
+      configurable: true
+    });
+    expect(await checkNotificationPermission()).toBe('denied');
+    expect(await sendTestNotification('Web title', 'Web body')).toBe('denied');
+
+    Object.defineProperty(window, 'Notification', {
+      value: originalNotification,
+      configurable: true
+    });
+  });
 });
