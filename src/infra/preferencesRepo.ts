@@ -3,8 +3,25 @@ import { AgonIndexedDB } from '../services/indexedDb';
 
 export type ThemeMode = 'light' | 'dark';
 
+export interface NotificationPreferences {
+  enabled: boolean;
+  reminderHour: number;
+  reminderMinute: number;
+  inactivityDaysThreshold: 1 | 2 | 3;
+  streakRiskAlerts: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  enabled: true,
+  reminderHour: 18,
+  reminderMinute: 0,
+  inactivityDaysThreshold: 2,
+  streakRiskAlerts: true
+};
+
 export const THEME_STORAGE_KEY = 'agon_theme_mode';
 export const LANGUAGE_STORAGE_KEY = 'agon_language';
+export const NOTIFICATIONS_STORAGE_KEY = 'agon_notification_prefs';
 
 /**
  * Infrastructure repository for UI preferences (theme + language) and DOM metadata sync.
@@ -70,5 +87,54 @@ export const PreferencesRepo = {
   syncDocumentLanguage(lang: SupportedLanguage): void {
     if (typeof document === 'undefined') return;
     document.documentElement.lang = lang;
+  },
+
+  getNotificationPreferences(): NotificationPreferences {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as Partial<NotificationPreferences>;
+          const hour =
+            typeof parsed.reminderHour === 'number' && parsed.reminderHour >= 0 && parsed.reminderHour <= 23
+              ? Math.floor(parsed.reminderHour)
+              : DEFAULT_NOTIFICATION_PREFERENCES.reminderHour;
+          const minute =
+            typeof parsed.reminderMinute === 'number' && parsed.reminderMinute >= 0 && parsed.reminderMinute <= 59
+              ? Math.floor(parsed.reminderMinute)
+              : DEFAULT_NOTIFICATION_PREFERENCES.reminderMinute;
+          const threshold =
+            parsed.inactivityDaysThreshold === 1 ||
+            parsed.inactivityDaysThreshold === 2 ||
+            parsed.inactivityDaysThreshold === 3
+              ? parsed.inactivityDaysThreshold
+              : DEFAULT_NOTIFICATION_PREFERENCES.inactivityDaysThreshold;
+
+          return {
+            enabled:
+              typeof parsed.enabled === 'boolean'
+                ? parsed.enabled
+                : DEFAULT_NOTIFICATION_PREFERENCES.enabled,
+            reminderHour: hour,
+            reminderMinute: minute,
+            inactivityDaysThreshold: threshold,
+            streakRiskAlerts:
+              typeof parsed.streakRiskAlerts === 'boolean'
+                ? parsed.streakRiskAlerts
+                : DEFAULT_NOTIFICATION_PREFERENCES.streakRiskAlerts
+          };
+        } catch {
+          return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+        }
+      }
+    }
+    return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+  },
+
+  setNotificationPreferences(prefs: NotificationPreferences): void {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(prefs));
+    }
+    void AgonIndexedDB.setMeta('notificationPrefs', prefs);
   }
 };
