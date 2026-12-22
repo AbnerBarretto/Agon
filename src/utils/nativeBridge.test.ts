@@ -64,7 +64,12 @@ import {
   hideNativeSplash,
   triggerNativeHaptic,
   scheduleRestEndNotification,
-  cancelRestEndNotification
+  cancelRestEndNotification,
+  checkNotificationPermission,
+  requestNotificationPermission,
+  scheduleStreakReminders,
+  cancelStreakReminders,
+  sendTestNotification
 } from './nativeBridge';
 
 describe('registerAndroidBackHandler (Capacitor Android Back Button)', () => {
@@ -207,5 +212,65 @@ describe('nativeBridge Capacitor plugins & PWA helpers', () => {
 
     await cancelRestEndNotification();
     expect(mockNotifCancel).toHaveBeenCalled();
+  });
+
+  it('schedules, cancels, and tests streak notifications on native platform', async () => {
+    mockIsNativePlatform.mockReturnValue(true);
+
+    mockNotifCheck.mockResolvedValueOnce({ display: 'granted' });
+    expect(await checkNotificationPermission()).toBe('granted');
+
+    mockNotifCheck.mockResolvedValueOnce({ display: 'prompt' });
+    mockNotifRequest.mockResolvedValueOnce({ display: 'granted' });
+    expect(await requestNotificationPermission()).toBe('granted');
+
+    mockNotifCheck.mockResolvedValueOnce({ display: 'granted' });
+    const ok = await scheduleStreakReminders([
+      {
+        id: 4201,
+        tier: 'gentle',
+        title: 'Bora treinar?',
+        body: 'Sua sequência está ativa!',
+        scheduleAt: new Date(Date.now() + 3600_000)
+      }
+    ]);
+    expect(ok).toBe(true);
+    expect(mockNotifCancel).toHaveBeenCalled();
+    expect(mockNotifSchedule).toHaveBeenCalledTimes(1);
+
+    mockNotifCheck.mockResolvedValueOnce({ display: 'granted' });
+    expect(await sendTestNotification('Teste', 'Corpo')).toBe('sent');
+
+    await cancelStreakReminders();
+    expect(mockNotifCancel).toHaveBeenCalled();
+  });
+
+  it('handles Web Notification API permissions and test notifications on web/PWA', async () => {
+    mockIsNativePlatform.mockReturnValue(false);
+    const originalNotification = window.Notification;
+
+    const notifCtor = vi.fn();
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    Object.defineProperty(window, 'Notification', {
+      value: Object.assign(notifCtor, { permission: 'default', requestPermission }),
+      configurable: true
+    });
+
+    expect(await checkNotificationPermission()).toBe('prompt');
+    expect(await requestNotificationPermission()).toBe('granted');
+    expect(await sendTestNotification('Web title', 'Web body')).toBe('sent');
+    expect(notifCtor).toHaveBeenCalledTimes(1);
+
+    Object.defineProperty(window, 'Notification', {
+      value: Object.assign(vi.fn(), { permission: 'denied', requestPermission: vi.fn().mockResolvedValue('denied') }),
+      configurable: true
+    });
+    expect(await checkNotificationPermission()).toBe('denied');
+    expect(await sendTestNotification('Web title', 'Web body')).toBe('denied');
+
+    Object.defineProperty(window, 'Notification', {
+      value: originalNotification,
+      configurable: true
+    });
   });
 });

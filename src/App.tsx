@@ -68,7 +68,7 @@ export function App() {
 }
 
 function AppShell() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     AgonStorageService.initializeDefaults();
     return AgonStorageService.getCurrentUser();
@@ -84,7 +84,7 @@ function AppShell() {
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false
   );
-  const [, setRefreshKey] = useState<number>(0);
+  const [refreshKey, setRefreshKey] = useState<number>(0);
   const [sharedImportModal, setSharedImportModal] = useState<AgonModalState>({
     isOpen: false,
     title: '',
@@ -155,6 +155,11 @@ function AppShell() {
       triggerRefresh();
     });
   }, [triggerRefresh]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    void AgonStorageService.syncStreakNotifications({ lang });
+  }, [currentUser, lang, refreshKey]);
 
   useEffect(() => {
     const handlePayload = (payload: SharedImportPayload) => {

@@ -39,7 +39,21 @@ import {
 } from '../infra/syncQueueRepo';
 import { RoutinesRepo } from '../infra/routinesRepo';
 import { SessionsRepo } from '../infra/sessionsRepo';
-import { PreferencesRepo, type ThemeMode } from '../infra/preferencesRepo';
+import {
+  PreferencesRepo,
+  type ThemeMode,
+  type NotificationPreferences
+} from '../infra/preferencesRepo';
+import {
+  buildStreakReminderPlan,
+  computeInAppStreakAlert,
+  type InAppStreakAlert,
+  type ScheduledReminderPlan
+} from './notificationEngine';
+import {
+  cancelStreakReminders,
+  scheduleStreakReminders
+} from '../utils/nativeBridge';
 import { AuthRepo } from '../infra/authRepo';
 import type { SupportedLanguage } from '../i18n/types';
 
@@ -47,7 +61,10 @@ export { formatDateKey, formatRelativeDate, getISOWeekNumber, getStartOfWeek };
 export type {
   CsvImportSummary,
   ExerciseTranslationSummary,
+  InAppStreakAlert,
+  NotificationPreferences,
   PendingSyncOperation,
+  ScheduledReminderPlan,
   StreakStatus,
   SupportedLanguage,
   ThemeMode,
@@ -93,6 +110,53 @@ export class AgonStorageService {
 
   static applySavedLanguage() {
     PreferencesRepo.applySavedLanguage();
+  }
+
+  // --- NOTIFICAÇÕES & LEMBRETES DE SEQUÊNCIA ---
+  static getNotificationPreferences(): NotificationPreferences {
+    return PreferencesRepo.getNotificationPreferences();
+  }
+
+  static setNotificationPreferences(prefs: NotificationPreferences) {
+    PreferencesRepo.setNotificationPreferences(prefs);
+  }
+
+  static getScheduledReminderPlan(lang: SupportedLanguage = this.getLanguage()): ScheduledReminderPlan[] {
+    return buildStreakReminderPlan(
+      this.getCurrentUser(),
+      this.getWorkoutSessions(),
+      this.getNotificationPreferences(),
+      lang
+    );
+  }
+
+  static getInAppStreakAlert(lang: SupportedLanguage = this.getLanguage()): InAppStreakAlert | null {
+    return computeInAppStreakAlert(
+      this.getCurrentUser(),
+      this.getWorkoutSessions(),
+      this.getNotificationPreferences(),
+      lang
+    );
+  }
+
+  static async syncStreakNotifications(
+    options: { requestPermissionIfNeeded?: boolean; lang?: SupportedLanguage } = {}
+  ): Promise<boolean> {
+    const prefs = this.getNotificationPreferences();
+    const user = this.getCurrentUser();
+    if (!prefs.enabled || !user) {
+      await cancelStreakReminders();
+      return false;
+    }
+    const plan = buildStreakReminderPlan(
+      user,
+      this.getWorkoutSessions(),
+      prefs,
+      options.lang ?? this.getLanguage()
+    );
+    return scheduleStreakReminders(plan, {
+      requestPermissionIfNeeded: options.requestPermissionIfNeeded
+    });
   }
 
   // --- INICIALIZAÇÃO & HIDRATAÇÃO (INDEXEDDB + SUPABASE) ---
@@ -298,6 +362,7 @@ export class AgonStorageService {
 
   static logoutUser() {
     AuthRepo.logout();
+    void cancelStreakReminders();
   }
 
   static async deleteCurrentAccountAsync(): Promise<boolean> {
@@ -410,6 +475,7 @@ export class AgonStorageService {
       this.logBodyweight(session.userBodyweightKg, session.date);
     }
 
+    void this.syncStreakNotifications();
     return session;
   }
 
