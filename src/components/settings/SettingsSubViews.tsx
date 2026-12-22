@@ -1,12 +1,28 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import type { UserProfile } from '../../types';
-import type { ThemeMode } from '../../services/storage';
+import {
+  AgonStorageService,
+  type NotificationPreferences,
+  type ThemeMode
+} from '../../services/storage';
+import { buildTestNotificationContent } from '../../services/notificationEngine';
+import {
+  checkNotificationPermission,
+  requestNotificationPermission,
+  sendTestNotification,
+  type NotificationPermissionState
+} from '../../utils/nativeBridge';
 import {
   ArrowLeft,
+  Bell,
+  BellRing,
   Check,
   ChevronRight,
+  Clock,
   FileSpreadsheet,
+  Flame,
   Moon,
+  Send,
   Shield,
   ShieldCheck,
   Sun,
@@ -333,6 +349,319 @@ export const SecurityPrivacyView: React.FC<{
           <span style={{ fontSize: '0.95rem', fontWeight: 600 }}>{t('body.progress.deleteAccountBtn')}</span>
           <ChevronRight size={18} color="var(--accent-crimson)" />
         </button>
+      </div>
+    </div>
+  );
+};
+
+const ToggleSwitch: React.FC<{
+  checked: boolean;
+  onChange: () => void;
+  ariaLabel: string;
+}> = ({ checked, onChange, ariaLabel }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={ariaLabel}
+    onClick={onChange}
+    style={{
+      width: '44px',
+      height: '26px',
+      borderRadius: '999px',
+      border: 'none',
+      padding: '3px',
+      backgroundColor: checked ? 'var(--accent-primary)' : 'var(--bg-input)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: checked ? 'flex-end' : 'flex-start',
+      cursor: 'pointer',
+      flexShrink: 0,
+      transition: 'background-color 0.2s ease'
+    }}
+  >
+    <span
+      style={{
+        width: '20px',
+        height: '20px',
+        borderRadius: '50%',
+        backgroundColor: checked ? 'var(--accent-contrast)' : 'var(--text-muted)',
+        display: 'block'
+      }}
+    />
+  </button>
+);
+
+export const NotificationsView: React.FC<{
+  currentUser: UserProfile;
+  onBack: () => void;
+  onShowInfoModal: (title: string, message: string) => void;
+}> = ({ currentUser, onBack, onShowInfoModal }) => {
+  const { lang, t } = useI18n();
+  const [prefs, setPrefs] = useState<NotificationPreferences>(() =>
+    AgonStorageService.getNotificationPreferences()
+  );
+  const [permission, setPermission] = useState<NotificationPermissionState>('prompt');
+
+  useEffect(() => {
+    void checkNotificationPermission().then(setPermission);
+  }, []);
+
+  const updatePrefs = async (
+    next: NotificationPreferences,
+    requestPerm = false
+  ) => {
+    setPrefs(next);
+    AgonStorageService.setNotificationPreferences(next);
+    if (next.enabled && requestPerm) {
+      const permResult = await requestNotificationPermission();
+      setPermission(permResult);
+    }
+    await AgonStorageService.syncStreakNotifications({
+      requestPermissionIfNeeded: requestPerm,
+      lang
+    });
+  };
+
+  const handleToggleEnabled = () => {
+    const nextEnabled = !prefs.enabled;
+    void updatePrefs({ ...prefs, enabled: nextEnabled }, nextEnabled);
+  };
+
+  const handleTimeChange = (value: string) => {
+    const [hStr, mStr] = value.split(':');
+    const hour = Number(hStr);
+    const minute = Number(mStr);
+    if (Number.isNaN(hour) || Number.isNaN(minute)) return;
+    void updatePrefs({
+      ...prefs,
+      reminderHour: Math.max(0, Math.min(23, hour)),
+      reminderMinute: Math.max(0, Math.min(59, minute))
+    });
+  };
+
+  const handleThresholdChange = (days: 1 | 2 | 3) => {
+    void updatePrefs({ ...prefs, inactivityDaysThreshold: days });
+  };
+
+  const handleToggleStreakRisk = () => {
+    void updatePrefs({ ...prefs, streakRiskAlerts: !prefs.streakRiskAlerts });
+  };
+
+  const handleSendTest = async () => {
+    const { title, body } = buildTestNotificationContent(currentUser, lang);
+    const result = await sendTestNotification(title, body);
+    const updatedPerm = await checkNotificationPermission();
+    setPermission(updatedPerm);
+
+    if (result === 'sent') {
+      onShowInfoModal(
+        t('body.progress.notificationsTestSentTitle'),
+        t('body.progress.notificationsTestSentMsg')
+      );
+    } else if (result === 'denied') {
+      onShowInfoModal(
+        t('body.progress.notificationsTestDeniedTitle'),
+        t('body.progress.notificationsTestDeniedMsg')
+      );
+    } else {
+      onShowInfoModal(
+        t('body.progress.notificationsTestUnsupportedTitle'),
+        t('body.progress.notificationsTestUnsupportedMsg')
+      );
+    }
+  };
+
+  const timeValue = `${String(prefs.reminderHour).padStart(2, '0')}:${String(
+    prefs.reminderMinute
+  ).padStart(2, '0')}`;
+
+  const nextPlan = AgonStorageService.getScheduledReminderPlan(lang)[0];
+  const nextScheduleLabel = nextPlan
+    ? t('body.progress.notificationsNextValue', {
+        date: nextPlan.scheduleAt.toLocaleDateString(lang, {
+          weekday: 'short',
+          day: '2-digit',
+          month: 'short'
+        }),
+        time: nextPlan.scheduleAt.toLocaleTimeString(lang, {
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+      })
+    : t('body.progress.notificationsNoneScheduled');
+
+  return (
+    <div
+      className="agon-settings-page"
+      style={getSettingsWrapperStyle(false)}
+      role="dialog"
+      aria-label={t('body.progress.notificationsTitle')}
+    >
+      <SettingsStickyHeader title={t('body.progress.notificationsTitle')} onBack={onBack} />
+
+      <div style={{ maxWidth: '600px', margin: '0 auto', paddingTop: '8px' }}>
+        <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', padding: '8px 18px 14px', lineHeight: 1.45 }}>
+          {t('body.progress.notificationsDesc')}
+        </p>
+
+        {permission === 'denied' && (
+          <div
+            style={{
+              margin: '0 18px 14px',
+              padding: '12px 14px',
+              borderRadius: '12px',
+              backgroundColor: 'rgba(245, 158, 11, 0.12)',
+              border: '1px solid rgba(245, 158, 11, 0.3)',
+              fontSize: '0.8rem',
+              lineHeight: 1.4,
+              color: 'var(--text-primary)'
+            }}
+          >
+            {t('body.progress.notificationsPermissionDeniedBanner')}
+          </div>
+        )}
+
+        <div style={{ ...flatRowStyle, cursor: 'default' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+            <Bell size={20} strokeWidth={1.8} style={{ flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600 }}>
+                {t('body.progress.notificationsEnabledLabel')}
+              </span>
+              <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                {t('body.progress.notificationsEnabledHint')}
+              </span>
+            </div>
+          </div>
+          <ToggleSwitch
+            checked={prefs.enabled}
+            onChange={handleToggleEnabled}
+            ariaLabel={t('body.progress.notificationsEnabledLabel')}
+          />
+        </div>
+
+        {prefs.enabled && (
+          <>
+            <div style={hairlineStyle} />
+
+            <div style={{ ...flatRowStyle, cursor: 'default' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                <Clock size={20} strokeWidth={1.8} style={{ flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: '0.95rem', fontWeight: 500 }}>
+                    {t('body.progress.notificationsTimeLabel')}
+                  </span>
+                  <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    {t('body.progress.notificationsTimeHint')}
+                  </span>
+                </div>
+              </div>
+              <input
+                type="time"
+                value={timeValue}
+                onChange={(e) => handleTimeChange(e.target.value)}
+                aria-label={t('body.progress.notificationsTimeLabel')}
+                style={{
+                  border: '1px solid var(--divider)',
+                  borderRadius: '8px',
+                  padding: '6px 10px',
+                  backgroundColor: 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.88rem',
+                  fontWeight: 600,
+                  flexShrink: 0
+                }}
+              />
+            </div>
+
+            <div style={hairlineStyle} />
+
+            <div style={{ padding: '14px 18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '12px' }}>
+                <BellRing size={20} strokeWidth={1.8} style={{ flexShrink: 0 }} />
+                <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>
+                  {t('body.progress.notificationsDaysLabel')}
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', paddingLeft: '34px' }}>
+                {([1, 2, 3] as const).map((days) => {
+                  const selected = prefs.inactivityDaysThreshold === days;
+                  const unit =
+                    days === 1
+                      ? t('body.progress.notificationsDaySingular')
+                      : t('body.progress.notificationsDayPlural');
+                  return (
+                    <button
+                      key={days}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => handleThresholdChange(days)}
+                      style={{
+                        padding: '9px 10px',
+                        borderRadius: '10px',
+                        border: selected
+                          ? '1px solid var(--accent-primary)'
+                          : '1px solid var(--divider)',
+                        backgroundColor: selected ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                        color: selected ? 'var(--accent-contrast)' : 'var(--text-primary)',
+                        fontSize: '0.84rem',
+                        fontWeight: selected ? 700 : 500,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {t('body.progress.notificationsDaysOption', { days, unit })}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={hairlineStyle} />
+
+            <div style={{ ...flatRowStyle, cursor: 'default' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                <Flame size={20} strokeWidth={1.8} style={{ flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: '0.95rem', fontWeight: 500 }}>
+                    {t('body.progress.notificationsStreakRiskLabel')}
+                  </span>
+                  <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    {t('body.progress.notificationsStreakRiskHint')}
+                  </span>
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={prefs.streakRiskAlerts}
+                onChange={handleToggleStreakRisk}
+                ariaLabel={t('body.progress.notificationsStreakRiskLabel')}
+              />
+            </div>
+
+            <div style={sectionBandStyle} />
+
+            <div style={{ padding: '14px 18px' }}>
+              <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                {t('body.progress.notificationsNextLabel')}
+              </span>
+              <strong style={{ display: 'block', fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                {nextScheduleLabel}
+              </strong>
+            </div>
+
+            <div style={hairlineStyle} />
+
+            <button type="button" onClick={() => void handleSendTest()} style={flatRowStyle}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <Send size={19} strokeWidth={1.8} color="var(--accent-primary)" />
+                <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--accent-primary)' }}>
+                  {t('body.progress.notificationsTestBtn')}
+                </span>
+              </div>
+              <ChevronRight size={18} color="var(--text-muted)" />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

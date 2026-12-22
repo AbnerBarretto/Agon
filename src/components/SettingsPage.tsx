@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { UserProfile } from '../types';
-import type { ThemeMode } from '../services/storage';
+import { AgonStorageService, type ThemeMode } from '../services/storage';
 import {
+  Bell,
   Check,
   ChevronDown,
   ChevronRight,
@@ -34,11 +35,12 @@ import {
 import {
   AccountHubView,
   AppearanceView,
+  NotificationsView,
   SecurityPrivacyView,
   SettingsStickyHeader
 } from './settings/SettingsSubViews';
 
-type SettingsView = 'root' | 'account' | 'security' | 'appearance';
+type SettingsView = 'root' | 'account' | 'security' | 'appearance' | 'notifications';
 
 interface SettingsPageProps {
   currentUser: UserProfile;
@@ -84,6 +86,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   useHistoryLayer(activeView === 'account', () => setActiveView('root'), 'settings-account-hub');
   useHistoryLayer(activeView === 'security', () => setActiveView('account'), 'settings-security');
   useHistoryLayer(activeView === 'appearance', () => setActiveView('root'), 'settings-appearance');
+  useHistoryLayer(activeView === 'notifications', () => setActiveView('root'), 'settings-notifications');
   useHistoryLayer(isLangMenuOpen, () => setIsLangMenuOpen(false), 'language-dropdown');
 
   useEffect(() => {
@@ -103,6 +106,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         theme={theme}
         onChangeTheme={onChangeTheme}
         onBack={() => setActiveView('root')}
+      />
+    );
+  }
+
+  if (!inlineMode && activeView === 'notifications') {
+    return (
+      <NotificationsView
+        currentUser={currentUser}
+        onBack={() => setActiveView('root')}
+        onShowInfoModal={onShowInfoModal}
       />
     );
   }
@@ -136,6 +149,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     LANGUAGE_OPTIONS.find((opt) => opt.code === lang)?.label || 'Português (BR)';
   const currentThemeLabel =
     theme === 'light' ? t('body.progress.themeLight') : t('body.progress.themeDark');
+  const notificationsEnabled = AgonStorageService.getNotificationPreferences().enabled;
+  const currentNotificationsLabel = notificationsEnabled
+    ? t('body.progress.notificationsOn')
+    : t('body.progress.notificationsOff');
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const matchesSearch = (...terms: string[]) => {
@@ -161,6 +178,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     'dark',
     'light'
   );
+  const showNotifications = matchesSearch(
+    t('body.progress.notificationsTitle'),
+    t('body.progress.notificationsEnabledLabel'),
+    'notificacao',
+    'notificações',
+    'lembrete',
+    'streak',
+    'sequencia',
+    'sequência',
+    'alerta',
+    'reminder'
+  );
   const showLanguage = matchesSearch(
     t('body.progress.languageTitle'),
     'português',
@@ -183,7 +212,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const showExport = matchesSearch(t('body.progress.exportBtn'), 'csv', 'hevy', 'json', 'backup');
   const showImport = matchesSearch(t('body.progress.importBtn'), 'csv', 'hevy', 'json', 'backup');
   const showHowYouUse =
-    showAppearance || showLanguage || showTranslateExercises || showExport || showImport;
+    showAppearance || showNotifications || showLanguage || showTranslateExercises || showExport || showImport;
 
   const showPrivacyPolicy =
     Boolean(onOpenPrivacyPolicy) &&
@@ -325,6 +354,36 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
                   <span>{currentThemeLabel}</span>
+                  <ChevronRight size={18} color="var(--text-muted)" />
+                </div>
+              </button>
+            )}
+
+            {showNotifications && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (inlineMode) {
+                    const current = AgonStorageService.getNotificationPreferences();
+                    AgonStorageService.setNotificationPreferences({
+                      ...current,
+                      enabled: !current.enabled
+                    });
+                    void AgonStorageService.syncStreakNotifications({ lang });
+                  } else {
+                    setActiveView('notifications');
+                  }
+                }}
+                style={flatRowStyle}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <Bell size={20} strokeWidth={1.8} />
+                  <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>
+                    {t('body.progress.notificationsTitle')}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
+                  <span>{currentNotificationsLabel}</span>
                   <ChevronRight size={18} color="var(--text-muted)" />
                 </div>
               </button>
