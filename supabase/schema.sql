@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   current_week_number INTEGER DEFAULT 1,
   current_year INTEGER DEFAULT 2026,
   last_workout_date TEXT,
+  privacy_accepted_at TIMESTAMPTZ,
+  privacy_policy_version TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -27,6 +29,8 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS misses_this_week INTEGER DE
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS current_week_number INTEGER DEFAULT 1;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS current_year INTEGER DEFAULT 2026;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS last_workout_date TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS privacy_accepted_at TIMESTAMPTZ;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS privacy_policy_version TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 
 -- 2. Tabela de Rotinas e Fichas de Treino

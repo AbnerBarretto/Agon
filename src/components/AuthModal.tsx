@@ -8,14 +8,16 @@ import { useI18n } from '../i18n';
 
 interface AuthModalProps {
   onSuccess: (user: UserProfile) => void;
+  onNavigate?: (path: string) => void;
 }
 
-export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
+export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onNavigate }) => {
   const { t } = useI18n();
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -34,6 +36,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
       if (isRegister) {
         if (!name.trim()) {
           setError(t('public.auth.fillName'));
+          setIsLoading(false);
+          return;
+        }
+        if (password.length < 8) {
+          setError(t('public.auth.passwordMin'));
+          setIsLoading(false);
+          return;
+        }
+        if (!acceptedLegal) {
+          setError(t('public.auth.consentRequired'));
           setIsLoading(false);
           return;
         }
@@ -154,6 +166,58 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
             className="agon-input"
           />
         </div>
+
+        {isRegister && (
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '10px',
+              fontSize: '0.78rem',
+              lineHeight: 1.45,
+              color: 'var(--text-secondary)',
+              cursor: 'pointer',
+              marginTop: '4px'
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={acceptedLegal}
+              onChange={(e) => setAcceptedLegal(e.target.checked)}
+              aria-label={t('public.auth.consentAria')}
+              style={{ marginTop: '2px', accentColor: 'var(--accent-primary)', flexShrink: 0 }}
+            />
+            <span>
+              {t('public.auth.consentPrefix')}{' '}
+              <a
+                href="/termos"
+                style={{ color: 'var(--accent-primary)', textDecoration: 'underline' }}
+                onClick={(e) => {
+                  if (onNavigate) {
+                    e.preventDefault();
+                    onNavigate('/termos');
+                  }
+                }}
+              >
+                {t('public.auth.consentTermsLink')}
+              </a>{' '}
+              {t('public.auth.consentAnd')}{' '}
+              <a
+                href="/privacidade"
+                style={{ color: 'var(--accent-primary)', textDecoration: 'underline' }}
+                onClick={(e) => {
+                  if (onNavigate) {
+                    e.preventDefault();
+                    onNavigate('/privacidade');
+                  }
+                }}
+              >
+                {t('public.auth.consentPrivacyLink')}
+              </a>
+              .
+            </span>
+          </label>
+        )}
 
         <button type="submit" disabled={isLoading} className="btn-primary" style={{ marginTop: '10px', opacity: isLoading ? 0.7 : 1 }}>
           <span>{isRegister ? t('public.auth.registerSubmit') : t('public.auth.loginSubmit')}</span>

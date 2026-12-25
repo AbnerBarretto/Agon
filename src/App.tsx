@@ -267,7 +267,7 @@ function AppShell() {
   if (!currentUser) {
     return (
       <div className="agon-app-shell">
-        <AuthModal onSuccess={(user) => setCurrentUser(user)} />
+        <AuthModal onSuccess={(user) => setCurrentUser(user)} onNavigate={navigate} />
       </div>
     );
   }
