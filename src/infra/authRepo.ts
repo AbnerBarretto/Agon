@@ -5,6 +5,7 @@ import { getISOWeekNumber } from '../services/dateUtils';
 
 export const CURRENT_USER_STORAGE_KEY = 'agon_current_user';
 export const USERS_STORAGE_KEY = 'agon_users_list';
+export const CURRENT_PRIVACY_POLICY_VERSION = '2026-12';
 
 type StoredUser = UserProfile & { passwordHash: string };
 
@@ -99,6 +100,7 @@ export const AuthRepo = {
     }
 
     const { week, year } = getISOWeekNumber(new Date());
+    const nowIso = new Date().toISOString();
     const newUser: UserProfile = {
       id: 'usr_' + Date.now(),
       email: email.toLowerCase(),
@@ -108,7 +110,9 @@ export const AuthRepo = {
       missesThisWeek: 0,
       currentWeekNumber: week,
       currentYear: year,
-      createdAt: new Date().toISOString()
+      createdAt: nowIso,
+      privacyAcceptedAt: nowIso,
+      privacyPolicyVersion: CURRENT_PRIVACY_POLICY_VERSION
     };
 
     upsertStoredUser(newUser, hashPasswordSync(newUser.email, rawPassword));
@@ -126,10 +130,15 @@ export const AuthRepo = {
     if (AgonCloudSync.isConfigured()) {
       const authProfile = await AgonCloudSync.signUpAuth(name, email, password);
       if (authProfile) {
-        upsertStoredUser(authProfile, hashed);
-        this.setCurrentUser(authProfile);
+        const enriched: UserProfile = {
+          ...authProfile,
+          privacyAcceptedAt: authProfile.privacyAcceptedAt || new Date().toISOString(),
+          privacyPolicyVersion: authProfile.privacyPolicyVersion || CURRENT_PRIVACY_POLICY_VERSION
+        };
+        upsertStoredUser(enriched, hashed);
+        this.setCurrentUser(enriched);
         onCloudSignup?.();
-        return authProfile;
+        return enriched;
       }
     }
     const created = this.registerLocal(name, email, password);

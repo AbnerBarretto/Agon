@@ -14,7 +14,13 @@ export const ptPublic = {
     offlineNote: 'Seus treinos ficam salvos offline no dispositivo e sincronizam na nuvem quando conectado.',
     fillEmailPassword: 'Preencha seu e-mail e sua senha para continuar.',
     fillName: 'Digite seu nome para identificar seus treinos.',
-    passwordMin: 'A senha deve ter pelo menos 4 caracteres.'
+    passwordMin: 'A senha deve ter pelo menos 8 caracteres.',
+    consentAria: 'Aceitar Termos de Uso e Política de Privacidade',
+    consentPrefix: 'Li e concordo com os',
+    consentTermsLink: 'Termos de Uso',
+    consentAnd: 'e a',
+    consentPrivacyLink: 'Política de Privacidade',
+    consentRequired: 'Aceite os Termos de Uso e a Política de Privacidade para criar sua conta.'
   },
   landing: {
     privacyNav: 'Privacidade',

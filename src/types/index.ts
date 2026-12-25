@@ -163,6 +163,8 @@ export interface UserProfile {
   currentYear: number;
   createdAt: string;
   lastWorkoutDate?: string;
+  privacyAcceptedAt?: string;
+  privacyPolicyVersion?: string;
 }
 
 export interface MuscleFatigueVolume {

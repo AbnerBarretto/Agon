@@ -16,7 +16,13 @@ export const enPublic: typeof ptPublic = {
     offlineNote: 'Your workouts are saved offline on this device and sync to the cloud when connected.',
     fillEmailPassword: 'Enter your email and password.',
     fillName: 'Enter your name to create an account.',
-    passwordMin: 'Password must be at least 4 characters.'
+    passwordMin: 'Password must be at least 8 characters.',
+    consentAria: 'Accept Terms of Use and Privacy Policy',
+    consentPrefix: 'I agree to the',
+    consentTermsLink: 'Terms of Use',
+    consentAnd: 'and',
+    consentPrivacyLink: 'Privacy Policy',
+    consentRequired: 'Please accept the Terms of Use and Privacy Policy to create your account.'
   },
   landing: {
     privacyNav: 'Privacy',
