@@ -7,6 +7,9 @@ import {
   cleanRoutineDayTitle,
   buildInitialExerciseLogs,
   buildInitialCardioLogs,
+  buildExerciseLogFromDefinition,
+  hasRoutineExercisesChanged,
+  applySessionExercisesToRoutineDay,
 } from '../workoutEngine';
 import type { ExerciseDefinition, RoutineDay, WorkoutExerciseLog } from '../../types';
 
@@ -101,5 +104,65 @@ describe('workoutEngine', () => {
     expect(cardios).toEqual([
       { cardioId: 'run', name: 'Treadmill', durationMinutes: 20, intensity: 'moderado', completed: false },
     ]);
+  });
+
+  it('builds exercise logs from definitions, detects routine changes, and applies them back to RoutineDay', () => {
+    const def: ExerciseDefinition = {
+      id: 'pullup',
+      name: 'Barra Fixa',
+      primaryMuscles: ['lats'],
+      category: 'costas',
+      defaultSets: 3,
+      defaultReps: 8,
+    };
+
+    const freshLog = buildExerciseLogFromDefinition(def, null);
+    expect(freshLog.exerciseId).toBe('pullup');
+    expect(freshLog.sets).toHaveLength(3);
+    expect(freshLog.sets[0]).toMatchObject({ setNumber: 1, reps: 8, weightKg: 20, completed: false });
+
+    const withHistoryLog = buildExerciseLogFromDefinition(def, {
+      date: '2026-12-20',
+      bestWeightKg: 15,
+      bestReps: 10,
+      sets: [{ reps: 10, weightKg: 15 }],
+    });
+    expect(withHistoryLog.sets[0]).toMatchObject({ reps: 10, weightKg: 15 });
+
+    const originalDay: RoutineDay = {
+      id: 'day-1',
+      name: 'Pull',
+      exercises: [{ exerciseId: 'row', targetSets: 3, targetReps: 10, restSeconds: 90 }],
+      cardios: [],
+    };
+    const sameExercises: WorkoutExerciseLog[] = [
+      {
+        exerciseId: 'row',
+        exerciseName: 'Remada',
+        primaryMuscles: ['lats'],
+        sets: [
+          { setNumber: 0, reps: 12, weightKg: 20, completed: true, isWarmup: true },
+          { setNumber: 1, reps: 10, weightKg: 60, completed: true },
+        ],
+      },
+    ];
+    expect(hasRoutineExercisesChanged(originalDay, sameExercises)).toBe(false);
+    expect(hasRoutineExercisesChanged(originalDay, [...sameExercises, freshLog])).toBe(true);
+    expect(hasRoutineExercisesChanged(originalDay, [freshLog])).toBe(true);
+
+    const updatedDay = applySessionExercisesToRoutineDay(originalDay, [...sameExercises, freshLog]);
+    expect(updatedDay.exercises).toHaveLength(2);
+    expect(updatedDay.exercises[0]).toMatchObject({
+      exerciseId: 'row',
+      restSeconds: 90,
+      targetSets: 1,
+      targetReps: 10,
+      targetWeightKg: 60,
+    });
+    expect(updatedDay.exercises[1]).toMatchObject({
+      exerciseId: 'pullup',
+      targetSets: 3,
+      targetReps: 8,
+    });
   });
 });

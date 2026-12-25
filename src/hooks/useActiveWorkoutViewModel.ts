@@ -9,11 +9,14 @@ import type {
 } from '../types';
 import { AgonStorageService, formatDateKey } from '../services/storage';
 import {
+  applySessionExercisesToRoutineDay,
+  buildExerciseLogFromDefinition,
   buildInitialCardioLogs,
   buildInitialExerciseLogs,
   calculateWarmupWeight,
   calculateWorkoutVolume,
   cleanRoutineDayTitle,
+  hasRoutineExercisesChanged,
   renumberSets,
   type PreviousExerciseRef,
 } from '../services/workoutEngine';
@@ -60,6 +63,12 @@ export function useActiveWorkoutViewModel({
 
   const [collapsedExercises, setCollapsedExercises] = useState<Record<number, boolean>>({});
   const [setMenuTarget, setSetMenuTarget] = useState<{ exIdx: number; setIdx: number } | null>(null);
+  const [exerciseMenuTarget, setExerciseMenuTarget] = useState<number | null>(null);
+  const [exercisePickerState, setExercisePickerState] = useState<{
+    mode: 'add' | 'replace';
+    targetIdx?: number;
+  } | null>(null);
+  const [isUpdateRoutinePromptOpen, setIsUpdateRoutinePromptOpen] = useState(false);
 
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,
@@ -67,7 +76,7 @@ export function useActiveWorkoutViewModel({
     message: '',
   });
 
-  const [previousRefs] = useState<Record<string, PreviousExerciseRef | null>>(() => {
+  const [previousRefs, setPreviousRefs] = useState<Record<string, PreviousExerciseRef | null>>(() => {
     const map: Record<string, PreviousExerciseRef | null> = {};
     for (const cfg of routineDay.exercises) {
       const perf = AgonStorageService.getLastExercisePerformance(cfg.exerciseId);
@@ -113,6 +122,9 @@ export function useActiveWorkoutViewModel({
 
   useHistoryLayer(true, requestDiscardWorkout, 'active-workout');
   useHistoryLayer(Boolean(setMenuTarget), () => setSetMenuTarget(null), 'set-actions-modal');
+  useHistoryLayer(exerciseMenuTarget !== null, () => setExerciseMenuTarget(null), 'exercise-actions-modal');
+  useHistoryLayer(Boolean(exercisePickerState), () => setExercisePickerState(null), 'exercise-picker-modal');
+  useHistoryLayer(isUpdateRoutinePromptOpen, () => setIsUpdateRoutinePromptOpen(false), 'update-routine-prompt-modal');
   useHistoryLayer(isFinishing, () => setIsFinishing(false), 'finish-workout-modal');
 
   const handleOpenMuscleModal = (exId: string, exName: string) => {
@@ -371,6 +383,58 @@ export function useActiveWorkoutViewModel({
     });
   };
 
+  const openAddExercisePicker = (afterIdx?: number) => {
+    setExerciseMenuTarget(null);
+    setExercisePickerState({ mode: 'add', targetIdx: afterIdx });
+  };
+
+  const openReplaceExercisePicker = (exIdx: number) => {
+    setExerciseMenuTarget(null);
+    setExercisePickerState({ mode: 'replace', targetIdx: exIdx });
+  };
+
+  const selectExerciseFromPicker = (def: ExerciseDefinition) => {
+    if (!exercisePickerState) return;
+    const lastPerf = AgonStorageService.getLastExercisePerformance(def.id);
+    const newLog = buildExerciseLogFromDefinition(def, lastPerf);
+
+    setPreviousRefs((prev) => ({
+      ...prev,
+      [def.id]: lastPerf
+        ? { date: lastPerf.date, bestWeightKg: lastPerf.bestWeightKg, bestReps: lastPerf.bestReps }
+        : null,
+    }));
+
+    if (exercisePickerState.mode === 'replace' && exercisePickerState.targetIdx !== undefined) {
+      const targetIdx = exercisePickerState.targetIdx;
+      setExercises((prev) => {
+        const copy = [...prev];
+        copy[targetIdx] = newLog;
+        return copy;
+      });
+      setCollapsedExercises((c) => ({ ...c, [targetIdx]: false }));
+    } else {
+      const insertAfter = exercisePickerState.targetIdx;
+      setExercises((prev) => {
+        const copy = [...prev];
+        if (insertAfter !== undefined && insertAfter >= 0 && insertAfter < copy.length) {
+          copy.splice(insertAfter + 1, 0, newLog);
+        } else {
+          copy.push(newLog);
+        }
+        return copy;
+      });
+    }
+
+    setExercisePickerState(null);
+  };
+
+  const removeExercise = (exIndex: number) => {
+    setExercises((prev) => prev.filter((_, idx) => idx !== exIndex));
+    setCollapsedExercises({});
+    setExerciseMenuTarget(null);
+  };
+
   const toggleCardioCompleted = (index: number) => {
     setCardios((prev) => {
       const copy = [...prev];
@@ -405,7 +469,9 @@ export function useActiveWorkoutViewModel({
   const progressPercent = totalSetsCount > 0 ? (completedSetsCount / totalSetsCount) * 100 : 0;
   const cleanDayTitle = cleanRoutineDayTitle(routineDay.name);
 
-  const handleOpenFinishModal = () => {
+  const hasRoutineChanges = hasRoutineExercisesChanged(routineDay, exercises);
+
+  const openFinishSummaryWithConfetti = () => {
     setIsFinishing(true);
     try {
       confetti({
@@ -417,6 +483,33 @@ export function useActiveWorkoutViewModel({
     } catch {
       // ignore
     }
+  };
+
+  const handleOpenFinishModal = () => {
+    if (hasRoutineChanges) {
+      setIsUpdateRoutinePromptOpen(true);
+      return;
+    }
+    openFinishSummaryWithConfetti();
+  };
+
+  const handleUpdateRoutineAndFinish = () => {
+    const targetRoutine =
+      AgonStorageService.getRoutines().find((r) => r.days.some((d) => d.id === routineDay.id)) ||
+      AgonStorageService.getActiveRoutine();
+    if (targetRoutine) {
+      const updatedDays = targetRoutine.days.map((d) =>
+        d.id === routineDay.id ? applySessionExercisesToRoutineDay(d, exercises) : d
+      );
+      AgonStorageService.saveRoutine({ ...targetRoutine, days: updatedDays });
+    }
+    setIsUpdateRoutinePromptOpen(false);
+    openFinishSummaryWithConfetti();
+  };
+
+  const handleSkipRoutineUpdateAndFinish = () => {
+    setIsUpdateRoutinePromptOpen(false);
+    openFinishSummaryWithConfetti();
   };
 
   const handleConfirmFinish = () => {
@@ -452,6 +545,12 @@ export function useActiveWorkoutViewModel({
     collapsedExercises,
     setMenuTarget,
     setSetMenuTarget,
+    exerciseMenuTarget,
+    setExerciseMenuTarget,
+    exercisePickerState,
+    setExercisePickerState,
+    isUpdateRoutinePromptOpen,
+    setIsUpdateRoutinePromptOpen,
     modalConfig,
     closeModal: () => setModalConfig((prev) => ({ ...prev, isOpen: false })),
     previousRefs,
@@ -485,10 +584,16 @@ export function useActiveWorkoutViewModel({
     addWarmupSet,
     removeSpecificSet,
     removeLastSet,
+    openAddExercisePicker,
+    openReplaceExercisePicker,
+    selectExerciseFromPicker,
+    removeExercise,
     toggleCardioCompleted,
     updateCardioIntensity,
     updateCardioDuration,
     handleOpenFinishModal,
+    handleUpdateRoutineAndFinish,
+    handleSkipRoutineUpdateAndFinish,
     handleConfirmFinish,
   };
 }

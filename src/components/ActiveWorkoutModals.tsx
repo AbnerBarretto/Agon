@@ -1,7 +1,8 @@
-import React from 'react';
-import { Flame, Plus, Trash2, Trophy } from 'lucide-react';
-import type { WorkoutExerciseLog } from '../types';
+import React, { useState } from 'react';
+import { Flame, Plus, RefreshCw, Search, Trash2, Trophy, X } from 'lucide-react';
+import type { ExerciseDefinition, WorkoutExerciseLog } from '../types';
 import type { SessionExercisePR } from '../services/prEngine';
+import { AgonStorageService } from '../services/storage';
 import { useI18n } from '../i18n';
 import { formatWorkoutTimer } from '../services/workoutEngine';
 
@@ -314,6 +315,328 @@ export const SetActionsModal: React.FC<SetActionsModalProps> = ({
             style={{ width: '100%', marginTop: '6px' }}
           >
             {t('common.actions.cancel')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface ExerciseActionsModalProps {
+  exercise: WorkoutExerciseLog;
+  onReplaceExercise: () => void;
+  onAddExerciseBelow: () => void;
+  onRemoveExercise: () => void;
+  onClose: () => void;
+}
+
+export const ExerciseActionsModal: React.FC<ExerciseActionsModalProps> = ({
+  exercise,
+  onReplaceExercise,
+  onAddExerciseBelow,
+  onRemoveExercise,
+  onClose,
+}) => {
+  const { t, getCatalogName } = useI18n();
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: '420px', padding: '24px 20px calc(28px + var(--safe-bottom))' }}
+      >
+        <div style={{ marginBottom: '18px' }}>
+          <span
+            style={{
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              color: 'var(--text-muted)',
+              display: 'block',
+              marginBottom: '2px',
+            }}
+          >
+            {t('workout.active.exerciseOptionsTitle')}
+          </span>
+          <h3
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.2rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+            }}
+          >
+            {getCatalogName(exercise.exerciseId, exercise.exerciseName)}
+          </h3>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={onReplaceExercise}
+            className="surface-row interactive"
+            style={{ width: '100%', justifyContent: 'flex-start' }}
+          >
+            <RefreshCw size={18} />
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+              {t('workout.active.replaceExercise')}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onAddExerciseBelow}
+            className="surface-row interactive"
+            style={{ width: '100%', justifyContent: 'flex-start' }}
+          >
+            <Plus size={18} />
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+              {t('workout.active.addExerciseBelow')}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onRemoveExercise}
+            className="surface-row interactive"
+            style={{
+              width: '100%',
+              justifyContent: 'flex-start',
+              color: 'var(--accent-crimson)',
+            }}
+          >
+            <Trash2 size={18} />
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+              {t('workout.active.deleteExercise')}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-secondary"
+            style={{ width: '100%', marginTop: '6px' }}
+          >
+            {t('common.actions.cancel')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface ExercisePickerModalProps {
+  mode: 'add' | 'replace';
+  onSelect: (def: ExerciseDefinition) => void;
+  onClose: () => void;
+}
+
+export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
+  mode,
+  onSelect,
+  onClose,
+}) => {
+  const { t, getCatalogName } = useI18n();
+  const [query, setQuery] = useState('');
+  const allExercises = AgonStorageService.getAllExercises();
+  const normalized = query.trim().toLowerCase();
+
+  const filtered = normalized
+    ? allExercises.filter((ex) => {
+        const localized = getCatalogName(ex.id, ex.name).toLowerCase();
+        return localized.includes(normalized) || ex.name.toLowerCase().includes(normalized);
+      })
+    : allExercises;
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          maxWidth: '480px',
+          maxHeight: '82vh',
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '22px 20px calc(24px + var(--safe-bottom))',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '14px',
+          }}
+        >
+          <h3
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.15rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+            }}
+          >
+            {mode === 'replace'
+              ? t('workout.active.replaceExerciseTitle')
+              : t('workout.active.addExerciseTitle')}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.actions.close')}
+            className="icon-btn"
+            style={{ backgroundColor: 'transparent' }}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: 'var(--bg-input)',
+            borderRadius: '10px',
+            padding: '10px 12px',
+            marginBottom: '12px',
+          }}
+        >
+          <Search size={16} color="var(--text-muted)" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('workout.active.searchExercisePlaceholder')}
+            aria-label={t('workout.active.searchExercisePlaceholder')}
+            autoFocus
+            style={{
+              border: 'none',
+              outline: 'none',
+              background: 'transparent',
+              width: '100%',
+              fontSize: '0.9rem',
+              color: 'var(--text-primary)',
+            }}
+          />
+        </div>
+
+        <div
+          style={{
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            paddingRight: '2px',
+          }}
+        >
+          {filtered.length === 0 ? (
+            <p
+              style={{
+                textAlign: 'center',
+                padding: '24px 12px',
+                fontSize: '0.86rem',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              {t('workout.active.searchExerciseEmpty')}
+            </p>
+          ) : (
+            filtered.slice(0, 60).map((ex) => (
+              <button
+                key={ex.id}
+                type="button"
+                onClick={() => onSelect(ex)}
+                className="surface-row interactive"
+                style={{ width: '100%', justifyContent: 'space-between', padding: '12px 14px' }}
+              >
+                <span
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: '0.9rem',
+                    textAlign: 'left',
+                  }}
+                >
+                  {getCatalogName(ex.id, ex.name)}
+                </span>
+                <Plus size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface UpdateRoutinePromptModalProps {
+  onUpdateRoutine: () => void;
+  onKeepOnlyThisSession: () => void;
+  onClose: () => void;
+}
+
+export const UpdateRoutinePromptModal: React.FC<UpdateRoutinePromptModalProps> = ({
+  onUpdateRoutine,
+  onKeepOnlyThisSession,
+  onClose,
+}) => {
+  const { t } = useI18n();
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: '420px', padding: '24px 20px calc(28px + var(--safe-bottom))' }}
+      >
+        <h3
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: '1.22rem',
+            fontWeight: 800,
+            color: 'var(--text-primary)',
+            marginBottom: '8px',
+          }}
+        >
+          {t('workout.active.updateRoutineTitle')}
+        </h3>
+        <p
+          style={{
+            fontSize: '0.88rem',
+            color: 'var(--text-secondary)',
+            lineHeight: 1.5,
+            marginBottom: '20px',
+          }}
+        >
+          {t('workout.active.updateRoutineMsg')}
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={onUpdateRoutine}
+            className="btn-primary"
+            style={{ width: '100%' }}
+          >
+            {t('workout.active.updateRoutineConfirm')}
+          </button>
+          <button
+            type="button"
+            onClick={onKeepOnlyThisSession}
+            className="btn-secondary"
+            style={{ width: '100%' }}
+          >
+            {t('workout.active.updateRoutineSkip')}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-ghost"
+            style={{ width: '100%', justifyContent: 'center' }}
+          >
+            {t('workout.active.backToWorkout')}
           </button>
         </div>
       </div>

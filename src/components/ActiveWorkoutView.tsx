@@ -1,11 +1,17 @@
 import React from 'react';
 import type { RoutineDay, WorkoutSession, CardioIntensity } from '../types';
-import { Timer, Check, ArrowLeft } from 'lucide-react';
+import { Timer, Check, ArrowLeft, Plus } from 'lucide-react';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
 import { AgonConfirmModal } from './AgonConfirmModal';
 import { ActiveWorkoutExerciseCard } from './ActiveWorkoutExerciseCard';
 import { ActiveWorkoutRestBar } from './ActiveWorkoutRestBar';
-import { FinishWorkoutModal, SetActionsModal } from './ActiveWorkoutModals';
+import {
+  ExerciseActionsModal,
+  ExercisePickerModal,
+  FinishWorkoutModal,
+  SetActionsModal,
+  UpdateRoutinePromptModal,
+} from './ActiveWorkoutModals';
 import { useI18n } from '../i18n';
 import { useActiveWorkoutViewModel } from '../hooks/useActiveWorkoutViewModel';
 import { formatWorkoutTimer } from '../services/workoutEngine';
@@ -32,6 +38,12 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     collapsedExercises,
     setMenuTarget,
     setSetMenuTarget,
+    exerciseMenuTarget,
+    setExerciseMenuTarget,
+    exercisePickerState,
+    setExercisePickerState,
+    isUpdateRoutinePromptOpen,
+    setIsUpdateRoutinePromptOpen,
     modalConfig,
     closeModal,
     previousRefs,
@@ -65,10 +77,16 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     addWarmupSet,
     removeSpecificSet,
     removeLastSet,
+    openAddExercisePicker,
+    openReplaceExercisePicker,
+    selectExerciseFromPicker,
+    removeExercise,
     toggleCardioCompleted,
     updateCardioIntensity,
     updateCardioDuration,
     handleOpenFinishModal,
+    handleUpdateRoutineAndFinish,
+    handleSkipRoutineUpdateAndFinish,
     handleConfirmFinish,
   } = useActiveWorkoutViewModel({
     routineDay,
@@ -140,8 +158,9 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           style={{
             display: 'flex',
             justifyContent: 'space-between',
-            alignItems: 'baseline',
-            marginBottom: '8px',
+            alignItems: 'center',
+            gap: '10px',
+            marginBottom: '10px',
           }}
         >
           <h1
@@ -150,19 +169,38 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
               fontSize: '1.35rem',
               fontWeight: 800,
               color: 'var(--text-primary)',
+              minWidth: 0,
             }}
           >
             {getCatalogName(routineDay.id, cleanDayTitle)}
           </h1>
-          <span
-            className="tabular-nums"
-            style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}
-          >
-            {t('workout.active.setsProgress', {
-              done: completedSetsCount,
-              total: totalSetsCount,
-            })}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => openAddExercisePicker()}
+              className="btn-secondary"
+              style={{
+                padding: '6px 10px',
+                fontSize: '0.76rem',
+                borderRadius: '999px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <Plus size={14} strokeWidth={2.4} />
+              <span>{t('workout.active.addExerciseBtn')}</span>
+            </button>
+            <span
+              className="tabular-nums"
+              style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}
+            >
+              {t('workout.active.setsProgress', {
+                done: completedSetsCount,
+                total: totalSetsCount,
+              })}
+            </span>
+          </div>
         </div>
 
         <div
@@ -197,6 +235,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             historicalPR={lookupHistoricalPR(historicalPRs, ex.exerciseId, ex.exerciseName)}
             onToggleCollapse={() => toggleExerciseCollapsed(exIdx)}
             onOpenMuscleModal={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
+            onOpenExerciseMenu={() => setExerciseMenuTarget(exIdx)}
             onOpenSetMenu={(setIdx) => setSetMenuTarget({ exIdx, setIdx })}
             onUpdateWeight={(setIdx, weightKg) => updateSetWeight(exIdx, setIdx, weightKg)}
             onUpdateReps={(setIdx, reps) => updateSetReps(exIdx, setIdx, reps)}
@@ -342,6 +381,32 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           onAddWarmupSet={() => addWarmupSet(setMenuTarget.exIdx, setMenuTarget.setIdx)}
           onRemoveSet={() => removeSpecificSet(setMenuTarget.exIdx, setMenuTarget.setIdx)}
           onClose={() => setSetMenuTarget(null)}
+        />
+      )}
+
+      {exerciseMenuTarget !== null && exercises[exerciseMenuTarget] && (
+        <ExerciseActionsModal
+          exercise={exercises[exerciseMenuTarget]}
+          onReplaceExercise={() => openReplaceExercisePicker(exerciseMenuTarget)}
+          onAddExerciseBelow={() => openAddExercisePicker(exerciseMenuTarget)}
+          onRemoveExercise={() => removeExercise(exerciseMenuTarget)}
+          onClose={() => setExerciseMenuTarget(null)}
+        />
+      )}
+
+      {exercisePickerState && (
+        <ExercisePickerModal
+          mode={exercisePickerState.mode}
+          onSelect={selectExerciseFromPicker}
+          onClose={() => setExercisePickerState(null)}
+        />
+      )}
+
+      {isUpdateRoutinePromptOpen && (
+        <UpdateRoutinePromptModal
+          onUpdateRoutine={handleUpdateRoutineAndFinish}
+          onKeepOnlyThisSession={handleSkipRoutineUpdateAndFinish}
+          onClose={() => setIsUpdateRoutinePromptOpen(false)}
         />
       )}
 

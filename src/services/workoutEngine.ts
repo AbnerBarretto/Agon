@@ -114,3 +114,83 @@ export function buildInitialCardioLogs(routineDay: RoutineDay): WorkoutCardioLog
     completed: false,
   }));
 }
+
+/**
+ * Builds a fresh WorkoutExerciseLog when the user adds or replaces an exercise mid-workout.
+ */
+export function buildExerciseLogFromDefinition(
+  def: ExerciseDefinition,
+  lastPerf: LastPerformanceLookup | null
+): WorkoutExerciseLog {
+  const targetSetsCount = def.defaultSets || 3;
+  const targetReps = def.defaultReps || 10;
+
+  const sets = Array.from({ length: targetSetsCount }, (_, i) => {
+    const prevSet = lastPerf?.sets[i] || lastPerf?.sets[lastPerf.sets.length - 1];
+    return {
+      setNumber: i + 1,
+      reps: prevSet ? prevSet.reps : targetReps,
+      weightKg: prevSet ? prevSet.weightKg : 20,
+      completed: false,
+    };
+  });
+
+  return {
+    exerciseId: def.id,
+    exerciseName: def.name,
+    primaryMuscles: def.primaryMuscles,
+    sets,
+  };
+}
+
+/**
+ * Detects whether the exercise list in the active session differs structurally
+ * (added, replaced, removed, or reordered) from the original RoutineDay.
+ */
+export function hasRoutineExercisesChanged(
+  routineDay: RoutineDay,
+  currentExercises: WorkoutExerciseLog[]
+): boolean {
+  if (routineDay.exercises.length !== currentExercises.length) return true;
+  for (let i = 0; i < routineDay.exercises.length; i++) {
+    if (routineDay.exercises[i].exerciseId !== currentExercises[i].exerciseId) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Applies the active workout's modified exercise list back onto a RoutineDay,
+ * preserving existing rest timers for exercises that remained in the routine.
+ */
+export function applySessionExercisesToRoutineDay(
+  routineDay: RoutineDay,
+  currentExercises: WorkoutExerciseLog[]
+): RoutineDay {
+  const existingById = new Map(routineDay.exercises.map((cfg) => [cfg.exerciseId, cfg]));
+
+  return {
+    ...routineDay,
+    exercises: currentExercises.map((ex) => {
+      const existing = existingById.get(ex.exerciseId);
+      const workingSets = ex.sets.filter((s) => !s.isWarmup);
+      const setsToUse = workingSets.length > 0 ? workingSets : ex.sets;
+      const firstSet = setsToUse[0];
+
+      return {
+        exerciseId: ex.exerciseId,
+        customName: existing?.customName,
+        targetSets: setsToUse.length || 3,
+        targetReps: firstSet?.reps || existing?.targetReps || 10,
+        targetWeightKg: firstSet?.weightKg ?? existing?.targetWeightKg,
+        restSeconds: existing?.restSeconds,
+        sets: setsToUse.map((s, idx) => ({
+          setNumber: idx + 1,
+          weightKg: s.weightKg,
+          reps: s.reps,
+        })),
+      };
+    }),
+  };
+}

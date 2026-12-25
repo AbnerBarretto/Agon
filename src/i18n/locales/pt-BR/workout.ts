@@ -72,7 +72,21 @@ export const ptWorkout = {
     deleteSetMin: 'Excluir série (mínimo 1 série)',
     prBadge: 'Novo PR!',
     prSummaryTitle: 'Recordes pessoais ({count})',
-    prEst1rm: '1RM est. {value} kg'
+    prEst1rm: '1RM est. {value} kg',
+    addExerciseBtn: 'Exercício',
+    exerciseOptionsTitle: 'Editar exercício',
+    exerciseOptionsAria: 'Opções de {name}',
+    replaceExercise: 'Trocar exercício',
+    addExerciseBelow: 'Adicionar exercício',
+    deleteExercise: 'Excluir exercício',
+    addExerciseTitle: 'Adicionar exercício',
+    replaceExerciseTitle: 'Trocar exercício',
+    searchExercisePlaceholder: 'Buscar exercício...',
+    searchExerciseEmpty: 'Nenhum exercício encontrado.',
+    updateRoutineTitle: 'Atualizar rotina?',
+    updateRoutineMsg: 'Você alterou os exercícios deste treino. Deseja salvar essas mudanças na sua rotina original?',
+    updateRoutineConfirm: 'Sim, atualizar rotina',
+    updateRoutineSkip: 'Manter só neste treino'
   },
   timers: {
     restTitle: 'Descanso',

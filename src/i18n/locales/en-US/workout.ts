@@ -74,7 +74,21 @@ export const enWorkout: typeof ptWorkout = {
     deleteSetMin: 'Delete set (min 1 set)',
     prBadge: 'New PR!',
     prSummaryTitle: 'Personal records ({count})',
-    prEst1rm: 'Est. 1RM {value} kg'
+    prEst1rm: 'Est. 1RM {value} kg',
+    addExerciseBtn: 'Exercise',
+    exerciseOptionsTitle: 'Edit exercise',
+    exerciseOptionsAria: 'Options for {name}',
+    replaceExercise: 'Swap exercise',
+    addExerciseBelow: 'Add exercise',
+    deleteExercise: 'Remove exercise',
+    addExerciseTitle: 'Add exercise',
+    replaceExerciseTitle: 'Swap exercise',
+    searchExercisePlaceholder: 'Search exercise...',
+    searchExerciseEmpty: 'No exercises found.',
+    updateRoutineTitle: 'Update routine?',
+    updateRoutineMsg: 'You modified the exercises in this workout. Save these changes to your original routine?',
+    updateRoutineConfirm: 'Yes, update routine',
+    updateRoutineSkip: 'Keep for this workout only'
   },
   timers: {
     restTitle: 'Rest',

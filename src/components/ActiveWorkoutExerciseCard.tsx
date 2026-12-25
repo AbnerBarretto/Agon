@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Check, ChevronDown, ChevronUp, Plus, Trophy } from 'lucide-react';
+import { Activity, Check, ChevronDown, ChevronUp, MoreHorizontal, Plus, Trophy } from 'lucide-react';
 import type { WorkoutExerciseLog } from '../types';
 import type { PreviousExerciseRef } from '../services/workoutEngine';
 import { detectSetPR, findBestPRSetIndex, type ExercisePRRecord } from '../services/prEngine';
@@ -13,6 +13,7 @@ interface ActiveWorkoutExerciseCardProps {
   historicalPR?: ExercisePRRecord;
   onToggleCollapse: () => void;
   onOpenMuscleModal: () => void;
+  onOpenExerciseMenu: () => void;
   onOpenSetMenu: (setIdx: number) => void;
   onUpdateWeight: (setIdx: number, weightKg: number) => void;
   onUpdateReps: (setIdx: number, reps: number) => void;
@@ -29,6 +30,7 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
   historicalPR,
   onToggleCollapse,
   onOpenMuscleModal,
+  onOpenExerciseMenu,
   onOpenSetMenu,
   onUpdateWeight,
   onUpdateReps,
@@ -146,7 +148,7 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           <span
             className="tabular-nums"
             style={{
@@ -157,6 +159,30 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
           >
             {doneCount}/{exercise.sets.length}
           </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenExerciseMenu();
+            }}
+            aria-label={t('workout.active.exerciseOptionsAria', {
+              name: getCatalogName(exercise.exerciseId, exercise.exerciseName),
+            })}
+            title={t('workout.active.exerciseOptionsTitle')}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--text-muted)',
+              padding: '4px',
+              borderRadius: '8px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <MoreHorizontal size={18} />
+          </button>
           {isCollapsed ? (
             <ChevronDown size={18} color="var(--text-muted)" />
           ) : (

@@ -324,4 +324,57 @@ describe('ActiveWorkoutView', () => {
     fireEvent.change(repsInput, { target: { value: '12' } });
     expect(repsInput.value).toBe('12');
   });
+
+  it('adds, swaps, and removes exercises mid-workout and prompts to update the routine on finish', () => {
+    AgonStorageService.saveRoutine({
+      id: 'routine-abc',
+      name: 'ABC',
+      isActive: true,
+      createdAt: '2026-12-01T00:00:00Z',
+      days: [sampleDay],
+    });
+    AgonStorageService.setActiveRoutine('routine-abc');
+
+    render(
+      <ActiveWorkoutView
+        routineDay={sampleDay}
+        routineName="ABC"
+        onFinish={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    // 1. Add exercise from sticky header button
+    fireEvent.click(screen.getByRole('button', { name: /^Exercício$/i }));
+    const searchInput = screen.getByPlaceholderText('Buscar exercício...');
+    fireEvent.change(searchInput, { target: { value: 'Rosca Direta' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /Rosca Direta/i })[0]);
+    expect(screen.getAllByText(/Rosca Direta/i).length).toBeGreaterThanOrEqual(1);
+
+    // 2. Open minimalist card menu on first exercise -> swap exercise
+    const optionsButtons = screen.getAllByRole('button', { name: /Opções de/i });
+    fireEvent.click(optionsButtons[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar exercício' }));
+    fireEvent.change(screen.getByPlaceholderText('Buscar exercício...'), {
+      target: { value: 'Crucifixo' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /Crucifixo/i })[0]);
+    expect(screen.getAllByText(/Crucifixo/i).length).toBeGreaterThanOrEqual(1);
+
+    // 3. Open card menu on second exercise -> delete exercise
+    const updatedOptions = screen.getAllByRole('button', { name: /Opções de/i });
+    fireEvent.click(updatedOptions[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir exercício' }));
+    expect(screen.queryByText(/Rosca Direta/i)).not.toBeInTheDocument();
+
+    // 4. Finish workout -> Update Routine prompt appears -> confirm update
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar treino/i }));
+    expect(screen.getByText('Atualizar rotina?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, atualizar rotina' }));
+
+    // Opens finish summary modal and updated the saved active routine
+    expect(screen.getByText('Treino concluído')).toBeInTheDocument();
+    const savedRoutine = AgonStorageService.getActiveRoutine();
+    expect(savedRoutine?.days[0].exercises[0].exerciseId).not.toBe('supino-reto-barra');
+  });
 });

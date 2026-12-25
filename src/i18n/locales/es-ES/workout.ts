@@ -74,7 +74,21 @@ export const esWorkout: typeof ptWorkout = {
     deleteSetMin: 'Eliminar serie (mínimo 1 serie)',
     prBadge: '¡Nuevo PR!',
     prSummaryTitle: 'Récords personales ({count})',
-    prEst1rm: '1RM est. {value} kg'
+    prEst1rm: '1RM est. {value} kg',
+    addExerciseBtn: 'Ejercicio',
+    exerciseOptionsTitle: 'Editar ejercicio',
+    exerciseOptionsAria: 'Opciones de {name}',
+    replaceExercise: 'Cambiar ejercicio',
+    addExerciseBelow: 'Añadir ejercicio',
+    deleteExercise: 'Eliminar ejercicio',
+    addExerciseTitle: 'Añadir ejercicio',
+    replaceExerciseTitle: 'Cambiar ejercicio',
+    searchExercisePlaceholder: 'Buscar ejercicio...',
+    searchExerciseEmpty: 'No se encontraron ejercicios.',
+    updateRoutineTitle: '¿Actualizar rutina?',
+    updateRoutineMsg: 'Cambiaste los ejercicios de este entrenamiento. ¿Quieres guardar estos cambios en tu rutina original?',
+    updateRoutineConfirm: 'Sí, actualizar rutina',
+    updateRoutineSkip: 'Solo en este entrenamiento'
   },
   timers: {
     restTitle: 'Descanso',
