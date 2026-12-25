@@ -41,6 +41,7 @@ export const ptPublic = {
     footerCopy: '© {year} Agon • Aplicativo de Treino Minimalista',
     footerWebApp: 'Web App',
     footerPrivacy: 'Política de Privacidade',
+    footerTerms: 'Termos de Uso',
     footerDeleteAccount: 'Excluir Conta',
     installDialogTitle: 'Instalar o Agon',
     installDialogAndroid: 'Android / Chrome',
@@ -80,38 +81,65 @@ export const ptPublic = {
     openAppBtn: 'Abrir App',
     privacyUpdated: 'Última atualização: Dezembro de 2026',
     privacyTitle: 'Política de Privacidade — Agon',
-    privacyS1Title: '1. Dados que coletamos',
+    privacyS1Title: '1. Dados que coletamos e bases legais (LGPD)',
     privacyS1Intro:
-      'O aplicativo Agon coleta apenas os dados estritamente necessários para fornecer o registro de treinos e a sincronização em nuvem entre seus dispositivos:',
-    privacyS1Item1: 'Dados de conta: nome e endereço de e-mail usados na autenticação.',
+      'O Agon coleta apenas os dados estritamente necessários para registrar seus treinos e sincronizá-los com segurança, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018):',
+    privacyS1Item1:
+      'Dados de conta (Execução de contrato — Art. 7º, V): nome, e-mail e registro de aceite dos Termos e desta Política.',
     privacyS1Item2:
-      'Dados de treino: rotinas criadas, exercícios personalizados, sessões concluídas, cargas, repetições, anotações e histórico opcional de peso corporal.',
-    privacyS2Title: '2. Como armazenamos e protegemos seus dados',
+      'Dados de treino (Execução de contrato — Art. 7º, V): rotinas, exercícios personalizados, sessões, cargas, repetições e observações.',
+    privacyS1Item3:
+      'Dados opcionais de saúde e lembretes (Consentimento específico — Art. 11, I): histórico opcional de peso corporal e preferências de notificações, ambos opcionais e revogáveis a qualquer momento.',
+    privacyS2Title: '2. Armazenamento, operadores e transferência internacional',
     privacyS2Item1:
-      'Os dados ficam armazenados localmente no seu dispositivo (localStorage e IndexedDB) para funcionamento 100% offline.',
+      'Os dados ficam salvos localmente no aparelho (localStorage e IndexedDB) para funcionamento 100% offline na academia.',
     privacyS2Item2:
-      'Quando conectado à internet com conta ativa, os dados são sincronizados via HTTPS com banco de dados protegido por autenticação e isolamento por usuário (Row Level Security — RLS) na infraestrutura Supabase.',
-    privacyS2Item3: 'Não vendemos, alugamos nem compartilhamos seus dados pessoais com terceiros ou redes de anúncios.',
+      'Com conta ativa e conexão à internet, os dados são sincronizados via HTTPS com banco de dados isolado por usuário (Row Level Security — RLS) na infraestrutura Supabase.',
+    privacyS2Item3:
+      'Subprocessadores e transferência internacional (Art. 33): utilizamos Supabase (autenticação e banco em nuvem) e Vercel (hospedagem do Web App), que podem processar dados em servidores fora do Brasil sob criptografia em trânsito (TLS) e salvaguardas contratuais.',
+    privacyS2Item4: 'Não vendemos, alugamos nem compartilhamos seus dados pessoais com terceiros ou redes de anúncios.',
     privacyS3Title: '3. Permissões do aplicativo Android',
-    privacyS3Item1: 'Notificações (opcional): usada exclusivamente para avisar o término do cronômetro de descanso entre séries.',
+    privacyS3Item1:
+      'Notificações (opcional): usadas para avisar o término do cronômetro de descanso e enviar lembretes locais de treino e proteção de sequência, totalmente configuráveis ou desativáveis em Configurações.',
     privacyS3Item2: 'Vibração (Haptics): usada para retorno tátil ao concluir séries e encerrar o descanso.',
-    privacyS4Title: '4. Seus direitos e exclusão de conta',
+    privacyS4Title: '4. Direitos do titular (Art. 18), retenção e exclusão',
     privacyS4Body:
-      'Você pode exportar um backup em JSON/CSV ou excluir permanentemente sua conta e todos os seus dados a qualquer momento direto pelo app (Menu Perfil → Meu perfil → Dados e conta → Excluir minha conta) ou seguindo as instruções em /excluir-conta.',
+      'Você tem direito a acesso, correção, portabilidade (exportação em CSV/JSON), revogação de consentimento, petição à ANPD e exclusão permanente da conta a qualquer momento direto no app (Perfil → Configurações → Excluir minha conta) ou em',
+    privacyS4Retention:
+      'Retenção: seus dados permanecem armazenados apenas enquanto sua conta estiver ativa e são eliminados de forma imediata e irreversível após a exclusão, salvo eventual obrigação legal.',
+    privacyS5Title: '5. Controlador, Encarregado (DPO) e menores de idade',
+    privacyS5Controller:
+      'Controlador e Encarregado pelo Tratamento de Dados (Art. 41 LGPD): Equipe Agon — canal oficial de privacidade e suporte: contato@agon.app (prazo de resposta de até 15 dias).',
+    privacyS5Minors:
+      'Menores de idade (Art. 14 LGPD): o Agon destina-se a maiores de 16 anos. Caso identifiquemos coleta indevida sem autorização de responsável legal, os dados serão excluídos imediatamente mediante aviso em contato@agon.app.',
+    readTermsBtn: 'Ler Termos de Uso',
+    termsTitle: 'Termos de Uso — Agon',
+    termsS1Title: '1. Objeto e licença de uso',
+    termsS1Body:
+      'O Agon oferece um diário minimalista de treinos (Web App e Android) com funcionamento offline-first e sincronização opcional em nuvem. Concedemos a você uma licença pessoal, revogável e não exclusiva para uso individual do aplicativo.',
+    termsS2Title: '2. Aviso de saúde e responsabilidade física',
+    termsS2Body:
+      'O Agon é uma ferramenta de registro e acompanhamento de treinos. Ele não fornece diagnóstico médico, prescrição clínica nem substitui orientação de médicos, nutricionistas ou profissionais de Educação Física. Pratique exercícios respeitando seus limites físicos.',
+    termsS3Title: '3. Conta, dados e disponibilidade',
+    termsS3Body:
+      'Você é responsável pela confidencialidade da sua senha e pelos dados inseridos. Embora o Agon priorize funcionamento offline e backup na nuvem, recomendamos exportar cópias periódicas em JSON/CSV nas Configurações.',
+    termsS4Title: '4. Cancelamento, alterações e contato',
+    termsS4Body:
+      'Você pode encerrar sua conta e apagar todos os seus dados a qualquer momento pelo aplicativo ou pelo canal contato@agon.app. Alterações relevantes nestes Termos serão comunicadas no aplicativo.',
     deleteEyebrow: 'Controle dos seus dados',
     deleteTitle: 'Exclusão de Conta e Dados — Agon',
-    deleteS1Title: 'Como excluir sua conta imediatamente pelo aplicativo',
+    deleteS1Title: 'Como excluir sua conta imediatamente pelo aplicativo ou Web App',
     deleteS1Step1: 'Abra o Agon (no Android ou pelo Web App) e faça login na sua conta.',
-    deleteS1Step2: 'Toque no ícone de Perfil no canto superior direito e acesse Meu perfil.',
-    deleteS1Step3: 'Role até a seção Dados e conta.',
-    deleteS1Step4: 'Toque em Excluir minha conta e confirme a ação.',
+    deleteS1Step2: 'Toque no ícone de Perfil no canto superior direito para abrir sua aba de evolução.',
+    deleteS1Step3: 'Toque no ícone de Configurações (engrenagem) no canto superior direito.',
+    deleteS1Step4: 'Role até o final e toque em Excluir minha conta (ou acesse Central da Conta → Segurança e privacidade) e confirme.',
     deleteS2Title: 'O que é removido permanentemente',
-    deleteS2Item1: 'Seu perfil (nome, e-mail e credenciais de autenticação).',
+    deleteS2Item1: 'Seu perfil (nome, e-mail, registro de consentimento e credenciais de autenticação).',
     deleteS2Item2:
       'Todas as suas rotinas de treino, histórico de sessões, registros de peso corporal e exercícios personalizados sincronizados na nuvem.',
     deleteS2Item3: 'Os dados salvos em cache local (localStorage e IndexedDB) no dispositivo atual.',
     deleteS2Note:
-      'A exclusão na nuvem é processada de forma imediata e irreversível. Caso queira guardar uma cópia antes de apagar, use o botão Exportar dados na mesma tela.',
+      'A exclusão na nuvem é processada de forma imediata e irreversível. Se preferir solicitar apoio ou não tiver acesso ao app, envie um e-mail para contato@agon.app usando o e-mail cadastrado.',
     deleteGoAppBtn: 'Ir para o App para excluir conta',
     deleteReadPrivacyBtn: 'Ler Política de Privacidade'
   }

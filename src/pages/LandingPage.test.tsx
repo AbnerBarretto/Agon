@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { resolveAppRoute } from '../utils/routing';
 import { LandingPage } from './LandingPage';
-import { PrivacyPolicyPage, DeleteAccountPage } from './LegalPages';
+import { PrivacyPolicyPage, TermsOfUsePage, DeleteAccountPage } from './LegalPages';
 
 describe('resolveAppRoute (unified routing)', () => {
   it('routes web browser visitors to landing, app, download, and legal pages', () => {
@@ -37,15 +37,26 @@ describe('LandingPage & LegalPages', () => {
     fireEvent.click(screen.getByRole('link', { name: /Política de Privacidade/i }));
     expect(onNavigate).toHaveBeenCalledWith('/privacidade');
 
+    fireEvent.click(screen.getByRole('link', { name: /Termos de Uso/i }));
+    expect(onNavigate).toHaveBeenCalledWith('/termos');
+
     fireEvent.click(screen.getByRole('link', { name: /Excluir Conta/i }));
     expect(onNavigate).toHaveBeenCalledWith('/excluir-conta');
   });
 
-  it('renders privacy policy and account deletion pages required by Google Play', () => {
-    const { rerender } = render(<PrivacyPolicyPage onNavigate={vi.fn()} onOpenApp={vi.fn()} />);
+  it('renders privacy policy, terms of use, and account deletion pages required by Google Play & LGPD', () => {
+    const onNavigate = vi.fn();
+    const { rerender } = render(<PrivacyPolicyPage onNavigate={onNavigate} onOpenApp={vi.fn()} />);
     expect(screen.getByText(/Política de Privacidade — Agon/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/contato@agon\.app/i).length).toBeGreaterThanOrEqual(1);
 
-    rerender(<DeleteAccountPage onNavigate={vi.fn()} onOpenApp={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Ler Termos de Uso/i }));
+    expect(onNavigate).toHaveBeenCalledWith('/termos');
+
+    rerender(<TermsOfUsePage onNavigate={onNavigate} onOpenApp={vi.fn()} />);
+    expect(screen.getByText(/Termos de Uso — Agon/i)).toBeInTheDocument();
+
+    rerender(<DeleteAccountPage onNavigate={onNavigate} onOpenApp={vi.fn()} />);
     expect(screen.getByText(/Exclusão de Conta e Dados — Agon/i)).toBeInTheDocument();
   });
 

@@ -43,6 +43,7 @@ export const enPublic: typeof ptPublic = {
     footerCopy: '© {year} Agon • Minimalist Workout Tracker',
     footerWebApp: 'Web App',
     footerPrivacy: 'Privacy Policy',
+    footerTerms: 'Terms of Use',
     footerDeleteAccount: 'Delete Account',
     installDialogTitle: 'Install Agon',
     installDialogAndroid: 'Android / Chrome',
@@ -82,38 +83,65 @@ export const enPublic: typeof ptPublic = {
     openAppBtn: 'Open App',
     privacyUpdated: 'Last updated: December 2026',
     privacyTitle: 'Privacy Policy — Agon',
-    privacyS1Title: '1. Data we collect',
+    privacyS1Title: '1. Data we collect & legal bases (LGPD)',
     privacyS1Intro:
-      'Agon collects only the data strictly needed to provide workout logging and cloud sync across your devices:',
-    privacyS1Item1: 'Account data: name and email address used for authentication.',
+      'Agon collects only the data strictly needed to provide workout logging and secure cloud sync, in compliance with Brazilian LGPD (Law 13.709/2018) and Google Play policies:',
+    privacyS1Item1:
+      'Account data (Contract performance): name, email address, and acceptance timestamp of our Terms and Privacy Policy.',
     privacyS1Item2:
-      'Workout data: created routines, custom exercises, finished workouts, weights, reps, notes, and optional bodyweight logs.',
-    privacyS2Title: '2. How we store and protect your data',
+      'Workout data (Contract performance): routines, custom exercises, finished sessions, weights, reps, and session notes.',
+    privacyS1Item3:
+      'Optional health & reminder data (Explicit consent): optional bodyweight logs and reminder preferences, both optional and revocable anytime.',
+    privacyS2Title: '2. Storage, processors & international transfer',
     privacyS2Item1:
-      'Data is stored locally on your device (localStorage and IndexedDB) for 100% offline operation.',
+      'Data is stored locally on your device (localStorage and IndexedDB) for 100% offline operation at the gym.',
     privacyS2Item2:
       'When online with an active account, data syncs over HTTPS to a database protected by authentication and user isolation (Row Level Security — RLS) on Supabase.',
-    privacyS2Item3: 'We do not sell, rent, or share your personal data with third parties or ad networks.',
+    privacyS2Item3:
+      'Subprocessors & international transfer: we use Supabase (auth and cloud database) and Vercel (Web App hosting), which may process data on servers outside Brazil under TLS encryption and contractual safeguards.',
+    privacyS2Item4: 'We do not sell, rent, or share your personal data with third parties or ad networks.',
     privacyS3Title: '3. Android app permissions',
-    privacyS3Item1: 'Notifications (optional): used exclusively to alert you when your rest timer finishes.',
+    privacyS3Item1:
+      'Notifications (optional): used to alert you when your rest timer finishes and to deliver local workout and streak reminders, fully configurable or removable in Settings.',
     privacyS3Item2: 'Vibration (Haptics): used for tactile feedback when completing sets and finishing rest.',
-    privacyS4Title: '4. Your rights & account deletion',
+    privacyS4Title: '4. Your rights, retention & account deletion',
     privacyS4Body:
-      'You can export a JSON/CSV backup or permanently delete your account and all data anytime directly inside the app (Profile Menu → My profile → Data & account → Delete my account) or at /excluir-conta.',
+      'You have the right to access, correct, export (CSV/JSON portability), revoke consent, contact data authorities, or permanently delete your account anytime inside the app (Profile → Settings → Delete my account) or at',
+    privacyS4Retention:
+      'Retention: your data is kept only while your account is active and is immediately and irreversibly erased upon deletion, unless retention is required by law.',
+    privacyS5Title: '5. Data Controller, DPO contact & minors',
+    privacyS5Controller:
+      'Data Controller & Privacy Officer (DPO): Agon Team — official privacy and support email: contato@agon.app (response within 15 days).',
+    privacyS5Minors:
+      'Minors: Agon is intended for users aged 16 and older. If data from a minor without parental authorization is reported to contato@agon.app, it will be deleted immediately.',
+    readTermsBtn: 'Read Terms of Use',
+    termsTitle: 'Terms of Use — Agon',
+    termsS1Title: '1. Service & license',
+    termsS1Body:
+      'Agon provides a minimalist workout tracker (Web App and Android) with offline-first storage and optional cloud sync. We grant you a personal, revocable, non-exclusive license for individual use.',
+    termsS2Title: '2. Health & fitness disclaimer',
+    termsS2Body:
+      'Agon is a workout logging and tracking tool. It does not provide medical advice, clinical diagnosis, or replace certified medical or fitness professionals. Train safely within your physical limits.',
+    termsS3Title: '3. Account, data & availability',
+    termsS3Body:
+      'You are responsible for keeping your credentials secure and for the data you log. While Agon prioritizes offline reliability and cloud sync, we recommend periodic JSON/CSV backups from Settings.',
+    termsS4Title: '4. Termination, updates & contact',
+    termsS4Body:
+      'You may delete your account and all data anytime via the app or by contacting contato@agon.app. Material updates to these Terms will be communicated in-app.',
     deleteEyebrow: 'Your data control',
     deleteTitle: 'Account & Data Deletion — Agon',
-    deleteS1Title: 'How to delete your account immediately in the app',
+    deleteS1Title: 'How to delete your account immediately in the app or Web App',
     deleteS1Step1: 'Open Agon (on Android or Web App) and sign in to your account.',
-    deleteS1Step2: 'Tap the Profile icon in the top right and open My profile.',
-    deleteS1Step3: 'Scroll down to Data & account.',
-    deleteS1Step4: 'Tap Delete my account and confirm.',
+    deleteS1Step2: 'Tap the Profile icon in the top right to open your Progress tab.',
+    deleteS1Step3: 'Tap the Settings gear icon in the top right.',
+    deleteS1Step4: 'Scroll down and tap Delete my account (or Account Hub → Security and privacy) and confirm.',
     deleteS2Title: 'What is permanently removed',
-    deleteS2Item1: 'Your profile (name, email, and authentication credentials).',
+    deleteS2Item1: 'Your profile (name, email, consent metadata, and authentication credentials).',
     deleteS2Item2:
       'All your workout routines, session history, bodyweight logs, and custom exercises synced to the cloud.',
     deleteS2Item3: 'Cached local data (localStorage and IndexedDB) on your current device.',
     deleteS2Note:
-      'Cloud deletion is immediate and irreversible. If you want a copy first, use Export data on the same screen.',
+      'Cloud deletion is immediate and irreversible. If you need assistance or cannot access the app, email contato@agon.app from your registered address.',
     deleteGoAppBtn: 'Open App to delete account',
     deleteReadPrivacyBtn: 'Read Privacy Policy'
   }
