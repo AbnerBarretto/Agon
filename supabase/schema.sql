@@ -3,12 +3,11 @@
 -- Execute este script no SQL Editor do seu painel Supabase
 -- ============================================================================
 
--- 1. Tabela de Perfis de Usuário
+-- 1. Tabela de Perfis de Usuário (credenciais gerenciadas exclusivamente pelo Supabase Auth)
 CREATE TABLE IF NOT EXISTS public.profiles (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
-  password_hash TEXT,
   current_streak_days INTEGER DEFAULT 0,
   highest_streak_days INTEGER DEFAULT 0,
   misses_this_week INTEGER DEFAULT 0,
@@ -22,7 +21,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 );
 
 -- Garante compatibilidade caso a tabela profiles já existisse de uma versão anterior
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS password_hash TEXT;
+-- Minimização LGPD (Art. 6º, III): remove coluna legada password_hash caso não seja mais utilizada
+ALTER TABLE public.profiles DROP COLUMN IF EXISTS password_hash;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS current_streak_days INTEGER DEFAULT 0;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS highest_streak_days INTEGER DEFAULT 0;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS misses_this_week INTEGER DEFAULT 0;
