@@ -41,6 +41,9 @@ const LandingPage = lazy(() =>
 const PrivacyPolicyPage = lazy(() =>
   import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage }))
 );
+const TermsOfUsePage = lazy(() =>
+  import('./pages/LegalPages').then((m) => ({ default: m.TermsOfUsePage }))
+);
 const DeleteAccountPage = lazy(() =>
   import('./pages/LegalPages').then((m) => ({ default: m.DeleteAccountPage }))
 );
@@ -115,7 +118,11 @@ function AppShell() {
   }, []);
 
   useEffect(() => {
-    void syncNativeStatusBar(route === 'landing' || route === 'privacy' || route === 'delete-account' ? 'dark' : theme);
+    void syncNativeStatusBar(
+      route === 'landing' || route === 'privacy' || route === 'terms' || route === 'delete-account'
+        ? 'dark'
+        : theme
+    );
   }, [theme, route]);
 
   useEffect(() => {
@@ -215,6 +222,14 @@ function AppShell() {
     return (
       <Suspense fallback={null}>
         <PrivacyPolicyPage onNavigate={navigate} onOpenApp={handleOpenApp} />
+      </Suspense>
+    );
+  }
+
+  if (route === 'terms') {
+    return (
+      <Suspense fallback={null}>
+        <TermsOfUsePage onNavigate={navigate} onOpenApp={handleOpenApp} />
       </Suspense>
     );
   }

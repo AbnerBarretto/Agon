@@ -18,6 +18,8 @@ describe('routing utilities (routes & tabs)', () => {
     expect(resolveAppRoute('/', '?install=1')).toBe('download');
     expect(resolveAppRoute('/privacidade', '')).toBe('privacy');
     expect(resolveAppRoute('/privacy', '')).toBe('privacy');
+    expect(resolveAppRoute('/termos', '')).toBe('terms');
+    expect(resolveAppRoute('/terms', '')).toBe('terms');
     expect(resolveAppRoute('/excluir-conta', '')).toBe('delete-account');
     expect(resolveAppRoute('/delete-account', '')).toBe('delete-account');
 
@@ -54,6 +56,7 @@ describe('routing utilities (routes & tabs)', () => {
     expect(getRoutePath('landing')).toBe('/');
     expect(getRoutePath('download')).toBe('/download');
     expect(getRoutePath('privacy')).toBe('/privacidade');
+    expect(getRoutePath('terms')).toBe('/termos');
     expect(getRoutePath('delete-account')).toBe('/excluir-conta');
     expect(getRoutePath('app', 'treino')).toBe('/app');
     expect(getRoutePath('app', 'rotinas')).toBe('/app/rotinas');

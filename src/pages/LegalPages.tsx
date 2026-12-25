@@ -68,6 +68,7 @@ export const PrivacyPolicyPage: React.FC<LegalPageProps> = ({ onNavigate, onOpen
           <ul>
             <li>{t('public.legal.privacyS1Item1')}</li>
             <li>{t('public.legal.privacyS1Item2')}</li>
+            <li>{t('public.legal.privacyS1Item3')}</li>
           </ul>
         </section>
 
@@ -77,6 +78,7 @@ export const PrivacyPolicyPage: React.FC<LegalPageProps> = ({ onNavigate, onOpen
             <li>{t('public.legal.privacyS2Item1')}</li>
             <li>{t('public.legal.privacyS2Item2')}</li>
             <li>{t('public.legal.privacyS2Item3')}</li>
+            <li>{t('public.legal.privacyS2Item4')}</li>
           </ul>
         </section>
 
@@ -103,7 +105,79 @@ export const PrivacyPolicyPage: React.FC<LegalPageProps> = ({ onNavigate, onOpen
               /excluir-conta
             </a>
           </p>
+          <p>{t('public.legal.privacyS4Retention')}</p>
         </section>
+
+        <section className="agon-legal-section">
+          <h2>{t('public.legal.privacyS5Title')}</h2>
+          <p>{t('public.legal.privacyS5Controller')}</p>
+          <p>{t('public.legal.privacyS5Minors')}</p>
+        </section>
+
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => onNavigate('/termos')}
+            className="agon-landing-pill agon-landing-pill-outline"
+          >
+            {t('public.legal.readTermsBtn')}
+          </button>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export const TermsOfUsePage: React.FC<LegalPageProps> = ({ onNavigate, onOpenApp }) => {
+  const { t } = useI18n();
+  return (
+    <div className="agon-landing-page">
+      <LegalHeader onNavigate={onNavigate} onOpenApp={onOpenApp} />
+
+      <main className="agon-legal-main">
+        <div>
+          <p className="agon-landing-eyebrow" style={{ marginBottom: '12px' }}>
+            {t('public.legal.privacyUpdated')}
+          </p>
+          <h1>{t('public.legal.termsTitle')}</h1>
+        </div>
+
+        <section className="agon-legal-section">
+          <h2>{t('public.legal.termsS1Title')}</h2>
+          <p>{t('public.legal.termsS1Body')}</p>
+        </section>
+
+        <section className="agon-legal-section">
+          <h2>{t('public.legal.termsS2Title')}</h2>
+          <p>{t('public.legal.termsS2Body')}</p>
+        </section>
+
+        <section className="agon-legal-section">
+          <h2>{t('public.legal.termsS3Title')}</h2>
+          <p>{t('public.legal.termsS3Body')}</p>
+        </section>
+
+        <section className="agon-legal-section">
+          <h2>{t('public.legal.termsS4Title')}</h2>
+          <p>{t('public.legal.termsS4Body')}</p>
+        </section>
+
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={onOpenApp}
+            className="agon-landing-pill agon-landing-pill-solid"
+          >
+            {t('public.legal.openAppBtn')}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('/privacidade')}
+            className="agon-landing-pill agon-landing-pill-outline"
+          >
+            {t('public.legal.deleteReadPrivacyBtn')}
+          </button>
+        </div>
       </main>
     </div>
   );

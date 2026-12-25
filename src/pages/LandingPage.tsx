@@ -263,6 +263,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {t('public.landing.footerPrivacy')}
             </a>
             <a
+              href="/termos"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('/termos');
+              }}
+            >
+              {t('public.landing.footerTerms')}
+            </a>
+            <a
               href="/excluir-conta"
               onClick={(e) => {
                 e.preventDefault();

@@ -1,4 +1,4 @@
-export type AppRoute = 'landing' | 'app' | 'download' | 'privacy' | 'delete-account';
+export type AppRoute = 'landing' | 'app' | 'download' | 'privacy' | 'terms' | 'delete-account';
 export type AppTab = 'treino' | 'rotinas' | 'mapa' | 'progresso';
 
 export function resolveAppRoute(
@@ -10,6 +10,7 @@ export function resolveAppRoute(
   const params = new URLSearchParams(search);
 
   if (path === '/privacidade' || path === '/privacy') return 'privacy';
+  if (path === '/termos' || path === '/terms') return 'terms';
   if (path === '/excluir-conta' || path === '/delete-account') return 'delete-account';
 
   if (options?.isNative || options?.isStandalone) {
@@ -75,6 +76,8 @@ export function getRoutePath(route: AppRoute, tab: AppTab = 'treino'): string {
       return '/download';
     case 'privacy':
       return '/privacidade';
+    case 'terms':
+      return '/termos';
     case 'delete-account':
       return '/excluir-conta';
     case 'app':

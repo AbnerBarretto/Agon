@@ -43,6 +43,7 @@ export const esPublic: typeof ptPublic = {
     footerCopy: '© {year} Agon • Aplicación de Entrenamiento Minimalista',
     footerWebApp: 'Web App',
     footerPrivacy: 'Política de Privacidad',
+    footerTerms: 'Términos de Uso',
     footerDeleteAccount: 'Eliminar Cuenta',
     installDialogTitle: 'Instalar Agon',
     installDialogAndroid: 'Android / Chrome',
@@ -82,37 +83,64 @@ export const esPublic: typeof ptPublic = {
     openAppBtn: 'Abrir App',
     privacyUpdated: 'Última actualización: Diciembre de 2026',
     privacyTitle: 'Política de Privacidad — Agon',
-    privacyS1Title: '1. Datos que recopilamos',
+    privacyS1Title: '1. Datos que recopilamos y bases legales (LGPD)',
     privacyS1Intro:
-      'Agon recopila únicamente los datos necesarios para ofrecer el registro de entrenamientos y la sincronización en la nube:',
-    privacyS1Item1: 'Datos de cuenta: nombre y correo electrónico usados en la autenticación.',
+      'Agon recopila únicamente los datos necesarios para ofrecer el registro de entrenamientos y sincronización segura, conforme a la LGPD (Ley 13.709/2018):',
+    privacyS1Item1:
+      'Datos de cuenta (Ejecución de contrato): nombre, correo electrónico y registro de aceptación de Términos y Privacidad.',
     privacyS1Item2:
-      'Datos de entrenamiento: rutinas creadas, ejercicios personalizados, sesiones, cargas, repeticiones, notas y peso corporal opcional.',
-    privacyS2Title: '2. Cómo almacenamos y protegemos tus datos',
+      'Datos de entrenamiento (Ejecución de contrato): rutinas, ejercicios personalizados, sesiones, cargas, repeticiones y notas.',
+    privacyS1Item3:
+      'Datos opcionales de salud y recordatorios (Consentimiento específico): peso corporal opcional y preferencias de notificaciones, revocables en cualquier momento.',
+    privacyS2Title: '2. Almacenamiento, proveedores y transferencia internacional',
     privacyS2Item1:
       'Los datos se guardan localmente en tu dispositivo (localStorage e IndexedDB) para funcionar 100% offline.',
     privacyS2Item2:
       'Con internet, se sincronizan vía HTTPS en una base de datos protegida con Row Level Security (RLS) en Supabase.',
-    privacyS2Item3: 'No vendemos, alquilamos ni compartimos tus datos personales con terceros.',
+    privacyS2Item3:
+      'Subprocesadores y transferencia internacional: utilizamos Supabase (autenticación y base en la nube) y Vercel (alojamiento Web App), bajo cifrado TLS y salvaguardas contractuales.',
+    privacyS2Item4: 'No vendemos, alquilamos ni compartimos tus datos personales con terceros ni redes publicitarias.',
     privacyS3Title: '3. Permisos de la app Android',
-    privacyS3Item1: 'Notificaciones (opcional): para avisar el fin del descanso entre series.',
+    privacyS3Item1:
+      'Notificaciones (opcional): para avisar el fin del descanso y enviar recordatorios locales de entrenamiento y racha, configurables en Configuración.',
     privacyS3Item2: 'Vibración (Haptics): para respuesta táctil al completar series y terminar descansos.',
-    privacyS4Title: '4. Tus derechos y eliminación de cuenta',
+    privacyS4Title: '4. Tus derechos, retención y eliminación de cuenta',
     privacyS4Body:
-      'Puedes exportar una copia JSON/CSV o eliminar tu cuenta permanentemente desde la app (Perfil → Configuración → Seguridad y privacidad → Eliminar mi cuenta) o en /excluir-conta.',
+      'Tienes derecho a acceso, corrección, portabilidad (CSV/JSON), revocación de consentimiento y eliminación permanente desde la app (Perfil → Configuración → Eliminar mi cuenta) o en',
+    privacyS4Retention:
+      'Retención: tus datos se conservan solo mientras tu cuenta esté activa y se eliminan de forma inmediata e irreversible tras la baja, salvo obligación legal.',
+    privacyS5Title: '5. Responsable, DPO y menores de edad',
+    privacyS5Controller:
+      'Responsable y Delegado de Protección de Datos (DPO): Equipo Agon — canal oficial: contato@agon.app (respuesta en hasta 15 días).',
+    privacyS5Minors:
+      'Menores de edad: Agon está dirigido a mayores de 16 años. Si se detecta registro sin autorización legal, eliminaremos los datos de inmediato escribiendo a contato@agon.app.',
+    readTermsBtn: 'Leer Términos de Uso',
+    termsTitle: 'Términos de Uso — Agon',
+    termsS1Title: '1. Objeto y licencia de uso',
+    termsS1Body:
+      'Agon ofrece un diario minimalista de entrenamiento (Web App y Android) con funcionamiento offline-first y sincronización opcional en la nube para uso personal.',
+    termsS2Title: '2. Aviso de salud y responsabilidad física',
+    termsS2Body:
+      'Agon es una herramienta de registro de entrenamientos y no sustituye asesoramiento médico, nutricional ni de profesionales de la educación física. Entrena respetando tus límites.',
+    termsS3Title: '3. Cuenta, datos y disponibilidad',
+    termsS3Body:
+      'Eres responsable de la confidencialidad de tus credenciales y de los datos registrados. Recomendamos exportar copias periódicas en JSON/CSV desde Configuración.',
+    termsS4Title: '4. Cancelación, cambios y contacto',
+    termsS4Body:
+      'Puedes eliminar tu cuenta y todos tus datos en cualquier momento desde la app o escribiendo a contato@agon.app.',
     deleteEyebrow: 'Control de tus datos',
     deleteTitle: 'Eliminación de Cuenta y Datos — Agon',
-    deleteS1Title: 'Cómo eliminar tu cuenta desde la app',
+    deleteS1Title: 'Cómo eliminar tu cuenta desde la app o Web App',
     deleteS1Step1: 'Abre Agon e inicia sesión.',
     deleteS1Step2: 'Toca el icono de Perfil y luego el engranaje de Configuración.',
-    deleteS1Step3: 'Entra en Centro de Cuenta → Seguridad y privacidad.',
+    deleteS1Step3: 'Desliza hasta el final o entra en Centro de Cuenta → Seguridad y privacidad.',
     deleteS1Step4: 'Toca Eliminar mi cuenta y confirma.',
     deleteS2Title: 'Qué se elimina permanentemente',
-    deleteS2Item1: 'Tu perfil (nombre, correo y credenciales).',
+    deleteS2Item1: 'Tu perfil (nombre, correo, consentimiento y credenciales).',
     deleteS2Item2: 'Todas tus rutinas, historial, registros de peso y ejercicios personalizados en la nube.',
     deleteS2Item3: 'Los datos locales en caché (localStorage e IndexedDB) de este dispositivo.',
     deleteS2Note:
-      'La eliminación en la nube es inmediata e irreversible. Si quieres guardar una copia, usa Exportar datos antes de eliminar.',
+      'La eliminación en la nube es inmediata e irreversible. Si necesitas ayuda, escribe a contato@agon.app desde tu correo registrado.',
     deleteGoAppBtn: 'Ir a la App para eliminar cuenta',
     deleteReadPrivacyBtn: 'Leer Política de Privacidad'
   }
