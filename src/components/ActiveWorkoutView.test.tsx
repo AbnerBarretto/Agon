@@ -162,12 +162,12 @@ describe('ActiveWorkoutView', () => {
     fireEvent.change(weightInputs[0], { target: { value: '70' } });
     fireEvent.change(repsInputs[0], { target: { value: '8' } });
 
-    // Quick add & remove set buttons
+    // Quick add via Bottom Sheet
     fireEvent.click(screen.getByRole('button', { name: /Adicionar série$/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Remover última/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Série de exercício/i }));
 
-    // Open & close muscle modal
-    fireEvent.click(screen.getByRole('button', { name: /Músculos/i }));
+    // Open & close muscle modal by clicking exercise name
+    fireEvent.click(screen.getByRole('button', { name: /^Supino Reto com Barra$/i }));
     expect(screen.getByText('Foco principal')).toBeInTheDocument();
     const overlay = document.querySelector('.modal-overlay');
     if (overlay) fireEvent.click(overlay);
@@ -181,12 +181,6 @@ describe('ActiveWorkoutView', () => {
     fireEvent.click(screen.getByTitle(/Pular descanso/i));
     expect(screen.queryByText('Descanso ativo')).not.toBeInTheDocument();
 
-    // Toggle manual rest from top bar on & off
-    fireEvent.click(screen.getByRole('button', { name: /Descanso/i }));
-    expect(screen.getByText('Descanso ativo')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: /Descanso/i })[0]);
-    expect(screen.queryByText('Descanso ativo')).not.toBeInTheDocument();
-
     // Update cardio duration, intensity, and mark completed
     const cardioDuration = screen.getByDisplayValue('15');
     fireEvent.change(cardioDuration, { target: { value: '25' } });
@@ -197,9 +191,10 @@ describe('ActiveWorkoutView', () => {
     const cardioSection = screen.getByText('Esteira').closest('div')!.parentElement!;
     fireEvent.click(cardioSection.querySelector('button')!);
 
-    // Collapse & expand exercise card
-    fireEvent.click(screen.getByText('Supino Reto com Barra'));
-    fireEvent.click(screen.getByText('Supino Reto com Barra'));
+    // Collapse & expand exercise card via card header row
+    const counter = screen.getByText('1/3');
+    fireEvent.click(counter);
+    fireEvent.click(counter);
 
     // Finish workout with bodyweight & notes
     fireEvent.click(screen.getByRole('button', { name: /Finalizar treino/i }));
@@ -276,8 +271,9 @@ describe('ActiveWorkoutView', () => {
     expect(document.querySelectorAll('[data-pr-row="true"]')).toHaveLength(1);
     expect(screen.getByText('Novo PR!')).toBeInTheDocument();
 
-    // Add a 3rd set on Exercise 1 so completing Set 2 doesn't auto-collapse, then beat Set 1 on Set 2 (80kg x 10)
+    // Add a 3rd set on Exercise 1 via Bottom Sheet so completing Set 2 doesn't auto-collapse, then beat Set 1 on Set 2 (80kg x 10)
     fireEvent.click(screen.getAllByRole('button', { name: /Adicionar série$/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Série de exercício/i }));
     const updatedWeightInputs = screen.getAllByLabelText(/Carga da série/i);
     fireEvent.change(updatedWeightInputs[1], { target: { value: '80' } });
     const updatedCheckButtons = screen.getAllByLabelText(/Marcar série .* como concluída/i);
@@ -344,8 +340,8 @@ describe('ActiveWorkoutView', () => {
       />
     );
 
-    // 1. Add exercise from sticky header button
-    fireEvent.click(screen.getByRole('button', { name: /^Exercício$/i }));
+    // 1. Add exercise from full-width button above the cards
+    fireEvent.click(screen.getByRole('button', { name: /^Adicionar exercício$/i }));
     const searchInput = screen.getByPlaceholderText('Buscar exercício...');
     fireEvent.change(searchInput, { target: { value: 'Rosca Direta' } });
     fireEvent.click(screen.getAllByRole('button', { name: /Rosca Direta/i })[0]);
@@ -376,5 +372,77 @@ describe('ActiveWorkoutView', () => {
     expect(screen.getByText('Treino concluído')).toBeInTheDocument();
     const savedRoutine = AgonStorageService.getActiveRoutine();
     expect(savedRoutine?.days[0].exercises[0].exerciseId).not.toBe('supino-reto-barra');
+  });
+
+  it('opens per-exercise Rest Bottom Sheet and Add Set Type Bottom Sheet (warmup, failure, dropset)', () => {
+    render(
+      <ActiveWorkoutView
+        routineDay={sampleDay}
+        routineName="ABC"
+        onFinish={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    // 1. Open Rest Bottom Sheet from pill and pick 2min
+    fireEvent.click(screen.getByRole('button', { name: /Descanso:/i }));
+    expect(screen.getByRole('dialog', { name: 'Tempo de descanso' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '2min' }));
+    expect(screen.getByRole('button', { name: /Descanso: 2min/i })).toBeInTheDocument();
+
+    // Fine-tune with -15s and +15s
+    fireEvent.click(screen.getByRole('button', { name: /Descanso: 2min/i }));
+    const stepBtns = screen.getAllByRole('button', { name: '15s' });
+    fireEvent.click(stepBtns[0]);
+    fireEvent.click(stepBtns[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+
+    // 2. Open Add Set Bottom Sheet -> add failure (F), dropset (D), and warmup (A)
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar série$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Série até a falha/i }));
+    expect(screen.getByRole('button', { name: 'F' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar série$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Drop-set/i }));
+    expect(screen.getByRole('button', { name: 'D' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar série$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Série de aquecimento/i }));
+    expect(screen.getByRole('button', { name: 'A' })).toBeInTheDocument();
+  });
+
+  it('saves exercise notes via Bottom Sheet and opens the barbell Plate Calculator', () => {
+    render(
+      <ActiveWorkoutView
+        routineDay={sampleDay}
+        routineName="ABC"
+        onFinish={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    // 1. Open Note Bottom Sheet and save a note
+    fireEvent.click(screen.getByRole('button', { name: /^Nota$/i }));
+    expect(screen.getByRole('dialog', { name: 'Nota do exercício' })).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/banco no furo 4/i), {
+      target: { value: 'Banco no furo 4' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar nota' }));
+    expect(screen.getByText('Banco no furo 4')).toBeInTheDocument();
+
+    // 2. Open Plate Calculator from card menu and change target weight & bar weight
+    fireEvent.click(screen.getAllByRole('button', { name: /Opções de/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Calculadora de anilhas' }));
+    expect(screen.getByRole('dialog', { name: 'Calculadora de anilhas' })).toBeInTheDocument();
+
+    const targetInput = screen.getByLabelText('Carga total (kg)');
+    fireEvent.change(targetInput, { target: { value: '80' } });
+    expect(screen.getByText(/Por lado: 25kg \+ 5kg/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '15kg' }));
+    expect(screen.getByText(/Total montado: 80 kg/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('dialog', { name: 'Calculadora de anilhas' })).not.toBeInTheDocument();
   });
 });

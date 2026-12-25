@@ -101,7 +101,7 @@ html, body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100%;
   width: 100%;
   transition: background-color 0.2s ease, color 0.2s ease;
@@ -468,26 +468,27 @@ input[type="number"] {
   color: var(--text-muted);
 }
 
-/* Tabela de Séries Limpa (Active Workout) */
+/* Tabela de Séries Limpa (Active Workout — Mobile First) */
 .set-table-header {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 44px;
-  gap: 10px;
+  grid-template-columns: 38px minmax(60px, 0.9fr) minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 6px;
   font-size: 0.72rem;
+  letter-spacing: 0.03em;
   color: var(--text-muted);
   text-align: center;
-  font-weight: 600;
+  font-weight: 700;
   width: 100%;
-  padding: 0 6px 6px;
+  padding: 0 2px 8px;
   align-items: center;
 }
 
 .set-table-row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 44px;
-  gap: 10px;
+  grid-template-columns: 38px minmax(60px, 0.9fr) minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 6px;
   align-items: center;
-  padding: 8px 6px;
+  padding: 6px 2px;
   border-radius: 12px;
   width: 100%;
   background-color: transparent;
@@ -495,22 +496,23 @@ input[type="number"] {
 }
 
 .set-table-row.completed {
-  background-color: rgba(16, 185, 129, 0.08);
+  background-color: rgba(16, 185, 129, 0.09);
 }
 
 .set-input {
   width: 100%;
   min-width: 0;
-  background-color: var(--bg-input);
-  border: 1.5px solid transparent;
+  height: 44px;
+  background-color: transparent;
+  border: 1.5px solid var(--border-medium);
   color: var(--text-primary);
-  border-radius: 10px;
-  padding: 10px 6px;
+  border-radius: 12px;
+  padding: 8px 6px;
   text-align: center;
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 1.02rem;
   outline: none;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
@@ -518,6 +520,13 @@ input[type="number"] {
 .set-input:focus {
   border-color: var(--text-primary);
   background-color: var(--bg-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-table-row,
+  .set-input {
+    transition: none;
+  }
 }
 
 /* Pílulas / Segmented Controls */
@@ -586,6 +595,21 @@ input[type="number"] {
 .body-chart-muscle {
   cursor: pointer;
   transition: opacity 0.2s ease;
+}
+
+.mini-muscle-map .body-chart-container {
+  min-height: 0 !important;
+  height: 52px !important;
+  width: 26px !important;
+  padding: 0 !important;
+}
+
+.mini-muscle-map .body-chart-svg {
+  height: 52px !important;
+  max-height: 52px !important;
+  width: auto !important;
+  max-width: none !important;
+  filter: none !important;
 }
 
 /* Modais Limpos */

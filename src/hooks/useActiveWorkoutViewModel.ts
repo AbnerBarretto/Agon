@@ -6,6 +6,7 @@ import type {
   WorkoutCardioLog,
   CardioIntensity,
   ExerciseDefinition,
+  WorkoutSetType,
 } from '../types';
 import { AgonStorageService, formatDateKey } from '../services/storage';
 import {
@@ -64,11 +65,26 @@ export function useActiveWorkoutViewModel({
   const [collapsedExercises, setCollapsedExercises] = useState<Record<number, boolean>>({});
   const [setMenuTarget, setSetMenuTarget] = useState<{ exIdx: number; setIdx: number } | null>(null);
   const [exerciseMenuTarget, setExerciseMenuTarget] = useState<number | null>(null);
+  const [addSetSheetTarget, setAddSetSheetTarget] = useState<number | null>(null);
+  const [restSheetTarget, setRestSheetTarget] = useState<number | null>(null);
+  const [noteSheetTarget, setNoteSheetTarget] = useState<number | null>(null);
+  const [plateCalcTarget, setPlateCalcTarget] = useState<{
+    exIdx: number;
+    initialWeightKg: number;
+  } | null>(null);
   const [exercisePickerState, setExercisePickerState] = useState<{
     mode: 'add' | 'replace';
     targetIdx?: number;
   } | null>(null);
   const [isUpdateRoutinePromptOpen, setIsUpdateRoutinePromptOpen] = useState(false);
+
+  const [exerciseRestSeconds, setExerciseRestSeconds] = useState<Record<string, number>>(() => {
+    const map: Record<string, number> = {};
+    for (const cfg of routineDay.exercises) {
+      map[cfg.exerciseId] = cfg.restSeconds ?? 60;
+    }
+    return map;
+  });
 
   const [modalConfig, setModalConfig] = useState<AgonModalState>({
     isOpen: false,
@@ -83,6 +99,19 @@ export function useActiveWorkoutViewModel({
       map[cfg.exerciseId] = perf
         ? { date: perf.date, bestWeightKg: perf.bestWeightKg, bestReps: perf.bestReps }
         : null;
+    }
+    return map;
+  });
+
+  const [previousNotes] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    const sessions = AgonStorageService.getWorkoutSessions();
+    for (const s of sessions) {
+      for (const ex of s.exercises) {
+        if (ex.notes?.trim() && !map[ex.exerciseId]) {
+          map[ex.exerciseId] = ex.notes.trim();
+        }
+      }
     }
     return map;
   });
@@ -123,6 +152,10 @@ export function useActiveWorkoutViewModel({
   useHistoryLayer(true, requestDiscardWorkout, 'active-workout');
   useHistoryLayer(Boolean(setMenuTarget), () => setSetMenuTarget(null), 'set-actions-modal');
   useHistoryLayer(exerciseMenuTarget !== null, () => setExerciseMenuTarget(null), 'exercise-actions-modal');
+  useHistoryLayer(addSetSheetTarget !== null, () => setAddSetSheetTarget(null), 'add-set-sheet');
+  useHistoryLayer(restSheetTarget !== null, () => setRestSheetTarget(null), 'rest-sheet');
+  useHistoryLayer(noteSheetTarget !== null, () => setNoteSheetTarget(null), 'note-sheet');
+  useHistoryLayer(Boolean(plateCalcTarget), () => setPlateCalcTarget(null), 'plate-calc-sheet');
   useHistoryLayer(Boolean(exercisePickerState), () => setExercisePickerState(null), 'exercise-picker-modal');
   useHistoryLayer(isUpdateRoutinePromptOpen, () => setIsUpdateRoutinePromptOpen(false), 'update-routine-prompt-modal');
   useHistoryLayer(isFinishing, () => setIsFinishing(false), 'finish-workout-modal');
@@ -202,9 +235,25 @@ export function useActiveWorkoutViewModel({
     };
   }, [isRestRunning]);
 
+  const getExerciseRestSeconds = (exIndex: number): number => {
+    const ex = exercises[exIndex];
+    if (!ex) return 60;
+    if (exerciseRestSeconds[ex.exerciseId] !== undefined) {
+      return exerciseRestSeconds[ex.exerciseId];
+    }
+    return routineDay.exercises[exIndex]?.restSeconds ?? 60;
+  };
+
+  const updateExerciseRestSeconds = (exIndex: number, seconds: number) => {
+    const ex = exercises[exIndex];
+    if (!ex) return;
+    const clamped = Math.max(0, Math.min(600, seconds));
+    setExerciseRestSeconds((prev) => ({ ...prev, [ex.exerciseId]: clamped }));
+  };
+
   const startAutoRestTimer = (exIndex: number) => {
-    const cfg = routineDay.exercises[exIndex];
-    const duration = cfg?.restSeconds || 60;
+    const duration = getExerciseRestSeconds(exIndex);
+    if (duration <= 0) return;
     const exName = exercises[exIndex]?.exerciseName;
     restEndTimeRef.current = Date.now() + duration * 1000;
     lastAlertedSecondRef.current = null;
@@ -313,7 +362,15 @@ export function useActiveWorkoutViewModel({
     });
   };
 
-  const addExtraSet = (exIndex: number, afterSetIndex?: number) => {
+  const addExtraSet = (
+    exIndex: number,
+    afterSetIndex?: number,
+    setType: WorkoutSetType = 'normal'
+  ) => {
+    if (setType === 'warmup') {
+      addWarmupSet(exIndex, afterSetIndex);
+      return;
+    }
     setExercises((prev) => {
       const copy = [...prev];
       const ex = { ...copy[exIndex] };
@@ -325,6 +382,7 @@ export function useActiveWorkoutViewModel({
         weightKg: refSet ? refSet.weightKg : 20,
         completed: false,
         isWarmup: false,
+        setType,
       };
       const nextSets = [...ex.sets];
       if (afterSetIndex !== undefined) {
@@ -435,6 +493,22 @@ export function useActiveWorkoutViewModel({
     setExerciseMenuTarget(null);
   };
 
+  const updateExerciseNote = (exIndex: number, note: string) => {
+    setExercises((prev) => {
+      const copy = [...prev];
+      if (!copy[exIndex]) return prev;
+      copy[exIndex] = { ...copy[exIndex], notes: note.trim() ? note : undefined };
+      return copy;
+    });
+  };
+
+  const openPlateCalculator = (exIndex: number) => {
+    const ex = exercises[exIndex];
+    const topWeight = ex?.sets.reduce((max, s) => Math.max(max, s.weightKg), 0) || 60;
+    setExerciseMenuTarget(null);
+    setPlateCalcTarget({ exIdx: exIndex, initialWeightKg: topWeight });
+  };
+
   const toggleCardioCompleted = (index: number) => {
     setCardios((prev) => {
       const copy = [...prev];
@@ -499,7 +573,9 @@ export function useActiveWorkoutViewModel({
       AgonStorageService.getActiveRoutine();
     if (targetRoutine) {
       const updatedDays = targetRoutine.days.map((d) =>
-        d.id === routineDay.id ? applySessionExercisesToRoutineDay(d, exercises) : d
+        d.id === routineDay.id
+          ? applySessionExercisesToRoutineDay(d, exercises, exerciseRestSeconds)
+          : d
       );
       AgonStorageService.saveRoutine({ ...targetRoutine, days: updatedDays });
     }
@@ -547,6 +623,14 @@ export function useActiveWorkoutViewModel({
     setSetMenuTarget,
     exerciseMenuTarget,
     setExerciseMenuTarget,
+    addSetSheetTarget,
+    setAddSetSheetTarget,
+    restSheetTarget,
+    setRestSheetTarget,
+    noteSheetTarget,
+    setNoteSheetTarget,
+    plateCalcTarget,
+    setPlateCalcTarget,
     exercisePickerState,
     setExercisePickerState,
     isUpdateRoutinePromptOpen,
@@ -554,6 +638,7 @@ export function useActiveWorkoutViewModel({
     modalConfig,
     closeModal: () => setModalConfig((prev) => ({ ...prev, isOpen: false })),
     previousRefs,
+    previousNotes,
     historicalPRs,
     sessionPRs,
     exercises,
@@ -576,6 +661,8 @@ export function useActiveWorkoutViewModel({
     toggleManualRest,
     stopRestTimer,
     adjustRestTime,
+    getExerciseRestSeconds,
+    updateExerciseRestSeconds,
     toggleExerciseCollapsed,
     toggleSetCompleted,
     updateSetWeight,
@@ -588,6 +675,8 @@ export function useActiveWorkoutViewModel({
     openReplaceExercisePicker,
     selectExerciseFromPicker,
     removeExercise,
+    updateExerciseNote,
+    openPlateCalculator,
     toggleCardioCompleted,
     updateCardioIntensity,
     updateCardioDuration,

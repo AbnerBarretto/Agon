@@ -8,6 +8,10 @@ import {
   buildInitialExerciseLogs,
   buildInitialCardioLogs,
   buildExerciseLogFromDefinition,
+  calculateBarbellPlates,
+  calculateExerciseVolume,
+  computeProgressiveOverloadHint,
+  formatRestPillLabel,
   hasRoutineExercisesChanged,
   applySessionExercisesToRoutineDay,
 } from '../workoutEngine';
@@ -150,7 +154,16 @@ describe('workoutEngine', () => {
     expect(hasRoutineExercisesChanged(originalDay, [...sameExercises, freshLog])).toBe(true);
     expect(hasRoutineExercisesChanged(originalDay, [freshLog])).toBe(true);
 
-    const updatedDay = applySessionExercisesToRoutineDay(originalDay, [...sameExercises, freshLog]);
+    expect(formatRestPillLabel(0, 'Desligado')).toBe('Desligado');
+    expect(formatRestPillLabel(45, 'Desligado')).toBe('45s');
+    expect(formatRestPillLabel(90, 'Desligado')).toBe('1min 30s');
+    expect(formatRestPillLabel(120, 'Desligado')).toBe('2min');
+
+    const updatedDay = applySessionExercisesToRoutineDay(
+      originalDay,
+      [...sameExercises, freshLog],
+      { pullup: 120 }
+    );
     expect(updatedDay.exercises).toHaveLength(2);
     expect(updatedDay.exercises[0]).toMatchObject({
       exerciseId: 'row',
@@ -161,8 +174,53 @@ describe('workoutEngine', () => {
     });
     expect(updatedDay.exercises[1]).toMatchObject({
       exerciseId: 'pullup',
+      restSeconds: 120,
       targetSets: 3,
       targetReps: 8,
+    });
+  });
+
+  it('computes exercise volume, progressive overload hints, and barbell plate breakdowns', () => {
+    const ex: WorkoutExerciseLog = {
+      exerciseId: 'bench',
+      exerciseName: 'Supino',
+      primaryMuscles: ['chest'],
+      sets: [
+        { setNumber: 1, reps: 10, weightKg: 80, completed: true },
+        { setNumber: 2, reps: 8, weightKg: 80, completed: false },
+      ],
+    };
+    expect(calculateExerciseVolume(ex)).toBe(800);
+
+    expect(computeProgressiveOverloadHint(null)).toBeNull();
+    expect(computeProgressiveOverloadHint({ date: '2026-12-20', bestWeightKg: 60, bestReps: 10 })).toEqual({
+      weightKg: 62.5,
+      reps: 10,
+      deltaLabel: '+2.5 kg',
+    });
+    expect(computeProgressiveOverloadHint({ date: '2026-12-20', bestWeightKg: 60, bestReps: 8 })).toEqual({
+      weightKg: 60,
+      reps: 9,
+      deltaLabel: '+1 rep',
+    });
+
+    expect(calculateBarbellPlates(20, 20)).toEqual({
+      barWeightKg: 20,
+      perSide: [],
+      exactTotalKg: 20,
+      remainderKg: 0,
+    });
+    expect(calculateBarbellPlates(80, 20)).toEqual({
+      barWeightKg: 20,
+      perSide: [25, 5],
+      exactTotalKg: 80,
+      remainderKg: 0,
+    });
+    expect(calculateBarbellPlates(67.5, 20)).toEqual({
+      barWeightKg: 20,
+      perSide: [20, 2.5, 1.25],
+      exactTotalKg: 67.5,
+      remainderKg: 0,
     });
   });
 });

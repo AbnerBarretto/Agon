@@ -1,10 +1,28 @@
 import React, { useState } from 'react';
-import { Flame, Plus, RefreshCw, Search, Trash2, Trophy, X } from 'lucide-react';
-import type { ExerciseDefinition, WorkoutExerciseLog } from '../types';
+import {
+  Activity,
+  ArrowDownCircle,
+  Dumbbell,
+  Flame,
+  Minus,
+  Plus,
+  RefreshCw,
+  Search,
+  Timer,
+  Trash2,
+  Trophy,
+  X,
+  Zap,
+} from 'lucide-react';
+import type { ExerciseDefinition, WorkoutExerciseLog, WorkoutSetType } from '../types';
 import type { SessionExercisePR } from '../services/prEngine';
 import { AgonStorageService } from '../services/storage';
 import { useI18n } from '../i18n';
-import { formatWorkoutTimer } from '../services/workoutEngine';
+import {
+  calculateBarbellPlates,
+  formatRestPillLabel,
+  formatWorkoutTimer,
+} from '../services/workoutEngine';
 
 interface FinishWorkoutModalProps {
   routineDayId: string;
@@ -279,7 +297,7 @@ export const SetActionsModal: React.FC<SetActionsModalProps> = ({
             className="surface-row interactive"
             style={{ width: '100%', justifyContent: 'flex-start' }}
           >
-            <Flame size={18} color="#D97706" />
+            <Flame size={18} />
             <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
               {t('workout.active.addWarmupSet')}
             </span>
@@ -324,16 +342,20 @@ export const SetActionsModal: React.FC<SetActionsModalProps> = ({
 
 interface ExerciseActionsModalProps {
   exercise: WorkoutExerciseLog;
+  onOpenMuscles: () => void;
   onReplaceExercise: () => void;
   onAddExerciseBelow: () => void;
+  onOpenPlateCalculator: () => void;
   onRemoveExercise: () => void;
   onClose: () => void;
 }
 
 export const ExerciseActionsModal: React.FC<ExerciseActionsModalProps> = ({
   exercise,
+  onOpenMuscles,
   onReplaceExercise,
   onAddExerciseBelow,
+  onOpenPlateCalculator,
   onRemoveExercise,
   onClose,
 }) => {
@@ -373,6 +395,21 @@ export const ExerciseActionsModal: React.FC<ExerciseActionsModalProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <button
             type="button"
+            onClick={() => {
+              onClose();
+              onOpenMuscles();
+            }}
+            className="surface-row interactive"
+            style={{ width: '100%', justifyContent: 'flex-start' }}
+          >
+            <Activity size={18} />
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+              {t('workout.active.musclesBtn')}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={onReplaceExercise}
             className="surface-row interactive"
             style={{ width: '100%', justifyContent: 'flex-start' }}
@@ -392,6 +429,18 @@ export const ExerciseActionsModal: React.FC<ExerciseActionsModalProps> = ({
             <Plus size={18} />
             <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
               {t('workout.active.addExerciseBelow')}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenPlateCalculator}
+            className="surface-row interactive"
+            style={{ width: '100%', justifyContent: 'flex-start' }}
+          >
+            <Dumbbell size={18} />
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+              {t('workout.active.plateCalcAction')}
             </span>
           </button>
 
@@ -639,6 +688,691 @@ export const UpdateRoutinePromptModal: React.FC<UpdateRoutinePromptModalProps> =
             {t('workout.active.backToWorkout')}
           </button>
         </div>
+      </div>
+    </div>
+  );
+};
+
+interface AddSetTypeBottomSheetProps {
+  exercise: WorkoutExerciseLog;
+  onSelectType: (setType: WorkoutSetType) => void;
+  onClose: () => void;
+}
+
+export const AddSetTypeBottomSheet: React.FC<AddSetTypeBottomSheetProps> = ({
+  exercise,
+  onSelectType,
+  onClose,
+}) => {
+  const { t, getCatalogName } = useI18n();
+
+  const options: Array<{
+    type: WorkoutSetType;
+    title: string;
+    desc: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      type: 'normal',
+      title: t('workout.active.addNormalSet'),
+      desc: t('workout.active.addNormalSetDesc'),
+      icon: <Plus size={19} />,
+    },
+    {
+      type: 'warmup',
+      title: t('workout.active.addWarmupSetShort'),
+      desc: t('workout.active.addWarmupSetDesc'),
+      icon: <Flame size={19} />,
+    },
+    {
+      type: 'failure',
+      title: t('workout.active.addFailureSet'),
+      desc: t('workout.active.addFailureSetDesc'),
+      icon: <Zap size={19} />,
+    },
+    {
+      type: 'dropset',
+      title: t('workout.active.addDropset'),
+      desc: t('workout.active.addDropsetDesc'),
+      icon: <ArrowDownCircle size={19} />,
+    },
+  ];
+
+  return (
+    <div
+      className="modal-overlay"
+      onClick={onClose}
+      style={{ alignItems: 'flex-end', padding: 0 }}
+    >
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={t('workout.active.addSetSheetTitle')}
+        style={{
+          width: '100%',
+          maxWidth: '520px',
+          borderRadius: '22px 22px 0 0',
+          padding: '12px 20px calc(28px + var(--safe-bottom))',
+          margin: '0 auto',
+        }}
+      >
+        <div
+          style={{
+            width: '40px',
+            height: '4px',
+            borderRadius: '999px',
+            backgroundColor: 'var(--divider)',
+            margin: '0 auto 16px',
+          }}
+        />
+
+        <div style={{ marginBottom: '16px' }}>
+          <span
+            style={{
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              display: 'block',
+              marginBottom: '2px',
+            }}
+          >
+            {getCatalogName(exercise.exerciseId, exercise.exerciseName)}
+          </span>
+          <h3
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.2rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+            }}
+          >
+            {t('workout.active.addSetSheetTitle')}
+          </h3>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {options.map((opt) => (
+            <button
+              key={opt.type}
+              type="button"
+              onClick={() => {
+                onSelectType(opt.type);
+                onClose();
+              }}
+              className="surface-row interactive"
+              style={{
+                width: '100%',
+                justifyContent: 'flex-start',
+                gap: '12px',
+                padding: '14px 14px',
+                textAlign: 'left',
+              }}
+            >
+              <span style={{ display: 'flex', flexShrink: 0, color: 'var(--text-primary)' }}>{opt.icon}</span>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <strong
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: '0.95rem',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {opt.title}
+                </strong>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  {opt.desc}
+                </span>
+              </span>
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-secondary"
+            style={{ width: '100%', marginTop: '6px', minHeight: '44px' }}
+          >
+            {t('common.actions.cancel')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface ExerciseRestBottomSheetProps {
+  exercise: WorkoutExerciseLog;
+  currentSeconds: number;
+  onChangeSeconds: (seconds: number) => void;
+  onClose: () => void;
+}
+
+const REST_PRESETS = [0, 30, 45, 60, 90, 120, 180] as const;
+
+export const ExerciseRestBottomSheet: React.FC<ExerciseRestBottomSheetProps> = ({
+  exercise,
+  currentSeconds,
+  onChangeSeconds,
+  onClose,
+}) => {
+  const { t, getCatalogName } = useI18n();
+  const formatted = formatRestPillLabel(currentSeconds, t('workout.active.restOffLabel'));
+
+  return (
+    <div
+      className="modal-overlay"
+      onClick={onClose}
+      style={{ alignItems: 'flex-end', padding: 0 }}
+    >
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={t('workout.active.restSheetTitle')}
+        style={{
+          width: '100%',
+          maxWidth: '520px',
+          borderRadius: '22px 22px 0 0',
+          padding: '12px 20px calc(28px + var(--safe-bottom))',
+          margin: '0 auto',
+        }}
+      >
+        <div
+          style={{
+            width: '40px',
+            height: '4px',
+            borderRadius: '999px',
+            backgroundColor: 'var(--divider)',
+            margin: '0 auto 16px',
+          }}
+        />
+
+        <div style={{ marginBottom: '14px' }}>
+          <span
+            style={{
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              display: 'block',
+              marginBottom: '2px',
+            }}
+          >
+            {getCatalogName(exercise.exerciseId, exercise.exerciseName)}
+          </span>
+          <h3
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.2rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+            }}
+          >
+            {t('workout.active.restSheetTitle')}
+          </h3>
+          <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+            {t('workout.active.restSheetDesc')}
+          </p>
+        </div>
+
+        {/* Ajuste fino -15s / valor atual / +15s */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            padding: '12px 14px',
+            borderRadius: '14px',
+            backgroundColor: 'var(--bg-surface)',
+            marginBottom: '14px',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => onChangeSeconds(Math.max(0, currentSeconds - 15))}
+            className="btn-secondary"
+            style={{ minWidth: '56px', minHeight: '44px', padding: '8px 12px', fontWeight: 700 }}
+          >
+            <Minus size={15} />
+            <span>15s</span>
+          </button>
+
+          <div
+            className="tabular-nums"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.25rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+            }}
+          >
+            <Timer size={18} />
+            <span>{formatted}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onChangeSeconds(Math.min(600, currentSeconds + 15))}
+            className="btn-secondary"
+            style={{ minWidth: '56px', minHeight: '44px', padding: '8px 12px', fontWeight: 700 }}
+          >
+            <Plus size={15} />
+            <span>15s</span>
+          </button>
+        </div>
+
+        {/* Presets rápidos */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: '8px',
+            marginBottom: '16px',
+          }}
+        >
+          {REST_PRESETS.map((sec) => {
+            const active = currentSeconds === sec;
+            const label = formatRestPillLabel(sec, t('workout.active.restOffLabel'));
+            return (
+              <button
+                key={sec}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  onChangeSeconds(sec);
+                  onClose();
+                }}
+                style={{
+                  minHeight: '44px',
+                  borderRadius: '10px',
+                  border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--divider)',
+                  backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-input)',
+                  color: active ? 'var(--accent-contrast)' : 'var(--text-primary)',
+                  fontFamily: 'var(--font-display)',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="btn-primary"
+          style={{ width: '100%', minHeight: '46px' }}
+        >
+          {t('common.actions.close')}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+interface ExerciseNoteBottomSheetProps {
+  exercise: WorkoutExerciseLog;
+  previousNote?: string;
+  onSave: (note: string) => void;
+  onClose: () => void;
+}
+
+export const ExerciseNoteBottomSheet: React.FC<ExerciseNoteBottomSheetProps> = ({
+  exercise,
+  previousNote,
+  onSave,
+  onClose,
+}) => {
+  const { t, getCatalogName } = useI18n();
+  const [draft, setDraft] = useState(exercise.notes || '');
+
+  return (
+    <div
+      className="modal-overlay"
+      onClick={onClose}
+      style={{ alignItems: 'flex-end', padding: 0 }}
+    >
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={t('workout.active.noteSheetTitle')}
+        style={{
+          width: '100%',
+          maxWidth: '520px',
+          borderRadius: '22px 22px 0 0',
+          padding: '12px 20px calc(28px + var(--safe-bottom))',
+          margin: '0 auto',
+        }}
+      >
+        <div
+          style={{
+            width: '40px',
+            height: '4px',
+            borderRadius: '999px',
+            backgroundColor: 'var(--divider)',
+            margin: '0 auto 16px',
+          }}
+        />
+
+        <div style={{ marginBottom: '14px' }}>
+          <span
+            style={{
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              display: 'block',
+              marginBottom: '2px',
+            }}
+          >
+            {getCatalogName(exercise.exerciseId, exercise.exerciseName)}
+          </span>
+          <h3
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.2rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+            }}
+          >
+            {t('workout.active.noteSheetTitle')}
+          </h3>
+        </div>
+
+        {previousNote && (
+          <p
+            style={{
+              fontSize: '0.83rem',
+              color: 'var(--text-secondary)',
+              borderLeft: '2px solid var(--text-muted)',
+              paddingLeft: '10px',
+              marginBottom: '12px',
+              lineHeight: 1.45,
+            }}
+          >
+            {t('workout.active.notePreviousLabel', { note: previousNote })}
+          </p>
+        )}
+
+        <textarea
+          rows={3}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder={t('workout.active.noteSheetPlaceholder')}
+          aria-label={t('workout.active.noteSheetTitle')}
+          autoFocus
+          className="agon-input"
+          style={{ width: '100%', resize: 'none', marginBottom: '14px', fontSize: '0.94rem' }}
+        />
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={() => {
+              onSave(draft);
+              onClose();
+            }}
+            className="btn-primary"
+            style={{ width: '100%', minHeight: '46px' }}
+          >
+            {t('workout.active.noteSaveBtn')}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-secondary"
+            style={{ width: '100%', minHeight: '44px' }}
+          >
+            {t('common.actions.cancel')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface PlateCalculatorBottomSheetProps {
+  exercise: WorkoutExerciseLog;
+  initialWeightKg: number;
+  onClose: () => void;
+}
+
+const BAR_WEIGHTS = [20, 15, 10] as const;
+
+function getPlateHeightPx(plateKg: number): number {
+  if (plateKg >= 20) return 68;
+  if (plateKg >= 15) return 58;
+  if (plateKg >= 10) return 48;
+  if (plateKg >= 5) return 38;
+  return 28;
+}
+
+export const PlateCalculatorBottomSheet: React.FC<PlateCalculatorBottomSheetProps> = ({
+  exercise,
+  initialWeightKg,
+  onClose,
+}) => {
+  const { t, getCatalogName } = useI18n();
+  const [targetWeight, setTargetWeight] = useState<string>(String(initialWeightKg || 60));
+  const [barWeight, setBarWeight] = useState<number>(20);
+
+  const numericTarget = Math.max(0, parseFloat(targetWeight.replace(',', '.')) || 0);
+  const breakdown = calculateBarbellPlates(numericTarget, barWeight);
+
+  return (
+    <div
+      className="modal-overlay"
+      onClick={onClose}
+      style={{ alignItems: 'flex-end', padding: 0 }}
+    >
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={t('workout.active.plateCalcTitle')}
+        style={{
+          width: '100%',
+          maxWidth: '520px',
+          borderRadius: '22px 22px 0 0',
+          padding: '12px 20px calc(28px + var(--safe-bottom))',
+          margin: '0 auto',
+        }}
+      >
+        <div
+          style={{
+            width: '40px',
+            height: '4px',
+            borderRadius: '999px',
+            backgroundColor: 'var(--divider)',
+            margin: '0 auto 16px',
+          }}
+        />
+
+        <div style={{ marginBottom: '16px' }}>
+          <span
+            style={{
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              display: 'block',
+              marginBottom: '2px',
+            }}
+          >
+            {getCatalogName(exercise.exerciseId, exercise.exerciseName)}
+          </span>
+          <h3
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.2rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+            }}
+          >
+            {t('workout.active.plateCalcTitle')}
+          </h3>
+        </div>
+
+        {/* Diagrama minimalista da barra + anilhas por lado */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: '92px',
+            padding: '12px 8px',
+            borderRadius: '14px',
+            backgroundColor: 'var(--bg-surface)',
+            marginBottom: '14px',
+            overflowX: 'auto',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            {/* Lado esquerdo (espelhado) */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexDirection: 'row-reverse' }}>
+              {breakdown.perSide.map((p, i) => (
+                <div
+                  key={`l-${i}`}
+                  style={{
+                    width: p >= 15 ? '14px' : '11px',
+                    height: `${getPlateHeightPx(p)}px`,
+                    borderRadius: '4px',
+                    backgroundColor: 'var(--text-primary)',
+                    opacity: p >= 20 ? 1 : p >= 10 ? 0.82 : 0.62,
+                  }}
+                  title={`${p} kg`}
+                />
+              ))}
+            </div>
+
+            {/* Barra central */}
+            <div
+              className="tabular-nums"
+              style={{
+                width: '96px',
+                height: '10px',
+                backgroundColor: 'var(--text-muted)',
+                borderRadius: '2px',
+                margin: '0 4px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            />
+
+            {/* Lado direito */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+              {breakdown.perSide.map((p, i) => (
+                <div
+                  key={`r-${i}`}
+                  style={{
+                    width: p >= 15 ? '14px' : '11px',
+                    height: `${getPlateHeightPx(p)}px`,
+                    borderRadius: '4px',
+                    backgroundColor: 'var(--text-primary)',
+                    opacity: p >= 20 ? 1 : p >= 10 ? 0.82 : 0.62,
+                  }}
+                  title={`${p} kg`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+          <strong
+            className="tabular-nums"
+            style={{
+              display: 'block',
+              fontFamily: 'var(--font-display)',
+              fontSize: '1rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+            }}
+          >
+            {breakdown.perSide.length > 0
+              ? t('workout.active.plateCalcPerSide', {
+                  plates: breakdown.perSide.map((p) => `${p}kg`).join(' + '),
+                })
+              : t('workout.active.plateCalcBarOnly', { bar: breakdown.barWeightKg })}
+          </strong>
+          <span
+            className="tabular-nums"
+            style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}
+          >
+            {t('workout.active.plateCalcTotalInfo', { total: breakdown.exactTotalKg })}
+          </span>
+        </div>
+
+        {/* Carga alvo + Seletor de barra (segmented control) */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
+          <div>
+            <label
+              style={{
+                display: 'block',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                marginBottom: '6px',
+              }}
+            >
+              {t('workout.active.plateCalcTargetLabel')}
+            </label>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              value={targetWeight}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => setTargetWeight(e.target.value)}
+              aria-label={t('workout.active.plateCalcTargetLabel')}
+              className="set-input"
+            />
+          </div>
+
+          <div>
+            <span
+              style={{
+                display: 'block',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                marginBottom: '6px',
+              }}
+            >
+              {t('workout.active.plateCalcBarLabel')}
+            </span>
+            <div className="segmented-control" style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}>
+              {BAR_WEIGHTS.map((bw) => (
+                <button
+                  key={bw}
+                  type="button"
+                  onClick={() => setBarWeight(bw)}
+                  className={`segmented-item ${barWeight === bw ? 'active' : ''}`}
+                  style={{ minHeight: '36px', fontSize: '0.82rem', fontWeight: 700 }}
+                >
+                  {bw}kg
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="btn-primary"
+          style={{ width: '100%', minHeight: '46px' }}
+        >
+          {t('common.actions.close')}
+        </button>
       </div>
     </div>
   );
