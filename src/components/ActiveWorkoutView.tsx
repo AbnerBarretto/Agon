@@ -1,11 +1,22 @@
 import React from 'react';
 import type { RoutineDay, WorkoutSession, CardioIntensity } from '../types';
-import { Timer, Check, ArrowLeft } from 'lucide-react';
+import { Timer, Check, ArrowLeft, Plus } from 'lucide-react';
 import { ExerciseMuscleModal } from './ExerciseMuscleModal';
+import { WorkoutMiniMuscleMap } from './WorkoutMiniMuscleMap';
 import { AgonConfirmModal } from './AgonConfirmModal';
 import { ActiveWorkoutExerciseCard } from './ActiveWorkoutExerciseCard';
 import { ActiveWorkoutRestBar } from './ActiveWorkoutRestBar';
-import { FinishWorkoutModal, SetActionsModal } from './ActiveWorkoutModals';
+import {
+  AddSetTypeBottomSheet,
+  ExerciseActionsModal,
+  ExerciseNoteBottomSheet,
+  ExercisePickerModal,
+  ExerciseRestBottomSheet,
+  FinishWorkoutModal,
+  PlateCalculatorBottomSheet,
+  SetActionsModal,
+  UpdateRoutinePromptModal,
+} from './ActiveWorkoutModals';
 import { useI18n } from '../i18n';
 import { useActiveWorkoutViewModel } from '../hooks/useActiveWorkoutViewModel';
 import { formatWorkoutTimer } from '../services/workoutEngine';
@@ -32,9 +43,24 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     collapsedExercises,
     setMenuTarget,
     setSetMenuTarget,
+    exerciseMenuTarget,
+    setExerciseMenuTarget,
+    addSetSheetTarget,
+    setAddSetSheetTarget,
+    restSheetTarget,
+    setRestSheetTarget,
+    noteSheetTarget,
+    setNoteSheetTarget,
+    plateCalcTarget,
+    setPlateCalcTarget,
+    exercisePickerState,
+    setExercisePickerState,
+    isUpdateRoutinePromptOpen,
+    setIsUpdateRoutinePromptOpen,
     modalConfig,
     closeModal,
     previousRefs,
+    previousNotes,
     historicalPRs,
     sessionPRs,
     exercises,
@@ -54,9 +80,10 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     cleanDayTitle,
     requestDiscardWorkout,
     handleOpenMuscleModal,
-    toggleManualRest,
     stopRestTimer,
     adjustRestTime,
+    getExerciseRestSeconds,
+    updateExerciseRestSeconds,
     toggleExerciseCollapsed,
     toggleSetCompleted,
     updateSetWeight,
@@ -64,11 +91,18 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     addExtraSet,
     addWarmupSet,
     removeSpecificSet,
-    removeLastSet,
+    openAddExercisePicker,
+    openReplaceExercisePicker,
+    selectExerciseFromPicker,
+    removeExercise,
+    updateExerciseNote,
+    openPlateCalculator,
     toggleCardioCompleted,
     updateCardioIntensity,
     updateCardioDuration,
     handleOpenFinishModal,
+    handleUpdateRoutineAndFinish,
+    handleSkipRoutineUpdateAndFinish,
     handleConfirmFinish,
   } = useActiveWorkoutViewModel({
     routineDay,
@@ -83,11 +117,11 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
       <div
         style={{
           position: 'sticky',
-          top: '0',
-          zIndex: 40,
+          top: 'calc(58px + var(--safe-top))',
+          zIndex: 45,
           backgroundColor: 'var(--bg-primary)',
-          padding: '8px 0 16px',
-          marginBottom: '20px',
+          padding: '8px 0 14px',
+          marginBottom: '16px',
           borderBottom: '1px solid var(--divider)',
         }}
       >
@@ -96,7 +130,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            marginBottom: '14px',
+            marginBottom: '10px',
           }}
         >
           <button
@@ -116,53 +150,59 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
               gap: '6px',
               fontFamily: 'var(--font-display)',
               fontWeight: 800,
-              fontSize: '1.1rem',
+              fontSize: '1.05rem',
               color: 'var(--text-primary)',
             }}
           >
             <Timer size={16} />
             <span>{formatWorkoutTimer(secondsElapsed)}</span>
           </div>
-
-          <button
-            type="button"
-            onClick={toggleManualRest}
-            className="btn-secondary"
-            style={{ padding: '7px 12px', fontSize: '0.8rem', borderRadius: '999px' }}
-          >
-            {isRestRunning
-              ? t('workout.active.restActiveLabel', { time: formatWorkoutTimer(restSecondsLeft) })
-              : t('workout.active.restDefaultLabel')}
-          </button>
         </div>
 
         <div
           style={{
             display: 'flex',
             justifyContent: 'space-between',
-            alignItems: 'baseline',
-            marginBottom: '8px',
+            alignItems: 'center',
+            gap: '12px',
+            marginBottom: '10px',
           }}
         >
-          <h1
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.35rem',
-              fontWeight: 800,
-              color: 'var(--text-primary)',
-            }}
-          >
-            {getCatalogName(routineDay.id, cleanDayTitle)}
-          </h1>
-          <span
-            className="tabular-nums"
-            style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}
-          >
-            {t('workout.active.setsProgress', {
-              done: completedSetsCount,
-              total: totalSetsCount,
-            })}
-          </span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h1
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: '1.28rem',
+                fontWeight: 800,
+                color: 'var(--text-primary)',
+                lineHeight: 1.2,
+                marginBottom: '4px',
+              }}
+            >
+              {getCatalogName(routineDay.id, cleanDayTitle)}
+            </h1>
+            <span
+              className="tabular-nums"
+              style={{
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                display: 'block',
+              }}
+            >
+              {exercises.length}{' '}
+              {exercises.length === 1
+                ? t('workout.exerciseSingular')
+                : t('workout.exercisePlural')}{' '}
+              ·{' '}
+              {t('workout.active.setsProgress', {
+                done: completedSetsCount,
+                total: totalSetsCount,
+              })}
+            </span>
+          </div>
+
+          <WorkoutMiniMuscleMap exercises={exercises} />
         </div>
 
         <div
@@ -185,8 +225,31 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
         </div>
       </div>
 
-      {/* 2. Lista de Exercícios e Cardios */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* 2. Botão de Adicionar Exercício no topo dos cards (mesmo padrão do Finalizar treino, cor secundária) */}
+      <div style={{ marginBottom: '16px' }}>
+        <button
+          type="button"
+          onClick={() => openAddExercisePicker()}
+          className="btn-secondary"
+          style={{
+            width: '100%',
+            padding: '15px 24px',
+            fontSize: '0.96rem',
+            fontWeight: 700,
+            borderRadius: '14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+          }}
+        >
+          <Plus size={20} strokeWidth={2.4} />
+          <span>{t('workout.active.addExerciseTitle')}</span>
+        </button>
+      </div>
+
+      {/* 3. Lista de Exercícios e Cardios */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         {exercises.map((ex, exIdx) => (
           <ActiveWorkoutExerciseCard
             key={`${ex.exerciseId}-${exIdx}`}
@@ -194,20 +257,24 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             exIdx={exIdx}
             isCollapsed={!!collapsedExercises[exIdx]}
             prevRef={previousRefs[ex.exerciseId]}
+            previousNote={previousNotes[ex.exerciseId]}
+            restSeconds={getExerciseRestSeconds(exIdx)}
             historicalPR={lookupHistoricalPR(historicalPRs, ex.exerciseId, ex.exerciseName)}
             onToggleCollapse={() => toggleExerciseCollapsed(exIdx)}
             onOpenMuscleModal={() => handleOpenMuscleModal(ex.exerciseId, ex.exerciseName)}
+            onOpenRestSheet={() => setRestSheetTarget(exIdx)}
+            onOpenNoteSheet={() => setNoteSheetTarget(exIdx)}
+            onOpenExerciseMenu={() => setExerciseMenuTarget(exIdx)}
             onOpenSetMenu={(setIdx) => setSetMenuTarget({ exIdx, setIdx })}
             onUpdateWeight={(setIdx, weightKg) => updateSetWeight(exIdx, setIdx, weightKg)}
             onUpdateReps={(setIdx, reps) => updateSetReps(exIdx, setIdx, reps)}
             onToggleSetCompleted={(setIdx) => toggleSetCompleted(exIdx, setIdx)}
-            onAddExtraSet={() => addExtraSet(exIdx)}
-            onRemoveLastSet={() => removeLastSet(exIdx)}
+            onOpenAddSetSheet={() => setAddSetSheetTarget(exIdx)}
           />
         ))}
 
         {cardios.length > 0 && (
-          <div className="surface-block">
+          <section style={{ padding: '4px 0 20px', borderBottom: '1px solid var(--divider)' }}>
             <span className="section-label">{t('workout.active.cardioLabel')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {cardios.map((c, idx) => (
@@ -289,7 +356,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         )}
       </div>
 
@@ -342,6 +409,73 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           onAddWarmupSet={() => addWarmupSet(setMenuTarget.exIdx, setMenuTarget.setIdx)}
           onRemoveSet={() => removeSpecificSet(setMenuTarget.exIdx, setMenuTarget.setIdx)}
           onClose={() => setSetMenuTarget(null)}
+        />
+      )}
+
+      {exerciseMenuTarget !== null && exercises[exerciseMenuTarget] && (
+        <ExerciseActionsModal
+          exercise={exercises[exerciseMenuTarget]}
+          onOpenMuscles={() =>
+            handleOpenMuscleModal(
+              exercises[exerciseMenuTarget].exerciseId,
+              exercises[exerciseMenuTarget].exerciseName
+            )
+          }
+          onReplaceExercise={() => openReplaceExercisePicker(exerciseMenuTarget)}
+          onAddExerciseBelow={() => openAddExercisePicker(exerciseMenuTarget)}
+          onOpenPlateCalculator={() => openPlateCalculator(exerciseMenuTarget)}
+          onRemoveExercise={() => removeExercise(exerciseMenuTarget)}
+          onClose={() => setExerciseMenuTarget(null)}
+        />
+      )}
+
+      {noteSheetTarget !== null && exercises[noteSheetTarget] && (
+        <ExerciseNoteBottomSheet
+          exercise={exercises[noteSheetTarget]}
+          previousNote={previousNotes[exercises[noteSheetTarget].exerciseId]}
+          onSave={(note) => updateExerciseNote(noteSheetTarget, note)}
+          onClose={() => setNoteSheetTarget(null)}
+        />
+      )}
+
+      {plateCalcTarget && exercises[plateCalcTarget.exIdx] && (
+        <PlateCalculatorBottomSheet
+          exercise={exercises[plateCalcTarget.exIdx]}
+          initialWeightKg={plateCalcTarget.initialWeightKg}
+          onClose={() => setPlateCalcTarget(null)}
+        />
+      )}
+
+      {addSetSheetTarget !== null && exercises[addSetSheetTarget] && (
+        <AddSetTypeBottomSheet
+          exercise={exercises[addSetSheetTarget]}
+          onSelectType={(setType) => addExtraSet(addSetSheetTarget, undefined, setType)}
+          onClose={() => setAddSetSheetTarget(null)}
+        />
+      )}
+
+      {restSheetTarget !== null && exercises[restSheetTarget] && (
+        <ExerciseRestBottomSheet
+          exercise={exercises[restSheetTarget]}
+          currentSeconds={getExerciseRestSeconds(restSheetTarget)}
+          onChangeSeconds={(sec) => updateExerciseRestSeconds(restSheetTarget, sec)}
+          onClose={() => setRestSheetTarget(null)}
+        />
+      )}
+
+      {exercisePickerState && (
+        <ExercisePickerModal
+          mode={exercisePickerState.mode}
+          onSelect={selectExerciseFromPicker}
+          onClose={() => setExercisePickerState(null)}
+        />
+      )}
+
+      {isUpdateRoutinePromptOpen && (
+        <UpdateRoutinePromptModal
+          onUpdateRoutine={handleUpdateRoutineAndFinish}
+          onKeepOnlyThisSession={handleSkipRoutineUpdateAndFinish}
+          onClose={() => setIsUpdateRoutinePromptOpen(false)}
         />
       )}
 

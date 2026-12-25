@@ -114,3 +114,180 @@ export function buildInitialCardioLogs(routineDay: RoutineDay): WorkoutCardioLog
     completed: false,
   }));
 }
+
+/**
+ * Builds a fresh WorkoutExerciseLog when the user adds or replaces an exercise mid-workout.
+ */
+export function buildExerciseLogFromDefinition(
+  def: ExerciseDefinition,
+  lastPerf: LastPerformanceLookup | null
+): WorkoutExerciseLog {
+  const targetSetsCount = def.defaultSets || 3;
+  const targetReps = def.defaultReps || 10;
+
+  const sets = Array.from({ length: targetSetsCount }, (_, i) => {
+    const prevSet = lastPerf?.sets[i] || lastPerf?.sets[lastPerf.sets.length - 1];
+    return {
+      setNumber: i + 1,
+      reps: prevSet ? prevSet.reps : targetReps,
+      weightKg: prevSet ? prevSet.weightKg : 20,
+      completed: false,
+    };
+  });
+
+  return {
+    exerciseId: def.id,
+    exerciseName: def.name,
+    primaryMuscles: def.primaryMuscles,
+    sets,
+  };
+}
+
+/**
+ * Detects whether the exercise list in the active session differs structurally
+ * (added, replaced, removed, or reordered) from the original RoutineDay.
+ */
+export function hasRoutineExercisesChanged(
+  routineDay: RoutineDay,
+  currentExercises: WorkoutExerciseLog[]
+): boolean {
+  if (routineDay.exercises.length !== currentExercises.length) return true;
+  for (let i = 0; i < routineDay.exercises.length; i++) {
+    if (routineDay.exercises[i].exerciseId !== currentExercises[i].exerciseId) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Formats rest duration for compact exercise pills (e.g. "60s", "1min 30s", "2min").
+ */
+export function formatRestPillLabel(seconds: number, offLabel: string): string {
+  if (seconds <= 0) return offLabel;
+  if (seconds < 60) return `${seconds}s`;
+  const mins = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  return rem > 0 ? `${mins}min ${rem}s` : `${mins}min`;
+}
+
+/**
+ * Sums completed tonnage (weightKg * reps) for a single exercise.
+ */
+export function calculateExerciseVolume(exercise: WorkoutExerciseLog): number {
+  return exercise.sets
+    .filter((s) => s.completed)
+    .reduce((sum, s) => sum + s.weightKg * s.reps, 0);
+}
+
+export interface ProgressiveOverloadHint {
+  weightKg: number;
+  reps: number;
+  deltaLabel: string;
+}
+
+/**
+ * Computes a deterministic offline progressive-overload target from the previous best set.
+ */
+export function computeProgressiveOverloadHint(
+  prevRef: PreviousExerciseRef | null | undefined
+): ProgressiveOverloadHint | null {
+  if (!prevRef || prevRef.bestWeightKg <= 0 || prevRef.bestReps <= 0) return null;
+  if (prevRef.bestReps >= 10) {
+    return {
+      weightKg: Math.round((prevRef.bestWeightKg + 2.5) * 10) / 10,
+      reps: prevRef.bestReps,
+      deltaLabel: '+2.5 kg',
+    };
+  }
+  return {
+    weightKg: prevRef.bestWeightKg,
+    reps: prevRef.bestReps + 1,
+    deltaLabel: '+1 rep',
+  };
+}
+
+export interface BarbellPlateBreakdown {
+  barWeightKg: number;
+  perSide: number[];
+  exactTotalKg: number;
+  remainderKg: number;
+}
+
+const STANDARD_PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25] as const;
+
+/**
+ * Breaks down a target barbell weight into standard metric plates per side.
+ */
+export function calculateBarbellPlates(
+  targetWeightKg: number,
+  barWeightKg: number = 20
+): BarbellPlateBreakdown {
+  const safeBar = Math.max(0, barWeightKg);
+  if (targetWeightKg <= safeBar) {
+    return {
+      barWeightKg: safeBar,
+      perSide: [],
+      exactTotalKg: safeBar,
+      remainderKg: 0,
+    };
+  }
+
+  let remainingPerSide = (targetWeightKg - safeBar) / 2;
+  const perSide: number[] = [];
+
+  for (const plate of STANDARD_PLATES_KG) {
+    while (remainingPerSide + 1e-6 >= plate) {
+      perSide.push(plate);
+      remainingPerSide = Math.round((remainingPerSide - plate) * 100) / 100;
+    }
+  }
+
+  const platesTotal = perSide.reduce((sum, p) => sum + p, 0) * 2;
+  const exactTotalKg = Math.round((safeBar + platesTotal) * 100) / 100;
+  const remainderKg = Math.max(0, Math.round((targetWeightKg - exactTotalKg) * 100) / 100);
+
+  return {
+    barWeightKg: safeBar,
+    perSide,
+    exactTotalKg,
+    remainderKg,
+  };
+}
+
+/**
+ * Applies the active workout's modified exercise list back onto a RoutineDay,
+ * preserving existing rest timers for exercises that remained in the routine.
+ */
+export function applySessionExercisesToRoutineDay(
+  routineDay: RoutineDay,
+  currentExercises: WorkoutExerciseLog[],
+  restOverrides?: Record<string, number>
+): RoutineDay {
+  const existingById = new Map(routineDay.exercises.map((cfg) => [cfg.exerciseId, cfg]));
+
+  return {
+    ...routineDay,
+    exercises: currentExercises.map((ex) => {
+      const existing = existingById.get(ex.exerciseId);
+      const workingSets = ex.sets.filter((s) => !s.isWarmup);
+      const setsToUse = workingSets.length > 0 ? workingSets : ex.sets;
+      const firstSet = setsToUse[0];
+      const overrideRest = restOverrides?.[ex.exerciseId];
+
+      return {
+        exerciseId: ex.exerciseId,
+        customName: existing?.customName,
+        targetSets: setsToUse.length || 3,
+        targetReps: firstSet?.reps || existing?.targetReps || 10,
+        targetWeightKg: firstSet?.weightKg ?? existing?.targetWeightKg,
+        restSeconds: overrideRest !== undefined ? overrideRest : existing?.restSeconds,
+        sets: setsToUse.map((s, idx) => ({
+          setNumber: idx + 1,
+          weightKg: s.weightKg,
+          reps: s.reps,
+        })),
+      };
+    }),
+  };
+}

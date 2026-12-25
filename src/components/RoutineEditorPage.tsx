@@ -452,35 +452,35 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
             </button>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             {currentDay.exercises.map((cfg, exIdx) => {
               const def = getExerciseDef(cfg.exerciseId);
               return (
-                <div
+                <section
                   key={cfg.exerciseId + '-' + exIdx}
-                  className="surface-block"
-                  style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}
+                  style={{
+                    padding: '4px 0 20px',
+                    borderBottom: '1px solid var(--divider)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '14px'
+                  }}
                 >
                   {/* Linha 1: Nome + Reordenação e Ações */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span className="tabular-nums" style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                          0{exIdx + 1}
-                        </span>
-                        <h4 style={{
-                          fontFamily: 'var(--font-display)',
-                          fontSize: '1rem',
-                          fontWeight: 700,
-                          color: 'var(--text-primary)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
-                        }}>
-                          {def ? getCatalogName(def.id, def.name) : cfg.exerciseId}
-                        </h4>
-                      </div>
-                      <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'block', marginTop: '2px' }}>
+                      <h4 style={{
+                        fontFamily: 'var(--font-display)',
+                        fontSize: '1.06rem',
+                        fontWeight: 800,
+                        color: 'var(--text-primary)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}>
+                        {def ? getCatalogName(def.id, def.name) : cfg.exerciseId}
+                      </h4>
+                      <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'block', marginTop: '2px' }}>
                         {getMuscleDescription(def)}
                       </span>
                     </div>
@@ -599,7 +599,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                       />
                     </div>
                   </div>
-                </div>
+                </section>
               );
             })}
 
