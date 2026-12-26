@@ -1,9 +1,21 @@
 import type { Routine } from '../types';
-import type { AppWorkspaceMode, CoachStudent } from '../services/coachEngine';
+import type {
+  AppWorkspaceMode,
+  CoachProfileSettings,
+  CoachStudent
+} from '../services/coachEngine';
 import { formatDateKey } from '../services/dateUtils';
 
 const COACH_STUDENTS_STORAGE_ID = 'agon_coach_students_v1';
 const APP_MODE_STORAGE_ID = 'agon_workspace_mode_v1';
+const COACH_PROFILE_STORAGE_ID = 'agon_coach_profile_v1';
+
+const DEFAULT_COACH_SETTINGS: CoachProfileSettings = {
+  whatsapp: '',
+  cref: '',
+  planName: 'Plano Grátis',
+  studentLimit: 3
+};
 
 function shiftDaysFrom(base: Date, deltaDays: number): string {
   const next = new Date(base);
@@ -391,4 +403,33 @@ export function assignRoutineToStudent(
   );
   saveCoachStudents(updated);
   return updated;
+}
+
+export function getCoachProfileSettings(): CoachProfileSettings {
+  try {
+    const raw = localStorage.getItem(COACH_PROFILE_STORAGE_ID);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<CoachProfileSettings>;
+      return {
+        whatsapp: parsed.whatsapp ?? DEFAULT_COACH_SETTINGS.whatsapp,
+        cref: parsed.cref ?? DEFAULT_COACH_SETTINGS.cref,
+        planName: parsed.planName || DEFAULT_COACH_SETTINGS.planName,
+        studentLimit:
+          typeof parsed.studentLimit === 'number' && parsed.studentLimit > 0
+            ? parsed.studentLimit
+            : DEFAULT_COACH_SETTINGS.studentLimit
+      };
+    }
+  } catch {
+    // fallback to defaults
+  }
+  return { ...DEFAULT_COACH_SETTINGS };
+}
+
+export function saveCoachProfileSettings(settings: CoachProfileSettings): void {
+  try {
+    localStorage.setItem(COACH_PROFILE_STORAGE_ID, JSON.stringify(settings));
+  } catch {
+    // ignore storage quota errors
+  }
 }

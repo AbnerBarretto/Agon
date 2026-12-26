@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+  buildCoachActivityFeed,
   buildCoachInviteLink,
   buildStudentWhatsAppUrl,
   buildWhatsAppInviteUrl,
+  computeCoachDashboardCounts,
+  computePlanUsagePercent,
   countActiveStudents,
   filterCoachStudents,
   formatLastWorkoutLabel,
@@ -134,5 +137,59 @@ describe('coachEngine', () => {
         assignedByCoachId: 'coach_1'
       })
     ).toBe(true);
+  });
+
+  it('computes mini-dashboard KPI counts, activity feed ordering, and plan usage percent', () => {
+    const counts = computeCoachDashboardCounts(sampleStudents, '2026-12-26');
+    expect(counts).toEqual({
+      active: 3,
+      trainedToday: 1,
+      inactive3d: 1,
+      noRoutine: 1
+    });
+
+    expect(computePlanUsagePercent(2, 3)).toBe(67);
+    expect(computePlanUsagePercent(5, 3)).toBe(100);
+    expect(computePlanUsagePercent(2, 0)).toBe(0);
+
+    const studentsWithSessions: CoachStudent[] = [
+      {
+        ...sampleStudents[0],
+        recentSessions: [
+          {
+            id: 'old_sess',
+            userId: 's1',
+            dayName: 'Push Antigo',
+            date: '2026-12-20',
+            startTime: '2026-12-20T08:00:00.000Z',
+            endTime: '2026-12-20T08:50:00.000Z',
+            durationSeconds: 3000,
+            exercises: [],
+            cardios: [],
+            totalVolumeKg: 2500
+          }
+        ]
+      },
+      {
+        ...sampleStudents[1],
+        recentSessions: [
+          {
+            id: 'new_sess',
+            userId: 's2',
+            dayName: 'Lower Recente',
+            date: '2026-12-26',
+            startTime: '2026-12-26T09:00:00.000Z',
+            endTime: '2026-12-26T09:45:00.000Z',
+            durationSeconds: 2700,
+            exercises: [],
+            cardios: [],
+            totalVolumeKg: 3200
+          }
+        ]
+      }
+    ];
+
+    const feed = buildCoachActivityFeed(studentsWithSessions);
+    expect(feed.map((i) => i.session.id)).toEqual(['new_sess', 'old_sess']);
   });
 });

@@ -1160,8 +1160,9 @@ input[type="number"] {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 12px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: none;
   background: transparent;
@@ -1171,6 +1172,193 @@ input[type="number"] {
   cursor: pointer;
   text-align: left;
   transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.coach-nav-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.coach-soon-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background-color: var(--coach-bg);
+  border: 1px solid var(--coach-border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.coach-sidebar-lower {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.coach-status-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--coach-border);
+  background-color: var(--coach-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.coach-status-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coach-status-plan {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.coach-status-count {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.coach-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--coach-border);
+  overflow: hidden;
+}
+
+.coach-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--coach-cobalt);
+  transition: width 0.25s ease;
+}
+
+.coach-status-invite-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0 0;
+  border: none;
+  background: transparent;
+  color: var(--coach-cobalt);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: fit-content;
+}
+
+.coach-status-invite-link:hover {
+  text-decoration: underline;
+}
+
+.coach-mode-return-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--coach-border);
+  background-color: var(--coach-bg);
+  color: var(--text-primary);
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.coach-mode-return-btn:hover {
+  border-color: var(--text-muted);
+  background-color: var(--bg-surface-hover);
+}
+
+.coach-settings-plan-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--coach-border);
+  background-color: var(--coach-surface);
+}
+
+/* Mini-Dashboard de 4 cards clicáveis */
+.coach-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.coach-kpi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--coach-border);
+  background-color: var(--coach-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+.coach-kpi-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--text-muted);
+}
+
+.coach-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.coach-kpi-value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+.coach-kpi-card--emerald .coach-kpi-value {
+  color: var(--coach-emerald);
+}
+
+.coach-kpi-card--amber .coach-kpi-value {
+  color: var(--coach-amber);
+}
+
+.coach-kpi-card--cobalt.selected,
+.coach-kpi-card--neutral.selected {
+  border-color: var(--coach-cobalt);
+  background-color: rgba(41, 98, 255, 0.08);
+}
+
+.coach-kpi-card--cobalt.selected .coach-kpi-value {
+  color: var(--coach-cobalt);
+}
+
+.coach-kpi-card--emerald.selected {
+  border-color: var(--coach-emerald);
+  background-color: rgba(16, 185, 129, 0.1);
+}
+
+.coach-kpi-card--amber.selected {
+  border-color: var(--coach-amber);
+  background-color: rgba(245, 158, 11, 0.1);
 }
 
 .coach-nav-item:hover {
@@ -2068,5 +2256,9 @@ input[type="number"] {
 
   .coach-metric-block {
     align-items: flex-start;
+  }
+
+  .coach-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

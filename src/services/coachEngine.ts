@@ -7,9 +7,31 @@ function parseIsoDay(isoDate: string): Date {
 
 export type AppWorkspaceMode = 'student' | 'coach';
 
+export type CoachNavSection = 'students' | 'templates' | 'activity' | 'exercises';
+
 export type CoachStudentFilter = 'all' | 'trained_today' | 'inactive_3d' | 'no_routine';
 
 export type CoachStudentStatus = 'trained_today' | 'active' | 'inactive_3d' | 'never';
+
+export interface CoachProfileSettings {
+  whatsapp: string;
+  cref: string;
+  planName: string;
+  studentLimit: number;
+}
+
+export interface CoachDashboardCounts {
+  active: number;
+  trainedToday: number;
+  inactive3d: number;
+  noRoutine: number;
+}
+
+export interface CoachActivityItem {
+  studentId: string;
+  studentName: string;
+  session: WorkoutSession;
+}
 
 export interface CoachStudent {
   id: string;
@@ -153,4 +175,59 @@ export function buildStudentWhatsAppUrl(phone: string | undefined, studentName: 
  */
 export function isRoutineStructureLocked(routine?: Routine | null): boolean {
   return Boolean(routine?.isReadOnlyStructure || routine?.assignedByCoachId);
+}
+
+/**
+ * Computes the 4 actionable KPI counts for the Mini-Dashboard on the Students tab.
+ */
+export function computeCoachDashboardCounts(
+  students: CoachStudent[],
+  todayIso: string
+): CoachDashboardCounts {
+  let trainedToday = 0;
+  let inactive3d = 0;
+  let noRoutine = 0;
+
+  for (const student of students) {
+    const status = getStudentStatus(student, todayIso);
+    if (status === 'trained_today') trainedToday += 1;
+    if (status === 'inactive_3d') inactive3d += 1;
+    if (student.activeRoutine === null) noRoutine += 1;
+  }
+
+  return {
+    active: countActiveStudents(students, todayIso),
+    trainedToday,
+    inactive3d,
+    noRoutine
+  };
+}
+
+/**
+ * Aggregates and sorts all students' completed workout sessions chronologically (newest first).
+ */
+export function buildCoachActivityFeed(students: CoachStudent[]): CoachActivityItem[] {
+  const items: CoachActivityItem[] = [];
+  for (const student of students) {
+    for (const session of student.recentSessions) {
+      items.push({
+        studentId: student.id,
+        studentName: student.name,
+        session
+      });
+    }
+  }
+  return items.sort((a, b) => {
+    const timeA = Date.parse(a.session.endTime || a.session.date) || 0;
+    const timeB = Date.parse(b.session.endTime || b.session.date) || 0;
+    return timeB - timeA;
+  });
+}
+
+/**
+ * Computes a clamped 0..100 fill percentage for the compact plan usage progress bar.
+ */
+export function computePlanUsagePercent(activeCount: number, limit: number): number {
+  if (limit <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((activeCount / limit) * 100)));
 }
