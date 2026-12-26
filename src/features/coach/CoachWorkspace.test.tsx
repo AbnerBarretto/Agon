@@ -41,16 +41,33 @@ describe('CoachWorkspace MVP', () => {
     expect(screen.getByText('Lucas Ferreira')).toBeInTheDocument();
     expect(screen.getByText('Camila Rocha')).toBeInTheDocument();
 
-    // Quick filter: Sem ficha
-    fireEvent.click(screen.getByRole('tab', { name: 'Sem ficha' }));
+    // Mini-Dashboard clickable card filter: Sem ficha
+    fireEvent.click(screen.getByRole('tab', { name: /Sem ficha/i }));
     expect(screen.getByText('Camila Rocha')).toBeInTheDocument();
     expect(screen.queryByText('Lucas Ferreira')).not.toBeInTheDocument();
 
-    // Reset filter to Todos
-    fireEvent.click(screen.getByRole('tab', { name: 'Todos' }));
+    // Reset filter clicking Alunos ativos card
+    fireEvent.click(screen.getByRole('tab', { name: /Alunos ativos/i }));
+
+    // Sidebar status card & navigation to Atividade + Modelos (Em breve) + Settings modal
+    expect(screen.getByText('Plano Grátis')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Atividade$/i })[0]);
+    expect(screen.getByText(/Últimos treinos concluídos pelos seus alunos/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Modelos/i }));
+    expect(screen.getByText('Modelos de Fichas')).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Configurações do perfil profissional/i })[0]);
+    expect(screen.getByText('Perfil Profissional')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/CREF/i), { target: { value: 'CREF 999999-G/SP' } });
+    fireEvent.click(screen.getByRole('button', { name: /Salvar perfil/i }));
+    expect(screen.getByText('CREF 999999-G/SP')).toBeInTheDocument();
+
+    // Return to Alunos tab
+    fireEvent.click(screen.getAllByRole('button', { name: /^Alunos$/i })[0]);
 
     // Invite modal + manual add
-    fireEvent.click(screen.getByRole('button', { name: /Convidar aluno/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Convidar aluno/i })[0]);
     expect(screen.getByText('Link único de convite')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Copiar link/i }));
     expect(screen.getByText('Copiado')).toBeInTheDocument();
@@ -90,8 +107,8 @@ describe('CoachWorkspace MVP', () => {
     fireEvent.click(screen.getByRole('button', { name: /Salvar e publicar ficha/i }));
     expect(screen.getByText('Executar com 2s de pausa embaixo')).toBeInTheDocument();
 
-    // Switch back to Student Mode
-    fireEvent.click(screen.getByRole('button', { name: /Voltar aos meus treinos/i }));
+    // Switch back to Student Mode via lower sidebar button
+    fireEvent.click(screen.getAllByRole('button', { name: /Voltar aos meus treinos/i })[0]);
     expect(onSwitchToStudentMode).toHaveBeenCalledTimes(1);
   });
 });

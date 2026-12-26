@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronRight, Flame, Plus, Search, Users } from 'lucide-react';
 import {
-  countActiveStudents,
+  computeCoachDashboardCounts,
   filterCoachStudents,
   formatLastWorkoutLabel,
   getDaysSinceDate,
@@ -18,13 +18,6 @@ interface CoachStudentsViewProps {
   onOpenInviteModal: () => void;
 }
 
-const FILTER_OPTIONS: { id: CoachStudentFilter; label: string }[] = [
-  { id: 'all', label: 'Todos' },
-  { id: 'trained_today', label: 'Treinaram hoje' },
-  { id: 'inactive_3d', label: 'Inativos +3d' },
-  { id: 'no_routine', label: 'Sem ficha' }
-];
-
 export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
   students,
   onSelectStudent,
@@ -34,8 +27,8 @@ export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
   const [activeFilter, setActiveFilter] = useState<CoachStudentFilter>('all');
   const todayIso = formatDateKey(new Date());
 
-  const activeCount = useMemo(
-    () => countActiveStudents(students, todayIso),
+  const counts = useMemo(
+    () => computeCoachDashboardCounts(students, todayIso),
     [students, todayIso]
   );
 
@@ -44,6 +37,22 @@ export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
     [students, searchQuery, activeFilter, todayIso]
   );
 
+  const kpiCards: {
+    id: CoachStudentFilter;
+    label: string;
+    value: number;
+    tone: 'cobalt' | 'emerald' | 'amber' | 'neutral';
+  }[] = [
+    { id: 'all', label: 'Alunos ativos', value: counts.active, tone: 'cobalt' },
+    { id: 'trained_today', label: 'Treinaram hoje', value: counts.trainedToday, tone: 'emerald' },
+    { id: 'inactive_3d', label: 'Inativos (+3 dias)', value: counts.inactive3d, tone: 'amber' },
+    { id: 'no_routine', label: 'Sem ficha', value: counts.noRoutine, tone: 'neutral' }
+  ];
+
+  const handleToggleFilter = (filterId: CoachStudentFilter) => {
+    setActiveFilter((prev) => (prev === filterId && filterId !== 'all' ? 'all' : filterId));
+  };
+
   return (
     <div className="coach-page">
       {/* Header estilo Hevy Coach */}
@@ -51,7 +60,7 @@ export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
         <div>
           <h1 className="coach-page-title">Meus Alunos</h1>
           <p className="coach-page-subtitle tabular-nums">
-            {activeCount} {activeCount === 1 ? 'aluno ativo' : 'alunos ativos'} • {students.length}{' '}
+            {counts.active} {counts.active === 1 ? 'aluno ativo' : 'alunos ativos'} • {students.length}{' '}
             {students.length === 1 ? 'vinculado' : 'vinculados'}
           </p>
         </div>
@@ -66,9 +75,29 @@ export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
         </button>
       </header>
 
-      {/* Busca + Filtros em Pílula */}
-      <section className="coach-toolbar" aria-label="Busca e filtros de alunos">
-        <div className="coach-search-wrap">
+      {/* Mini-Dashboard: 4 cards horizontais clicáveis que filtram a lista */}
+      <section className="coach-kpi-grid" role="tablist" aria-label="Resumo e filtros rápidos de alunos">
+        {kpiCards.map((card) => {
+          const isSelected = activeFilter === card.id;
+          return (
+            <button
+              key={card.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => handleToggleFilter(card.id)}
+              className={`coach-kpi-card coach-kpi-card--${card.tone} ${isSelected ? 'selected' : ''}`}
+            >
+              <span className="coach-kpi-label">{card.label}</span>
+              <strong className="coach-kpi-value tabular-nums">{card.value}</strong>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* Barra de busca limpa */}
+      <section className="coach-toolbar" aria-label="Busca de alunos">
+        <div className="coach-search-wrap" style={{ maxWidth: '100%' }}>
           <Search size={16} className="coach-search-icon" aria-hidden="true" />
           <input
             type="search"
@@ -78,24 +107,6 @@ export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
             className="coach-input coach-search-input"
             aria-label="Buscar aluno"
           />
-        </div>
-
-        <div className="coach-filter-pills" role="tablist" aria-label="Filtros rápidos">
-          {FILTER_OPTIONS.map((option) => {
-            const isActive = activeFilter === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveFilter(option.id)}
-                className={`coach-filter-pill ${isActive ? 'active' : ''}`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
         </div>
       </section>
 
