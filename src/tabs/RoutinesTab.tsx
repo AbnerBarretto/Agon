@@ -14,8 +14,7 @@ import {
   Trash2, 
   ChevronDown, 
   ChevronUp, 
-  Download, 
-  Check,
+  Download,
   X
 } from 'lucide-react';
 
@@ -83,12 +82,6 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
   const handleEditRoutine = (routine: Routine) => {
     setEditingRoutine(routine);
     setViewMode('editor');
-  };
-
-  const handleSetActive = (routine: Routine) => {
-    AgonStorageService.setActiveRoutine(routine.id);
-    setRoutines(AgonStorageService.getRoutines());
-    onRoutineUpdated();
   };
 
   const handlePlayRoutine = (routine: Routine, day?: RoutineDay) => {
@@ -262,29 +255,17 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                     type="button"
                     onClick={() => handleEditRoutine(routine)}
                     className="btn-ghost"
-                    style={{ fontSize: '0.78rem', padding: '6px 8px', whiteSpace: 'nowrap', flexShrink: 0 }}
+                    style={{ fontSize: '0.8rem', padding: '6px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
                   >
                     <Edit3 size={14} />
                     <span>{t('common.actions.edit')}</span>
                   </button>
 
-                  {!isActive && (
-                    <button
-                      type="button"
-                      onClick={() => handleSetActive(routine)}
-                      className="btn-ghost"
-                      style={{ fontSize: '0.78rem', padding: '6px 8px', whiteSpace: 'nowrap', flexShrink: 0 }}
-                    >
-                      <Check size={14} />
-                      <span>{t('routines.setActiveBtn')}</span>
-                    </button>
-                  )}
-
                   <button
                     type="button"
                     onClick={() => handleDeleteRoutine(routine.id, getCatalogName(routine.id, routine.name))}
                     className="btn-danger-ghost"
-                    style={{ fontSize: '0.78rem', padding: '6px 8px', flexShrink: 0 }}
+                    style={{ fontSize: '0.8rem', padding: '6px 8px', flexShrink: 0 }}
                     title={t('routines.deleteRoutineTitle')}
                   >
                     <Trash2 size={14} />
