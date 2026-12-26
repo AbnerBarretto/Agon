@@ -24,7 +24,6 @@ import { WorkoutTab } from './tabs/WorkoutTab';
 import {
   Dumbbell,
   Layers,
-  Activity,
   Sun,
   Moon,
   User,
@@ -358,8 +357,6 @@ function AppShell() {
 
           {(activeTab === 'progresso' || activeTab === 'mapa') && (
             <ProgressTab
-              key={activeTab}
-              initialSection={activeTab === 'mapa' ? 'body' : 'overview'}
               currentUser={currentUser}
               onLogout={handleLogout}
               onDataChanged={triggerRefresh}
@@ -399,14 +396,6 @@ function AppShell() {
           >
             <Layers size={21} />
             <span>{t('common.nav.routines')}</span>
-          </button>
-
-          <button
-            onClick={() => selectTab('progresso')}
-            className={`bottom-nav-item ${activeTab === 'progresso' || activeTab === 'mapa' ? 'active' : ''}`}
-          >
-            <Activity size={21} />
-            <span>{t('common.nav.progress')}</span>
           </button>
         </div>
       </nav>

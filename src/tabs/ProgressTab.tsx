@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { ThemeMode } from '../services/storage';
 import type { UserProfile } from '../types';
 import {
@@ -30,7 +30,6 @@ interface ProgressTabProps {
   onCloseSettings?: () => void;
   onOpenPrivacyPolicy?: () => void;
   onOpenDownload?: () => void;
-  initialSection?: 'overview' | 'body';
 }
 
 export const ProgressTab: React.FC<ProgressTabProps> = ({
@@ -42,10 +41,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   isSettingsOpen,
   onCloseSettings,
   onOpenPrivacyPolicy,
-  onOpenDownload,
-  initialSection = 'overview'
+  onOpenDownload
 }) => {
-  const [section, setSection] = useState<'overview' | 'body'>(initialSection);
   const {
     t,
     formatNumber,
@@ -78,40 +75,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     AgonStorageService.getInAppStreakAlert() === null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Seletor de Sub-aba: Evolução | Corpo */}
-      <div
-        className="segmented-control"
-        role="tablist"
-        aria-label={t('body.progress.title')}
-        style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr' }}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={section === 'overview'}
-          onClick={() => setSection('overview')}
-          className={`segmented-item ${section === 'overview' ? 'active' : ''}`}
-          style={{ justifyContent: 'center' }}
-        >
-          {t('common.nav.progress')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={section === 'body'}
-          onClick={() => setSection('body')}
-          className={`segmented-item ${section === 'body' ? 'active' : ''}`}
-          style={{ justifyContent: 'center' }}
-        >
-          {t('common.nav.body')}
-        </button>
-      </div>
-
-      {section === 'body' ? (
-        <MuscleMapTab onDataChanged={onDataChanged} />
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
       {/* 1. Cabeçalho & Resumo Geral de Volume */}
       <section>
         <div
@@ -391,6 +355,11 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         )}
       </section>
 
+      {/* 4. Corpo (Mapa Muscular + Peso Corporal) abaixo dos cards de Evolução */}
+      <div style={{ paddingTop: '24px', borderTop: '1px solid var(--divider)' }}>
+        <MuscleMapTab onDataChanged={onDataChanged} />
+      </div>
+
       {/* Quando isSettingsOpen é controlado pelo App (engrenagem no topbar), abre página estilo Instagram; caso contrário, mantém inline */}
       {(isSettingsOpen === undefined || isSettingsOpen) && (
         <SettingsPage
@@ -497,8 +466,6 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         modal={modalConfig}
         onClose={closeModal}
       />
-        </div>
-      )}
     </div>
   );
 };

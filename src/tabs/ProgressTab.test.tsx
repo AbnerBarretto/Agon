@@ -170,7 +170,7 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
     // Switch chart periods
     fireEvent.click(screen.getByRole('button', { name: 'Semanas' }));
     fireEvent.click(screen.getByRole('button', { name: 'Meses' }));
-    fireEvent.click(screen.getByRole('button', { name: '7 dias' }));
+    fireEvent.click(screen.getAllByRole('button', { name: '7 dias' })[0]);
 
     // Expand session in history
     fireEvent.click(screen.getByText('Push Heavy'));
@@ -219,11 +219,8 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
     );
 
     expect(screen.getByTestId('progress-mascot-on-fire')).toBeInTheDocument();
-
-    // Switches to integrated Corpo (MuscleMapTab) sub-tab and back to Evolução
-    fireEvent.click(screen.getByRole('tab', { name: 'Corpo' }));
+    // Corpo section is rendered directly below the Evolução cards
     expect(screen.getByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Evolução' }));
     expect(screen.getByText(/Volume movimentado/i)).toBeInTheDocument();
 
     vi.useRealTimers();
