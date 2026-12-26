@@ -77,7 +77,7 @@ export const esCommon: typeof ptCommon = {
     sessionPlural: 'sesiones importadas',
     alreadyImportedMsg: 'Todas las sesiones de la hoja ya estaban registradas en tu historial.',
     invalidCsvTitle: 'Hoja inválida',
-    invalidCsvMsg: 'No se pudo importar este archivo. Usa un archivo CSV de Hevy o Agon.',
+    invalidCsvMsg: 'No se pudo importar este archivo. Usa un archivo CSV de Hevy o NoxarFit.',
     restoredTitle: 'Datos restaurados',
     restoredMsg: 'Tus rutinas, historial y registros fueron importados correctamente.',
     invalidJsonTitle: 'Archivo inválido',

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.agonlift.app',
-  appName: 'Agon',
+  appName: 'NoxarFit',
   webDir: 'dist',
   server: {
     androidScheme: 'https'
@@ -20,7 +20,7 @@ const config: CapacitorConfig = {
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_icon_config_sample',
-      iconColor: '#A78BFA'
+      iconColor: '#2962FF'
     }
   }
 };

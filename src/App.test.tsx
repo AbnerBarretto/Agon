@@ -56,7 +56,7 @@ describe('App full History API (pushState + popstate) navigation', () => {
     // Navigate to Privacy Policy ('/privacidade') and return via Browser Back
     fireEvent.click(screen.getByRole('link', { name: /Política de Privacidade/i }));
     expect(window.location.pathname).toBe('/privacidade');
-    expect(await screen.findByText(/Política de Privacidade — Agon/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Política de Privacidade — NoxarFit/i)).toBeInTheDocument();
     await triggerBack();
     expect(window.location.pathname).toBe('/');
 

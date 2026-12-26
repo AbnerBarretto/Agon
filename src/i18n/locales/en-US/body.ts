@@ -54,10 +54,10 @@ export const enBody: typeof ptBody = {
     accountSection: 'Your account',
     accountHubTitle: 'Account Hub',
     accountHubSubtitle: 'Personal details, privacy, and sync',
-    accountHubHelper: 'Manage your profile, offline-first backups, and privacy in Agon.',
+    accountHubHelper: 'Manage your profile, offline-first backups, and privacy in NoxarFit.',
     accountHubHeaderDesc:
-      'Manage your profile, access preferences, and workout data privacy in Agon.',
-    howYouUseSection: 'How you use Agon',
+      'Manage your profile, access preferences, and workout data privacy in NoxarFit.',
+    howYouUseSection: 'How you use NoxarFit',
     accountSettingsSection: 'Account settings',
     securityPageTitle: 'Security and privacy',
     securityAccessSection: 'Session & sync',
@@ -95,13 +95,13 @@ export const enBody: typeof ptBody = {
     notificationsTestBtn: 'Send test notification',
     notificationsTestSentTitle: 'Notification sent!',
     notificationsTestSentMsg:
-      'You should see the sample alert shortly. Whenever you stay away too long, Agon will nudge you automatically.',
+      'You should see the sample alert shortly. Whenever you stay away too long, NoxarFit will nudge you automatically.',
     notificationsTestDeniedTitle: 'Permission blocked',
     notificationsTestDeniedMsg:
-      'Notifications are blocked by your device or browser. Enable notifications for Agon in system settings.',
+      'Notifications are blocked by your device or browser. Enable notifications for NoxarFit in system settings.',
     notificationsTestUnsupportedTitle: 'Not supported in this browser',
     notificationsTestUnsupportedMsg:
-      'This browser does not support system notifications. You will still see in-app streak alerts when opening Agon.',
+      'This browser does not support system notifications. You will still see in-app streak alerts when opening NoxarFit.',
     notificationsPermissionDeniedBanner:
       'Notification permission is denied. Enable it in device settings to receive background reminders.',
     privacySection: 'Privacy & security',
@@ -111,16 +111,16 @@ export const enBody: typeof ptBody = {
     offlineStorageDesc: 'Your workouts work without signal at the gym',
     offlineStorageModalTitle: 'Offline-First Storage',
     offlineStorageModalMsg:
-      'All your workouts, sets, and routines are saved locally on your device first via IndexedDB so you never depend on gym Wi-Fi or 4G. Whenever you are back online, Agon syncs automatically to the cloud.',
+      'All your workouts, sets, and routines are saved locally on your device first via IndexedDB so you never depend on gym Wi-Fi or 4G. Whenever you are back online, NoxarFit syncs automatically to the cloud.',
     supportSection: 'More info & support',
     installAppTitle: 'Install app',
     installAppDesc: 'Home screen shortcut and full-screen mode',
     helpTitle: 'Help & import guide',
     helpDesc: 'Usage tips and importing Hevy spreadsheets',
-    helpModalTitle: 'Agon Help',
+    helpModalTitle: 'NoxarFit Help',
     helpModalMsg:
-      'You can import Hevy workouts via CSV using "Import data" or by sharing the CSV file directly from the Hevy app. For support, reach out to contato@agon.app.',
-    versionLabel: 'Agon v1.0.0',
+      'You can import Hevy workouts via CSV using "Import data" or by sharing the CSV file directly from the Hevy app. For support, reach out to contato@NoxarFit.app.',
+    versionLabel: 'NoxarFit v1.0.0',
     dataAndAccount: 'Your data & backups',
     exportBtn: 'Export data',
     importBtn: 'Import data',
@@ -135,11 +135,11 @@ export const enBody: typeof ptBody = {
     exportModalCloseAria: 'Close export options',
     exportHevyTitle: 'Hevy Spreadsheet (.csv)',
     exportHevyDesc: 'Standard format compatible with Hevy, Excel & Sheets',
-    exportAgonTitle: 'Agon Spreadsheet (.csv)',
+    exportAgonTitle: 'NoxarFit Spreadsheet (.csv)',
     exportAgonDesc: 'Detailed table of sets and weights',
     exportJsonTitle: 'Full Backup (.json)',
     exportJsonDesc: 'Restores profile, routines, sessions, and weigh-ins',
-    importInvalidCsvMsg: 'Please use a CSV file exported from Hevy or Agon.',
+    importInvalidCsvMsg: 'Please use a CSV file exported from Hevy or NoxarFit.',
     importRestoredMsg: 'Your routines, history, and logs have been imported.',
     importInvalidJsonMsg: 'Could not read the selected file.'
   }

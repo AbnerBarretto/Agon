@@ -30,7 +30,7 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
 
     expect(screen.getByText(/Escolha o formato de exportação/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Planilha Hevy \(\.csv\)/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Planilha Agon \(\.csv\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Planilha NoxarFit \(\.csv\)/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Backup completo \(\.json\)/i })).toBeInTheDocument();
 
     await act(async () => {
@@ -178,7 +178,7 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
 
     // Export Agon CSV, JSON backup, and close export modal via X button
     fireEvent.click(screen.getByRole('button', { name: /Exportar dados/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Planilha Agon \(\.csv\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Planilha NoxarFit \(\.csv\)/i }));
     fireEvent.click(screen.getByRole('button', { name: /Exportar dados/i }));
     fireEvent.click(screen.getByRole('button', { name: /Backup completo \(\.json\)/i }));
     fireEvent.click(screen.getByRole('button', { name: /Exportar dados/i }));

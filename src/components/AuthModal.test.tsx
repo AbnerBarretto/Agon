@@ -10,7 +10,7 @@ describe('AuthModal', () => {
     const onNavigate = vi.fn();
     render(<AuthModal onSuccess={onSuccess} onNavigate={onNavigate} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Entrar no Agon/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Entrar no NoxarFit/i }));
     expect(await screen.findByText(/Preencha seu e-mail e sua senha/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
@@ -67,12 +67,12 @@ describe('AuthModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
     fireEvent.change(screen.getByPlaceholderText('seu@email.com'), { target: { value: 'login@test.com' } });
     fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'wrongpass' } });
-    fireEvent.click(screen.getByRole('button', { name: /Entrar no Agon/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Entrar no NoxarFit/i }));
     expect(await screen.findByText(/Conta não encontrada|incorretos/i)).toBeInTheDocument();
 
     // Login with correct password
     fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: '12345678' } });
-    fireEvent.click(screen.getByRole('button', { name: /Entrar no Agon/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Entrar no NoxarFit/i }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(2));
   });
 });

@@ -51,7 +51,7 @@ export const enExercises: Record<string, string> = {
   eliptico: 'Elliptical',
   'remo-seco': 'Rowing Machine',
   'pular-corda': 'Jump Rope',
-  'template-abc-classico': 'Agon Classic 3-Day Split (Hypertrophy)',
+  'template-abc-classico': 'NoxarFit Classic 3-Day Split (Hypertrophy)',
   'day-a-peito-triceps': 'Chest & Triceps',
   'day-b-costas-biceps': 'Back & Biceps',
   'day-c-pernas-ombros': 'Legs & Shoulders',

@@ -111,9 +111,9 @@ describe('coachEngine', () => {
   it('counts active students and builds invite + WhatsApp URLs', () => {
     expect(countActiveStudents(sampleStudents, '2026-12-26')).toBe(3);
 
-    const link = buildCoachInviteLink('João Silva', 'https://agon.app/');
-    expect(link).toBe('https://agon.app/app?convite=joao-silva');
-    expect(buildCoachInviteLink('   ')).toBe('https://agon.app/app?convite=personal');
+    const link = buildCoachInviteLink('João Silva', 'https://noxarfit.app/');
+    expect(link).toBe('https://noxarfit.app/app?convite=joao-silva');
+    expect(buildCoachInviteLink('   ')).toBe('https://noxarfit.app/app?convite=personal');
 
     const waInvite = buildWhatsAppInviteUrl(link, 'João Silva');
     expect(waInvite).toContain('https://wa.me/?text=');

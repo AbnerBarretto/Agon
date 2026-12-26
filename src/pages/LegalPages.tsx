@@ -21,7 +21,7 @@ const LegalHeader: React.FC<LegalPageProps> = ({ onNavigate, onOpenApp }) => {
           aria-label={t('public.legal.backHomeAria')}
         >
           <img src={logoDark} alt="" className="agon-landing-brand-icon" />
-          <span className="agon-landing-wordmark">Agon</span>
+          <span className="agon-landing-wordmark">NoxarFit</span>
         </button>
 
         <div className="agon-landing-nav">

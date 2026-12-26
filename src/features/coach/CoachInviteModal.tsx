@@ -13,7 +13,7 @@ export const CoachInviteModal: React.FC<CoachInviteModalProps> = ({
   onClose,
   onAddManualStudent
 }) => {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://agon.app';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://noxarfit.app';
   const inviteLink = buildCoachInviteLink(coachName, origin);
   const whatsappUrl = buildWhatsAppInviteUrl(inviteLink, coachName);
 
@@ -60,7 +60,7 @@ export const CoachInviteModal: React.FC<CoachInviteModalProps> = ({
               Convidar aluno
             </h2>
             <p className="coach-modal-subtitle">
-              Envie seu link exclusivo para vincular um aluno ao seu painel do Agon.
+              Envie seu link exclusivo para vincular um aluno ao seu painel do NoxarFit.
             </p>
           </div>
           <button

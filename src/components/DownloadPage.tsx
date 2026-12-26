@@ -82,11 +82,11 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <img
             src={AgonStorageService.getTheme() === 'dark' ? logoDark : logoLight}
-            alt="Agon"
-            style={{ width: '36px', height: '36px', borderRadius: '10px', objectFit: 'cover' }}
+            alt="NoxarFit"
+            style={{ width: '36px', height: '36px', borderRadius: '10px', objectFit: 'contain' }}
           />
           <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 800, letterSpacing: '-0.3px' }}>
-            Agon
+            NoxarFit
           </span>
         </div>
 
@@ -193,7 +193,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onOpenApp }) => {
         fontSize: '0.8rem',
         color: 'var(--text-muted)'
       }}>
-        <span>Agon</span>
+        <span>NoxarFit</span>
         <span>Offline-first • Sync automático</span>
       </footer>
     </div>

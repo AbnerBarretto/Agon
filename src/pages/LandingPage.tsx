@@ -130,10 +130,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             type="button"
             className="agon-landing-brand"
             onClick={() => onNavigate('/')}
-            aria-label="Agon"
+            aria-label="NoxarFit"
           >
             <img src={logoDark} alt="" className="agon-landing-brand-icon" />
-            <span className="agon-landing-wordmark">Agon</span>
+            <span className="agon-landing-wordmark">NoxarFit</span>
           </button>
 
           <nav className="agon-landing-nav" aria-label={t('common.nav.ariaLabel')}>

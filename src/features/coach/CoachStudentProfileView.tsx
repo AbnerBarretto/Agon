@@ -387,7 +387,7 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
               </div>
               <h3>Nenhum treino concluído ainda</h3>
               <p>
-                Assim que {student.name} finalizar treinos no Agon, o histórico com cargas e séries
+                Assim que {student.name} finalizar treinos no NoxarFit, o histórico com cargas e séries
                 aparecerá aqui.
               </p>
             </div>

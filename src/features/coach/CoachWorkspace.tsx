@@ -154,12 +154,12 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <img
               src={logoDark}
-              alt="Agon"
-              style={{ width: '32px', height: '32px', borderRadius: '8px', objectFit: 'cover' }}
+              alt="NoxarFit"
+              style={{ width: '32px', height: '32px', borderRadius: '8px', objectFit: 'contain' }}
             />
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span className="coach-sidebar-title">
-                Agon
+                NoxarFit
               </span>
               <span className="coach-sidebar-badge">Personal</span>
             </div>
@@ -299,10 +299,10 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
           <img
             src={theme === 'dark' ? logoDark : logoLight}
-            alt="Agon"
-            style={{ width: '30px', height: '30px', borderRadius: '8px', objectFit: 'cover' }}
+            alt="NoxarFit"
+            style={{ width: '30px', height: '30px', borderRadius: '8px', objectFit: 'contain' }}
           />
-          <span className="agon-brand-title">Agon</span>
+          <span className="agon-brand-title">NoxarFit</span>
           <span className="coach-sidebar-badge">Personal</span>
         </div>
 
@@ -415,7 +415,7 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
               </div>
               <h3>Gestão de exercícios do Personal em breve</h3>
               <p>
-                Por enquanto, todo o catálogo do Agon já está disponível direto no editor de ficha de
+                Por enquanto, todo o catálogo do NoxarFit já está disponível direto no editor de ficha de
                 cada aluno.
               </p>
             </div>

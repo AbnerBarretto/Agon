@@ -51,7 +51,7 @@ export const ptExercises: Record<string, string> = {
   eliptico: 'Elíptico / Transport',
   'remo-seco': 'Remo Seco (Rowing Machine)',
   'pular-corda': 'Pular Corda',
-  'template-abc-classico': 'Agon ABC Clássico (Hipertrofia)',
+  'template-abc-classico': 'NoxarFit ABC Clássico (Hipertrofia)',
   'day-a-peito-triceps': 'Peito & Tríceps Total',
   'day-b-costas-biceps': 'Costas & Bíceps Power',
   'day-c-pernas-ombros': 'Pernas & Ombros Escala',
