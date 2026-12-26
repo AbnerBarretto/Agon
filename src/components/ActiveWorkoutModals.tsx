@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatVolumeDisplay } from '../utils/volumeFormat';
 import {
   Activity,
   ArrowDownCircle,
@@ -85,15 +86,23 @@ export const FinishWorkoutModal: React.FC<FinishWorkoutModalProps> = ({
             marginBottom: '24px',
           }}
         >
-          <div className="surface-block" style={{ padding: '14px' }}>
+          <div className="surface-block" style={{ padding: '14px', minWidth: 0 }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>
               {t('workout.active.totalVolumeLabel')}
             </span>
             <span
               className="tabular-nums"
-              style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}
+              style={{
+                display: 'block',
+                fontFamily: 'var(--font-display)',
+                fontSize: '1.35rem',
+                fontWeight: 800,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
             >
-              {formatNumber(totalVolumeKg)} kg
+              {formatVolumeDisplay(totalVolumeKg, formatNumber)}
             </span>
           </div>
 
