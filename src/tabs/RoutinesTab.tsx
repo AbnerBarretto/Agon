@@ -252,15 +252,17 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '8px',
                 paddingTop: '12px',
                 borderTop: '1px solid var(--divider)'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
                   <button
                     type="button"
                     onClick={() => handleEditRoutine(routine)}
                     className="btn-ghost"
-                    style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+                    style={{ fontSize: '0.78rem', padding: '6px 8px', whiteSpace: 'nowrap', flexShrink: 0 }}
                   >
                     <Edit3 size={14} />
                     <span>{t('common.actions.edit')}</span>
@@ -271,7 +273,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                       type="button"
                       onClick={() => handleSetActive(routine)}
                       className="btn-ghost"
-                      style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+                      style={{ fontSize: '0.78rem', padding: '6px 8px', whiteSpace: 'nowrap', flexShrink: 0 }}
                     >
                       <Check size={14} />
                       <span>{t('routines.setActiveBtn')}</span>
@@ -282,7 +284,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                     type="button"
                     onClick={() => handleDeleteRoutine(routine.id, getCatalogName(routine.id, routine.name))}
                     className="btn-danger-ghost"
-                    style={{ fontSize: '0.8rem' }}
+                    style={{ fontSize: '0.78rem', padding: '6px 8px', flexShrink: 0 }}
                     title={t('routines.deleteRoutineTitle')}
                   >
                     <Trash2 size={14} />
@@ -293,7 +295,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                   type="button"
                   onClick={() => toggleRoutineExpanded(routine.id)}
                   className="btn-ghost"
-                  style={{ fontSize: '0.8rem', padding: '6px 8px' }}
+                  style={{ fontSize: '0.78rem', padding: '6px 8px', whiteSpace: 'nowrap', flexShrink: 0, marginLeft: 'auto' }}
                 >
                   <span>{isExpanded ? t('routines.hideDays') : t('routines.showDays')}</span>
                   {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
