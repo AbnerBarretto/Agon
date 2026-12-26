@@ -46,7 +46,12 @@ describe('StreakFloatingMascot & AgonStreakMascot', () => {
     fireEvent.click(screen.getByRole('button', { name: gentleAlert.title }));
     expect(screen.getByText(gentleAlert.body)).toBeInTheDocument();
 
-    // Click CTA
+    // Close speech bubble via its own close button (keeps mascot visible)
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar detalhes' }));
+    expect(screen.queryByText(gentleAlert.body)).not.toBeInTheDocument();
+
+    // Re-open and click CTA
+    fireEvent.click(screen.getByRole('button', { name: gentleAlert.title }));
     fireEvent.click(screen.getByRole('button', { name: /Treinar agora/i }));
     expect(onStartWorkout).toHaveBeenCalledTimes(1);
 
@@ -84,5 +89,8 @@ describe('StreakFloatingMascot & AgonStreakMascot', () => {
 
     const { container } = render(<AgonStreakMascot mood="on_fire" size={58} />);
     expect(container.querySelector('.agon-mascot-flame')).toBeTruthy();
+
+    const { container: happyContainer } = render(<AgonStreakMascot mood="happy" size={58} />);
+    expect(happyContainer.querySelector('.agon-mascot-blink')).toBeTruthy();
   });
 });

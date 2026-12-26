@@ -103,7 +103,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 flexShrink: 0
               }}
             >
-              <AgonStreakMascot mood="on_fire" size={58} />
+              <AgonStreakMascot mood="on_fire" size={76} />
             </div>
           )}
         </div>

@@ -102,19 +102,43 @@ export const StreakFloatingMascot: React.FC<StreakFloatingMascotProps> = ({
               {alert.currentStreakDays}d • {badgeText}
             </span>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }} aria-hidden="true">
-              {[0, 1].map((idx) => (
-                <span
-                  key={idx}
-                  style={{
-                    width: '12px',
-                    height: '4px',
-                    borderRadius: '999px',
-                    backgroundColor:
-                      idx < alert.shieldsRemaining ? 'var(--text-primary)' : 'var(--divider)'
-                  }}
-                />
-              ))}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }} aria-hidden="true">
+                {[0, 1].map((idx) => (
+                  <span
+                    key={idx}
+                    style={{
+                      width: '12px',
+                      height: '4px',
+                      borderRadius: '999px',
+                      backgroundColor:
+                        idx < alert.shieldsRemaining ? 'var(--text-primary)' : 'var(--divider)'
+                    }}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsExpanded(false)}
+                aria-label={lang === 'en-US' ? 'Close details' : lang === 'es-ES' ? 'Cerrar detalles' : 'Fechar detalhes'}
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  margin: '-4px -6px -4px 0',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--text-muted)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  padding: 0
+                }}
+              >
+                <X size={15} />
+              </button>
             </div>
           </div>
 

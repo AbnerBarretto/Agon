@@ -80,7 +80,7 @@ describe('WorkoutTab', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('hides the in-app streak alert banner when the streak has already ended', () => {
+  it('hides the floating mascot when the streak has already ended', () => {
     // Thursday Dec 24, 2026: Mon(21), Tue(22), Wed(23) all missed = 3 misses -> streak ended
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-24T12:00:00'));
