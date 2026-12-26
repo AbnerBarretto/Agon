@@ -274,29 +274,51 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
         ))}
 
         {cardios.length > 0 && (
-          <section style={{ padding: '4px 0 20px', borderBottom: '1px solid var(--divider)' }}>
-            <span className="section-label">{t('workout.active.cardioLabel')}</span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <section style={{ padding: '4px 0 24px', borderBottom: '1px solid var(--divider)' }}>
+            <span className="section-label" style={{ marginBottom: '14px' }}>
+              {t('workout.active.cardioLabel')}
+            </span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               {cardios.map((c, idx) => (
                 <div
                   key={c.cardioId + idx}
                   style={{
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
+                    flexDirection: 'column',
+                    gap: '12px'
                   }}
                 >
-                  <div>
-                    <strong style={{ fontSize: '0.95rem', display: 'block' }}>
-                      {getCatalogName(c.cardioId, c.name)}
-                    </strong>
+                  <strong
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: '1.08rem',
+                      fontWeight: 800,
+                      lineHeight: 1.25,
+                      color: c.completed ? 'var(--text-secondary)' : 'var(--text-primary)',
+                      display: 'block'
+                    }}
+                  >
+                    {getCatalogName(c.cardioId, c.name)}
+                  </strong>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.35fr) 44px',
+                      gap: '10px',
+                      alignItems: 'center'
+                    }}
+                  >
+                    {/* Duração (min) com unidade integrada */}
                     <div
                       style={{
+                        height: '44px',
+                        borderRadius: '12px',
+                        backgroundColor: 'var(--bg-input)',
                         display: 'flex',
-                        gap: '8px',
-                        marginTop: '6px',
                         alignItems: 'center',
+                        padding: '0 12px',
+                        gap: '6px'
                       }}
                     >
                       <input
@@ -312,47 +334,82 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
                             e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0)
                           )
                         }
-                        className="set-input"
-                        style={{ width: '70px', padding: '6px' }}
+                        className="tabular-nums"
+                        style={{
+                          width: '100%',
+                          minWidth: 0,
+                          background: 'transparent',
+                          border: 'none',
+                          outline: 'none',
+                          color: 'var(--text-primary)',
+                          fontFamily: 'var(--font-display)',
+                          fontSize: '0.98rem',
+                          fontWeight: 700,
+                          textAlign: 'center'
+                        }}
                       />
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                      <span
+                        style={{
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          flexShrink: 0
+                        }}
+                      >
                         {t('workout.active.minutesShort')}
                       </span>
-                      <select
-                        value={c.intensity}
-                        onChange={(e) =>
-                          updateCardioIntensity(idx, e.target.value as CardioIntensity)
-                        }
-                        className="set-input"
-                        style={{ width: 'auto', padding: '6px 10px', fontSize: '0.8rem' }}
-                      >
-                        <option value="leve">{t('common.cardioIntensity.leve')}</option>
-                        <option value="moderado">{t('common.cardioIntensity.moderado')}</option>
-                        <option value="intenso">{t('common.cardioIntensity.intenso')}</option>
-                      </select>
                     </div>
-                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => toggleCardioCompleted(idx)}
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '10px',
-                      border: 'none',
-                      backgroundColor: c.completed
-                        ? 'var(--accent-primary)'
-                        : 'var(--bg-input)',
-                      color: c.completed ? 'var(--accent-contrast)' : 'var(--text-muted)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Check size={18} />
-                  </button>
+                    {/* Seletor de intensidade na mesma altura */}
+                    <select
+                      value={c.intensity}
+                      onChange={(e) =>
+                        updateCardioIntensity(idx, e.target.value as CardioIntensity)
+                      }
+                      style={{
+                        width: '100%',
+                        height: '44px',
+                        borderRadius: '12px',
+                        border: 'none',
+                        backgroundColor: 'var(--bg-input)',
+                        color: 'var(--text-primary)',
+                        padding: '0 12px',
+                        fontFamily: 'var(--font-body)',
+                        fontSize: '0.88rem',
+                        fontWeight: 700,
+                        outline: 'none',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <option value="leve">{t('common.cardioIntensity.leve')}</option>
+                      <option value="moderado">{t('common.cardioIntensity.moderado')}</option>
+                      <option value="intenso">{t('common.cardioIntensity.intenso')}</option>
+                    </select>
+
+                    {/* Botão de conclusão (Esmeralda semântico) */}
+                    <button
+                      type="button"
+                      onClick={() => toggleCardioCompleted(idx)}
+                      aria-label={getCatalogName(c.cardioId, c.name)}
+                      style={{
+                        width: '44px',
+                        height: '44px',
+                        borderRadius: '12px',
+                        border: 'none',
+                        backgroundColor: c.completed
+                          ? 'var(--accent-emerald)'
+                          : 'var(--bg-input)',
+                        color: c.completed ? '#FFFFFF' : 'var(--text-muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        transition: 'background-color 0.15s ease, color 0.15s ease'
+                      }}
+                    >
+                      <Check size={19} strokeWidth={2.6} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
