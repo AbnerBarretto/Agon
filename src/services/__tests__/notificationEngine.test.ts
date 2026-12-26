@@ -6,7 +6,8 @@ import {
   buildStreakReminderPlan,
   buildTestNotificationContent,
   computeInAppStreakAlert,
-  getDaysSinceLastWorkout
+  getDaysSinceLastWorkout,
+  isStreakActive
 } from '../notificationEngine';
 
 function makeUser(overrides: Partial<UserProfile> = {}): UserProfile {
@@ -49,12 +50,20 @@ describe('notificationEngine', () => {
     expect(getDaysSinceLastWorkout(null, [], now)).toBeNull();
   });
 
-  it('builds a 4-tier future reminder plan across all supported languages (with and without streak/name)', () => {
+  it('evaluates whether a streak is still active', () => {
+    expect(isStreakActive({ currentStreakDays: 4, missesThisWeek: 1 }, 2)).toBe(true);
+    expect(isStreakActive({ currentStreakDays: 4, missesThisWeek: 2 }, 2)).toBe(true);
+    expect(isStreakActive({ currentStreakDays: 0, missesThisWeek: 0 }, 1)).toBe(false);
+    expect(isStreakActive({ currentStreakDays: 4, missesThisWeek: 3 }, 3)).toBe(false);
+    expect(isStreakActive({ currentStreakDays: 4, missesThisWeek: 0 }, 11)).toBe(false);
+  });
+
+  it('builds a 4-tier future reminder plan when streak is active and omits streak tiers when inactive', () => {
     const now = new Date('2026-12-21T10:00:00');
     const langs: SupportedLanguage[] = ['pt-BR', 'en-US', 'es-ES'];
 
     for (const lang of langs) {
-      // With active streak & name
+      // With active streak & name (plural)
       const activePlan = buildStreakReminderPlan(
         makeUser({ lastWorkoutDate: '2026-12-21', currentStreakDays: 5 }),
         [makeSession('2026-12-21')],
@@ -67,17 +76,27 @@ describe('notificationEngine', () => {
       expect(activePlan[0].title).toContain('Abner');
       expect(activePlan[0].scheduleAt.getHours()).toBe(18);
 
-      // Without streak & without name, threshold = 1 day (covers singular/no-streak/no-name branches)
-      const noStreakPlan = buildStreakReminderPlan(
-        makeUser({ name: '', lastWorkoutDate: undefined, currentStreakDays: 0 }),
-        [],
+      // Active 1-day streak & no name, threshold = 1 day (covers singular/no-name branches)
+      const singularActivePlan = buildStreakReminderPlan(
+        makeUser({ name: '', lastWorkoutDate: '2026-12-21', currentStreakDays: 1 }),
+        [makeSession('2026-12-21')],
         { ...DEFAULT_NOTIFICATION_PREFERENCES, inactivityDaysThreshold: 1 },
         lang,
         now
       );
-      expect(noStreakPlan).toHaveLength(4);
-      expect(noStreakPlan[0].body.length).toBeGreaterThan(10);
-      expect(noStreakPlan[1].body.length).toBeGreaterThan(10);
+      expect(singularActivePlan).toHaveLength(4);
+      expect(singularActivePlan[0].body.length).toBeGreaterThan(10);
+      expect(singularActivePlan[1].body.length).toBeGreaterThan(10);
+
+      // Without active streak: skips gentle (2-day streak) and streak_risk tiers
+      const noStreakPlan = buildStreakReminderPlan(
+        makeUser({ name: '', lastWorkoutDate: undefined, currentStreakDays: 0 }),
+        [],
+        { ...DEFAULT_NOTIFICATION_PREFERENCES, inactivityDaysThreshold: 2 },
+        lang,
+        now
+      );
+      expect(noStreakPlan.map((p) => p.tier)).toEqual(['comeback', 'weekly']);
     }
   });
 
@@ -119,23 +138,26 @@ describe('notificationEngine', () => {
     expect(nextDayPlan[0].scheduleAt.getDate()).toBe(22);
   });
 
-  it('computes urgent, gentle, and null in-app streak alerts across all languages', () => {
+  it('computes urgent, gentle, and null in-app streak alerts only while streak is active', () => {
     const langs: SupportedLanguage[] = ['pt-BR', 'en-US', 'es-ES'];
-    // Thursday Dec 24, 2026 -> Mon(21), Tue(22), Wed(23) all missed = 3 misses -> 0 shields remaining
-    const thursday = new Date('2026-12-24T12:00:00');
-    // Wednesday Dec 23, 2026 -> trained Mon(21), missed Tue(22) = 1 shield remaining
+    // Wednesday Dec 23, 2026 -> Mon(21) & Tue(22) missed = 2 misses -> 0 shields left (last chance today!)
     const wednesday = new Date('2026-12-23T12:00:00');
+    // Thursday Dec 24, 2026 -> Mon(21), Tue(22), Wed(23) all missed = 3 misses -> streak already ended!
+    const thursday = new Date('2026-12-24T12:00:00');
 
     for (const lang of langs) {
+      // Urgent: active streak, 2 misses this week (0 shields left, still active today)
       const urgent = computeInAppStreakAlert(
         makeUser({ lastWorkoutDate: '2026-12-20', currentStreakDays: 8 }),
         [makeSession('2026-12-20')],
         DEFAULT_NOTIFICATION_PREFERENCES,
         lang,
-        thursday
+        wednesday
       );
       expect(urgent?.severity).toBe('urgent');
+      expect(urgent?.shieldsRemaining).toBe(0);
 
+      // Gentle: active streak, trained Mon(21), missed Tue(22) = 1 shield left, 2 days since last workout
       const gentleWithStreak = computeInAppStreakAlert(
         makeUser({ lastWorkoutDate: '2026-12-21', currentStreakDays: 4 }),
         [makeSession('2026-12-21')],
@@ -146,34 +168,44 @@ describe('notificationEngine', () => {
       expect(gentleWithStreak?.severity).toBe('gentle');
       expect(gentleWithStreak?.shieldsRemaining).toBe(1);
 
-      const gentleNoStreak = computeInAppStreakAlert(
+      // Hidden when streak is 0 (inactive)
+      const noStreak = computeInAppStreakAlert(
         makeUser({ lastWorkoutDate: '2026-12-21', currentStreakDays: 0 }),
         [makeSession('2026-12-21')],
         DEFAULT_NOTIFICATION_PREFERENCES,
         lang,
         wednesday
       );
-      expect(gentleNoStreak?.severity).toBe('gentle');
-      expect(gentleNoStreak?.currentStreakDays).toBe(0);
+      expect(noStreak).toBeNull();
+
+      // Hidden when streak already ended (3 misses this week > MAX_WEEKLY_MISSES)
+      const brokenStreak = computeInAppStreakAlert(
+        makeUser({ lastWorkoutDate: '2026-12-20', currentStreakDays: 8 }),
+        [makeSession('2026-12-20')],
+        DEFAULT_NOTIFICATION_PREFERENCES,
+        lang,
+        thursday
+      );
+      expect(brokenStreak).toBeNull();
     }
 
-    // Null cases: disabled, no user, trained today, no history, below threshold
+    // Null cases: disabled, no user, trained today, no history, below threshold, gap > 10 days
     expect(
       computeInAppStreakAlert(
         makeUser({ lastWorkoutDate: '2026-12-20' }),
         [],
         { ...DEFAULT_NOTIFICATION_PREFERENCES, enabled: false },
         'pt-BR',
-        thursday
+        wednesday
       )
     ).toBeNull();
     expect(
       computeInAppStreakAlert(
-        makeUser({ lastWorkoutDate: '2026-12-24' }),
-        [makeSession('2026-12-24')],
+        makeUser({ lastWorkoutDate: '2026-12-23' }),
+        [makeSession('2026-12-23')],
         DEFAULT_NOTIFICATION_PREFERENCES,
         'pt-BR',
-        thursday
+        wednesday
       )
     ).toBeNull();
     expect(
@@ -182,7 +214,7 @@ describe('notificationEngine', () => {
         [],
         DEFAULT_NOTIFICATION_PREFERENCES,
         'pt-BR',
-        thursday
+        wednesday
       )
     ).toBeNull();
     expect(
@@ -192,6 +224,15 @@ describe('notificationEngine', () => {
         DEFAULT_NOTIFICATION_PREFERENCES,
         'pt-BR',
         wednesday
+      )
+    ).toBeNull();
+    expect(
+      computeInAppStreakAlert(
+        makeUser({ lastWorkoutDate: '2026-12-01', currentStreakDays: 5 }),
+        [makeSession('2026-12-01')],
+        DEFAULT_NOTIFICATION_PREFERENCES,
+        'pt-BR',
+        new Date('2026-12-21T12:00:00')
       )
     ).toBeNull();
   });

@@ -173,109 +173,169 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           ))}
         </div>
 
-        {/* Alerta In-App de Sequência em Risco / Inatividade */}
-        {streakAlert && (
-          <div
-            role="status"
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '12px',
-              padding: '14px 14px',
-              marginBottom: '20px',
-              borderRadius: '14px',
-              border:
-                streakAlert.severity === 'urgent'
-                  ? '1px solid rgba(239, 68, 68, 0.35)'
-                  : '1px solid rgba(245, 158, 11, 0.35)',
-              backgroundColor:
-                streakAlert.severity === 'urgent'
-                  ? 'rgba(239, 68, 68, 0.08)'
-                  : 'rgba(245, 158, 11, 0.08)'
-            }}
-          >
+        {/* Alerta In-App de Sequência em Risco / Inatividade (visível apenas com streak ativa) */}
+        {streakAlert && (() => {
+          const isUrgent = streakAlert.severity === 'urgent';
+          const accentColor = isUrgent ? '#EF4444' : '#F59E0B';
+
+          return (
             <div
+              role="status"
               style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '10px',
+                padding: '16px 16px 16px 18px',
+                marginBottom: '20px',
+                borderRadius: '16px',
+                backgroundColor: 'var(--bg-surface)',
+                border: '1px solid var(--divider)',
+                borderLeft: `3px solid ${accentColor}`,
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                backgroundColor:
-                  streakAlert.severity === 'urgent'
-                    ? 'rgba(239, 68, 68, 0.16)'
-                    : 'rgba(245, 158, 11, 0.16)',
-                color: streakAlert.severity === 'urgent' ? '#ef4444' : '#d97706'
+                flexDirection: 'column',
+                gap: '12px'
               }}
             >
-              {streakAlert.severity === 'urgent' ? <Flame size={18} /> : <BellRing size={18} />}
-            </div>
-
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong
+              {/* Cabeçalho do alerta: badge de streak + botão dispensar */}
+              <div
                 style={{
-                  display: 'block',
-                  fontSize: '0.88rem',
-                  fontWeight: 700,
-                  color: 'var(--text-primary)',
-                  marginBottom: '3px'
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px'
                 }}
               >
-                {streakAlert.title}
-              </strong>
-              <p
-                style={{
-                  fontSize: '0.8rem',
-                  lineHeight: 1.4,
-                  color: 'var(--text-secondary)',
-                  margin: 0
-                }}
-              >
-                {streakAlert.body}
-              </p>
-              {suggestedDay && (
-                <button
-                  type="button"
-                  onClick={() => setPendingDayToStart(suggestedDay)}
+                <div
                   style={{
-                    marginTop: '10px',
-                    padding: '6px 12px',
-                    borderRadius: '999px',
-                    border: 'none',
-                    backgroundColor:
-                      streakAlert.severity === 'urgent' ? '#ef4444' : 'var(--accent-primary)',
-                    color:
-                      streakAlert.severity === 'urgent' ? '#ffffff' : 'var(--accent-contrast)',
-                    fontSize: '0.76rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    color: accentColor,
+                    fontSize: '0.74rem',
                     fontWeight: 700,
-                    cursor: 'pointer'
+                    letterSpacing: '0.03em',
+                    textTransform: 'uppercase'
                   }}
                 >
-                  {t('workout.streakAlertAction')}
+                  {isUrgent ? <Flame size={15} strokeWidth={2.4} /> : <BellRing size={14} strokeWidth={2.4} />}
+                  <span className="tabular-nums">
+                    {streakAlert.currentStreakDays}{' '}
+                    {streakAlert.currentStreakDays === 1
+                      ? t('workout.daySingular')
+                      : t('workout.dayPlural')}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsStreakAlertDismissed(true)}
+                  aria-label={t('workout.streakAlertDismiss')}
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    margin: '-8px -8px -8px 0',
+                    border: 'none',
+                    borderRadius: '10px',
+                    background: 'transparent',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}
+                >
+                  <X size={16} />
                 </button>
+              </div>
+
+              {/* Título e descrição legíveis */}
+              <div>
+                <strong
+                  style={{
+                    display: 'block',
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '0.98rem',
+                    fontWeight: 700,
+                    lineHeight: 1.25,
+                    letterSpacing: '-0.015em',
+                    color: 'var(--text-primary)',
+                    marginBottom: '4px'
+                  }}
+                >
+                  {streakAlert.title}
+                </strong>
+                <p
+                  style={{
+                    fontSize: '0.84rem',
+                    lineHeight: 1.45,
+                    color: 'var(--text-secondary)',
+                    margin: 0
+                  }}
+                >
+                  {streakAlert.body}
+                </p>
+              </div>
+
+              {/* Rodapé: indicador de escudos semanais + CTA tátil */}
+              {suggestedDay && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    paddingTop: '10px',
+                    borderTop: '1px solid var(--divider)'
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                    aria-hidden="true"
+                  >
+                    {[0, 1].map((idx) => {
+                      const activeShield = idx < streakAlert.shieldsRemaining;
+                      return (
+                        <span
+                          key={idx}
+                          style={{
+                            width: '18px',
+                            height: '5px',
+                            borderRadius: '999px',
+                            backgroundColor: activeShield ? accentColor : 'var(--divider)'
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setPendingDayToStart(suggestedDay)}
+                    style={{
+                      minHeight: '42px',
+                      padding: '0 16px',
+                      borderRadius: '12px',
+                      border: 'none',
+                      backgroundColor: isUrgent ? '#EF4444' : 'var(--accent-primary)',
+                      color: isUrgent ? '#FFFFFF' : 'var(--accent-contrast)',
+                      fontSize: '0.84rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '7px'
+                    }}
+                  >
+                    <Play size={13} fill="currentColor" />
+                    <span>{t('workout.streakAlertAction')}</span>
+                  </button>
+                </div>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setIsStreakAlertDismissed(true)}
-              aria-label={t('workout.streakAlertDismiss')}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--text-muted)',
-                padding: '4px',
-                cursor: 'pointer',
-                display: 'flex',
-                flexShrink: 0
-              }}
-            >
-              <X size={16} />
-            </button>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Métricas da Semana em Tipografia Tabular Limpa */}
         <div style={{

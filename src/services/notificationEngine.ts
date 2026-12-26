@@ -1,8 +1,11 @@
 import type { UserProfile, WorkoutSession } from '../types';
 import type { SupportedLanguage } from '../i18n/types';
 import type { NotificationPreferences } from '../infra/preferencesRepo';
-import { computeStreakStatus } from './streakEngine';
+import { computeStreakStatus, type StreakStatus } from './streakEngine';
 import { formatDateKey } from './dateUtils';
+
+const MAX_WEEKLY_MISSES = 2;
+const MAX_STREAK_GAP_DAYS = 10;
 
 export const STREAK_REMINDER_NOTIFICATION_IDS = [4201, 4202, 4203, 4204] as const;
 
@@ -71,13 +74,25 @@ function buildScheduleDate(baseDate: Date, offsetDays: number, hour: number, min
   return target;
 }
 
+/**
+ * Returns true only while the user has an active streak that has not already ended
+ * (streak > 0, weekly misses within tolerance <= 2, and gap <= 10 days).
+ */
+export function isStreakActive(
+  streakStatus: Pick<StreakStatus, 'currentStreakDays' | 'missesThisWeek'>,
+  daysSinceLastWorkout: number | null
+): boolean {
+  if (streakStatus.currentStreakDays <= 0) return false;
+  if (streakStatus.missesThisWeek > MAX_WEEKLY_MISSES) return false;
+  if (daysSinceLastWorkout !== null && daysSinceLastWorkout > MAX_STREAK_GAP_DAYS) return false;
+  return true;
+}
+
 interface CopyPack {
   gentleTitle: (name: string) => string;
   gentleBodyWithStreak: (streak: number, days: number) => string;
-  gentleBodyNoStreak: (days: number) => string;
   riskTitle: (streak: number) => string;
   riskBodyWithStreak: (streak: number) => string;
-  riskBodyNoStreak: () => string;
   comebackTitle: (name: string) => string;
   comebackBody: (days: number) => string;
   weeklyTitle: () => string;
@@ -86,7 +101,6 @@ interface CopyPack {
   inAppUrgentBody: (streak: number) => string;
   inAppGentleTitle: (days: number) => string;
   inAppGentleBodyWithStreak: (streak: number, shields: number) => string;
-  inAppGentleBodyNoStreak: () => string;
   testTitle: () => string;
   testBody: (name: string, streak: number) => string;
 }
@@ -96,16 +110,10 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
     gentleTitle: (name) => (name ? `Bora treinar, ${name}? 💪` : 'Bora treinar hoje? 💪'),
     gentleBodyWithStreak: (streak, days) =>
       `Faz ${days} ${days === 1 ? 'dia' : 'dias'} desde seu último treino. Proteja sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'} hoje!`,
-    gentleBodyNoStreak: (days) =>
-      `Faz ${days} ${days === 1 ? 'dia' : 'dias'} desde seu último treino. Que tal retomar o ritmo hoje no Agon?`,
     riskTitle: (streak) =>
-      streak > 0
-        ? `⚠️ Sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'} está em risco!`
-        : '🔥 Não perca o ritmo nos treinos!',
+      `⚠️ Sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'} está em risco!`,
     riskBodyWithStreak: (streak) =>
       `Você usou seus dias de descanso da semana. Treine hoje para não perder sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}!`,
-    riskBodyNoStreak: () =>
-      'Sentimos sua falta na academia! Um treino rápido hoje já coloca você de volta no jogo.',
     comebackTitle: (name) => (name ? `Hora de voltar, ${name} 🔥` : 'Hora de voltar ao Agon 🔥'),
     comebackBody: (days) =>
       `Já faz ${days} dias desde seu último treino. Comece leve hoje e reconstrua sua consistência!`,
@@ -120,8 +128,6 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
       `Faz ${days} ${days === 1 ? 'dia' : 'dias'} desde seu último treino`,
     inAppGentleBodyWithStreak: (streak, shields) =>
       `Você ainda tem ${shields} ${shields === 1 ? 'dia de descanso restante' : 'dias de descanso restantes'} na semana para manter sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}.`,
-    inAppGentleBodyNoStreak: () =>
-      'Que tal iniciar uma nova sequência hoje? Um treino curto já conta!',
     testTitle: () => '⚠️ Olha a sua sequência no Agon!',
     testBody: (name, streak) =>
       streak > 0
@@ -132,14 +138,9 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
     gentleTitle: (name) => (name ? `Time to train, ${name}? 💪` : 'Time to train today? 💪'),
     gentleBodyWithStreak: (streak, days) =>
       `It's been ${days} ${days === 1 ? 'day' : 'days'} since your last workout. Keep your ${streak}-day streak alive today!`,
-    gentleBodyNoStreak: (days) =>
-      `It's been ${days} ${days === 1 ? 'day' : 'days'} since your last session. Ready to get back on track?`,
-    riskTitle: (streak) =>
-      streak > 0 ? `⚠️ Your ${streak}-day streak is at risk!` : '🔥 Keep your momentum going!',
+    riskTitle: (streak) => `⚠️ Your ${streak}-day streak is at risk!`,
     riskBodyWithStreak: (streak) =>
       `You've used your weekly rest buffer. Log a workout today to save your ${streak}-day streak!`,
-    riskBodyNoStreak: () =>
-      'We miss you at the gym! Even a quick session today gets your momentum back.',
     comebackTitle: (name) => (name ? `Ready for a comeback, ${name}? 🔥` : 'Ready for a comeback? 🔥'),
     comebackBody: (days) =>
       `It's been ${days} days since your last workout. Start light today and rebuild your consistency!`,
@@ -152,8 +153,6 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
     inAppGentleTitle: (days) => `${days} ${days === 1 ? 'day' : 'days'} since your last workout`,
     inAppGentleBodyWithStreak: (streak, shields) =>
       `You have ${shields} weekly rest ${shields === 1 ? 'day' : 'days'} left to keep your ${streak}-day streak safe.`,
-    inAppGentleBodyNoStreak: () =>
-      'Start a fresh streak today — even a short session counts!',
     testTitle: () => '⚠️ Don’t lose your Agon streak!',
     testBody: (name, streak) =>
       streak > 0
@@ -164,16 +163,10 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
     gentleTitle: (name) => (name ? `¿Vamos a entrenar, ${name}? 💪` : '¿Entrenamos hoy? 💪'),
     gentleBodyWithStreak: (streak, days) =>
       `Han pasado ${days} ${days === 1 ? 'día' : 'días'} desde tu último entreno. ¡Protege tu racha de ${streak} ${streak === 1 ? 'día' : 'días'} hoy!`,
-    gentleBodyNoStreak: (days) =>
-      `Han pasado ${days} ${days === 1 ? 'día' : 'días'} desde tu última sesión. ¿Retomamos el ritmo hoy?`,
     riskTitle: (streak) =>
-      streak > 0
-        ? `⚠️ ¡Tu racha de ${streak} ${streak === 1 ? 'día' : 'días'} está en riesgo!`
-        : '🔥 ¡No pierdas el ritmo!',
+      `⚠️ ¡Tu racha de ${streak} ${streak === 1 ? 'día' : 'días'} está en riesgo!`,
     riskBodyWithStreak: (streak) =>
       `Ya usaste tus días de descanso de la semana. ¡Entrena hoy para no perder tu racha de ${streak} ${streak === 1 ? 'día' : 'días'}!`,
-    riskBodyNoStreak: () =>
-      '¡Te extrañamos en el gimnasio! Un entrenamiento rápido hoy te devuelve al juego.',
     comebackTitle: (name) => (name ? `Hora de volver, ${name} 🔥` : 'Hora de volver a Agon 🔥'),
     comebackBody: (days) =>
       `Han pasado ${days} días desde tu último entrenamiento. ¡Empieza suave hoy y recupera tu constancia!`,
@@ -188,8 +181,6 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
       `Hace ${days} ${days === 1 ? 'día' : 'días'} desde tu último entrenamiento`,
     inAppGentleBodyWithStreak: (streak, shields) =>
       `Te ${shields === 1 ? 'queda 1 día' : `quedan ${shields} días`} de descanso esta semana para mantener tu racha de ${streak} ${streak === 1 ? 'día' : 'días'}.`,
-    inAppGentleBodyNoStreak: () =>
-      '¿Qué tal iniciar una nueva racha hoy? ¡Un entrenamiento corto ya cuenta!',
     testTitle: () => '⚠️ ¡Cuida tu racha en Agon!',
     testBody: (name, streak) =>
       streak > 0
@@ -228,6 +219,7 @@ export function buildStreakReminderPlan(
   const streakStatus = computeStreakStatus(user, sessions, lang, now);
   const streak = streakStatus.currentStreakDays;
   const daysSince = getDaysSinceLastWorkout(user, sessions, now);
+  const streakActive = isStreakActive(streakStatus, daysSince);
 
   // Anchor day: the user's last workout date if available, otherwise today.
   const anchorDate =
@@ -253,19 +245,16 @@ export function buildStreakReminderPlan(
       tier: 'gentle',
       offsetDays: gentleOffset,
       title: copy.gentleTitle(firstName),
-      body:
-        streak > 0
-          ? copy.gentleBodyWithStreak(streak, gentleOffset)
-          : copy.gentleBodyNoStreak(gentleOffset),
-      include: true
+      body: copy.gentleBodyWithStreak(streak, gentleOffset),
+      include: streakActive
     },
     {
       id: STREAK_REMINDER_NOTIFICATION_IDS[1],
       tier: 'streak_risk',
       offsetDays: riskOffset,
       title: copy.riskTitle(streak),
-      body: streak > 0 ? copy.riskBodyWithStreak(streak) : copy.riskBodyNoStreak(),
-      include: prefs.streakRiskAlerts
+      body: copy.riskBodyWithStreak(streak),
+      include: streakActive && prefs.streakRiskAlerts
     },
     {
       id: STREAK_REMINDER_NOTIFICATION_IDS[2],
@@ -347,10 +336,12 @@ export function computeInAppStreakAlert(
   if (daysSince === null || daysSince < 1) return null;
 
   const streakStatus = computeStreakStatus(user, sessions, lang, now);
+  if (!isStreakActive(streakStatus, daysSince)) return null;
+
   const copy = COPY_BY_LANG[lang] || COPY_BY_LANG['pt-BR'];
 
-  // Urgent: active streak and 0 weekly shields left
-  if (prefs.streakRiskAlerts && streakStatus.currentStreakDays > 0 && streakStatus.shieldsRemaining === 0) {
+  // Urgent: active streak and 0 weekly shields left (last chance today)
+  if (prefs.streakRiskAlerts && streakStatus.shieldsRemaining === 0) {
     return {
       severity: 'urgent',
       title: copy.inAppUrgentTitle(streakStatus.currentStreakDays),
@@ -361,15 +352,12 @@ export function computeInAppStreakAlert(
     };
   }
 
-  // Gentle: user reached their configured inactivity threshold
+  // Gentle: active streak reached configured inactivity threshold (e.g. 2 days)
   if (daysSince >= prefs.inactivityDaysThreshold) {
     return {
       severity: 'gentle',
       title: copy.inAppGentleTitle(daysSince),
-      body:
-        streakStatus.currentStreakDays > 0
-          ? copy.inAppGentleBodyWithStreak(streakStatus.currentStreakDays, streakStatus.shieldsRemaining)
-          : copy.inAppGentleBodyNoStreak(),
+      body: copy.inAppGentleBodyWithStreak(streakStatus.currentStreakDays, streakStatus.shieldsRemaining),
       daysSinceLastWorkout: daysSince,
       currentStreakDays: streakStatus.currentStreakDays,
       shieldsRemaining: streakStatus.shieldsRemaining
