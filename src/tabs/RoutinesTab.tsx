@@ -213,31 +213,44 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
           return (
             <div
               key={routine.id}
-              className="surface-block"
               style={{
+                backgroundColor: 'var(--accent-primary)',
+                color: 'var(--accent-contrast)',
+                borderRadius: '20px',
+                padding: '22px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '14px'
+                gap: '16px',
+                transition: 'transform 0.15s ease'
               }}
             >
-              {/* Topo do Card */}
+              {/* Topo do Card (mesmo padrão de cores do card da Home) */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
                 <div
-                  style={{ flex: 1, cursor: 'pointer' }}
+                  style={{ flex: 1, cursor: 'pointer', minWidth: 0 }}
                   onClick={() => toggleRoutineExpanded(routine.id)}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.22rem', fontWeight: 800, color: 'var(--accent-contrast)', letterSpacing: '-0.2px', lineHeight: 1.2 }}>
                       {getCatalogName(routine.id, routine.name)}
                     </h3>
                     {isActive && (
-                      <span className="badge badge-active" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          padding: '3px 9px',
+                          borderRadius: '999px',
+                          backgroundColor: 'color-mix(in srgb, var(--accent-contrast) 18%, transparent)',
+                          color: 'var(--accent-contrast)'
+                        }}
+                      >
                         {t('routines.activeBadge')}
                       </span>
                     )}
                   </div>
 
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--accent-contrast)', opacity: 0.78 }}>
                     {routine.days.length} {routine.days.length === 1 ? t('routines.daySingular') : t('routines.dayPlural')} • {t('routines.exercisesCount', { count: totalExercises })}
                   </span>
                 </div>
@@ -245,10 +258,22 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 <button
                   type="button"
                   onClick={() => handlePlayRoutine(routine)}
-                  className="btn-play-minimal"
                   title={t('routines.startRoutineTitle')}
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '50%',
+                    border: 'none',
+                    backgroundColor: 'var(--accent-contrast)',
+                    color: 'var(--accent-primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0
+                  }}
                 >
-                  <Play size={16} fill="currentColor" style={{ marginLeft: '2px' }} />
+                  <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
                 </button>
               </div>
 
@@ -258,14 +283,14 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 paddingTop: '12px',
-                borderTop: '1px solid var(--divider)'
+                borderTop: '1px solid color-mix(in srgb, var(--accent-contrast) 16%, transparent)'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <button
                     type="button"
                     onClick={() => handleEditRoutine(routine)}
                     className="btn-ghost"
-                    style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+                    style={{ fontSize: '0.8rem', padding: '6px 10px', color: 'var(--accent-contrast)', opacity: 0.9 }}
                   >
                     <Edit3 size={14} />
                     <span>{t('common.actions.edit')}</span>
@@ -276,7 +301,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                       type="button"
                       onClick={() => handleSetActive(routine)}
                       className="btn-ghost"
-                      style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+                      style={{ fontSize: '0.8rem', padding: '6px 10px', color: 'var(--accent-contrast)', opacity: 0.9 }}
                     >
                       <Check size={14} />
                       <span>{t('routines.setActiveBtn')}</span>
@@ -287,7 +312,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                     type="button"
                     onClick={() => handleDeleteRoutine(routine.id, getCatalogName(routine.id, routine.name))}
                     className="btn-ghost"
-                    style={{ fontSize: '0.8rem', padding: '6px 10px', color: 'var(--text-muted)' }}
+                    style={{ fontSize: '0.8rem', padding: '6px 10px', color: 'var(--accent-contrast)', opacity: 0.65 }}
                     title={t('routines.deleteRoutineTitle')}
                   >
                     <Trash2 size={14} />
@@ -298,7 +323,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                   type="button"
                   onClick={() => toggleRoutineExpanded(routine.id)}
                   className="btn-ghost"
-                  style={{ fontSize: '0.8rem', padding: '6px 8px' }}
+                  style={{ fontSize: '0.8rem', padding: '6px 8px', color: 'var(--accent-contrast)', opacity: 0.9 }}
                 >
                   <span>{isExpanded ? t('routines.hideDays') : t('routines.showDays')}</span>
                   {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -313,7 +338,8 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                       key={day.id || dIdx}
                       style={{
                         backgroundColor: 'var(--bg-primary)',
-                        borderRadius: '12px',
+                        color: 'var(--text-primary)',
+                        borderRadius: '14px',
                         padding: '14px'
                       }}
                     >

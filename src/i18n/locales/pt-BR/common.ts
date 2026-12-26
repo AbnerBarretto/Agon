@@ -1,7 +1,7 @@
 export const ptCommon = {
   nav: {
     ariaLabel: 'Navegação principal',
-    today: 'Hoje',
+    today: 'Home',
     routines: 'Rotinas',
     body: 'Corpo',
     progress: 'Evolução'
