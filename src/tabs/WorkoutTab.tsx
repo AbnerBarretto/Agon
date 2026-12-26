@@ -5,6 +5,7 @@ import { ActiveWorkoutView } from '../components/ActiveWorkoutView';
 import { AgonConfirmModal } from '../components/AgonConfirmModal';
 import { Play, Plus, ArrowUpRight, Check, Flame, BellRing, X } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { formatVolumeDisplay } from '../utils/volumeFormat';
 
 interface WorkoutTabProps {
   currentUser: UserProfile;
@@ -40,9 +41,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
     ? `${weeklyHours}h ${weeklyMins}m`
     : `${weeklyMins}m`;
 
-  const weeklyCargas = volumeMetrics.weeklyVolumeKg > 0 
-    ? `${formatNumber(volumeMetrics.weeklyVolumeKg)} kg`
-    : '0 kg';
+  const weeklyCargas = formatVolumeDisplay(volumeMetrics.weeklyVolumeKg, formatNumber);
 
   const [activeDay, setActiveDay] = useState<RoutineDay | null>(null);
   const [pendingDayToStart, setPendingDayToStart] = useState<RoutineDay | null>(null);
@@ -303,11 +302,22 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
             </span>
           </div>
 
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
               {t('workout.metrics.volume')}
             </span>
-            <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
+            <span
+              className="tabular-nums"
+              style={{
+                display: 'block',
+                fontFamily: 'var(--font-display)',
+                fontSize: '1.35rem',
+                fontWeight: 800,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+            >
               {weeklyCargas}
             </span>
           </div>

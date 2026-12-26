@@ -11,6 +11,11 @@ import {
 import { AgonConfirmModal } from '../components/AgonConfirmModal';
 import { SettingsPage } from '../components/SettingsPage';
 import { useProgressViewModel } from '../hooks/useProgressViewModel';
+import {
+  formatChartBarVolume,
+  formatVolumeDisplay,
+  MAX_REALISTIC_ALL_TIME_VOLUME_KG
+} from '../utils/volumeFormat';
 
 interface ProgressTabProps {
   currentUser: UserProfile;
@@ -87,21 +92,43 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             </span>
           </div>
 
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
               {t('body.progress.weekLabel')}
             </span>
-            <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
-              {formatNumber(volumeMetrics.weeklyVolumeKg)} kg
+            <span
+              className="tabular-nums"
+              style={{
+                display: 'block',
+                fontFamily: 'var(--font-display)',
+                fontSize: '1.35rem',
+                fontWeight: 800,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {formatVolumeDisplay(volumeMetrics.weeklyVolumeKg, formatNumber)}
             </span>
           </div>
 
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
               {t('body.progress.monthLabel')}
             </span>
-            <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 800 }}>
-              {formatNumber(volumeMetrics.monthlyVolumeKg)} kg
+            <span
+              className="tabular-nums"
+              style={{
+                display: 'block',
+                fontFamily: 'var(--font-display)',
+                fontSize: '1.35rem',
+                fontWeight: 800,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {formatVolumeDisplay(volumeMetrics.monthlyVolumeKg, formatNumber)}
             </span>
           </div>
         </div>
@@ -115,7 +142,12 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
               {t('body.progress.volumeMoved')}
             </h3>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-              {t('body.progress.allTimeTotal', { volume: formatNumber(volumeMetrics.totalAllTimeVolumeKg) })}
+              {t('body.progress.allTimeTotal', {
+                volume: formatVolumeDisplay(volumeMetrics.totalAllTimeVolumeKg, formatNumber, {
+                  maxKg: MAX_REALISTIC_ALL_TIME_VOLUME_KG,
+                  includeUnit: false
+                })
+              })}
             </span>
           </div>
 
@@ -154,7 +186,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                 }}
               >
                 <span className="tabular-nums" style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                  {bar.val >= 1000 ? `${(bar.val / 1000).toFixed(1)}t` : bar.val > 0 ? `${bar.val}` : ''}
+                  {formatChartBarVolume(bar.val)}
                 </span>
                 <div
                   style={{
@@ -212,9 +244,19 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span className="tabular-nums" style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem' }}>
-                        {formatNumber(s.totalVolumeKg)} kg
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                      <span
+                        className="tabular-nums"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 800,
+                          fontSize: '0.95rem',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {formatVolumeDisplay(s.totalVolumeKg, formatNumber)}
                       </span>
                       {isExpanded ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
                     </div>
