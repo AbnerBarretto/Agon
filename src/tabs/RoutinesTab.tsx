@@ -226,16 +226,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                       {getCatalogName(routine.id, routine.name)}
                     </h3>
                     {isActive && (
-                      <span
-                        style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          padding: '3px 9px',
-                          borderRadius: '999px',
-                          backgroundColor: 'var(--accent-primary)',
-                          color: 'var(--accent-contrast)'
-                        }}
-                      >
+                      <span className="badge-indigo">
                         {t('routines.activeBadge')}
                       </span>
                     )}
@@ -249,20 +240,8 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 <button
                   type="button"
                   onClick={() => handlePlayRoutine(routine)}
+                  className="btn-play-minimal"
                   title={t('routines.startRoutineTitle')}
-                  style={{
-                    width: '44px',
-                    height: '44px',
-                    borderRadius: '50%',
-                    border: 'none',
-                    backgroundColor: 'var(--accent-primary)',
-                    color: 'var(--accent-contrast)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    flexShrink: 0
-                  }}
                 >
                   <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
                 </button>
@@ -302,8 +281,8 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDeleteRoutine(routine.id, getCatalogName(routine.id, routine.name))}
-                    className="btn-ghost"
-                    style={{ fontSize: '0.8rem', padding: '6px 10px', color: 'var(--text-muted)' }}
+                    className="btn-danger-ghost"
+                    style={{ fontSize: '0.8rem' }}
                     title={t('routines.deleteRoutineTitle')}
                   >
                     <Trash2 size={14} />

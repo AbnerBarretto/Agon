@@ -257,17 +257,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                   {getCatalogName(suggestedDay.id, cleanDayName(suggestedDay.name))}
                 </h2>
               </div>
-              <div style={{
-                width: '44px',
-                height: '44px',
-                borderRadius: '50%',
-                backgroundColor: 'var(--accent-primary)',
-                color: 'var(--accent-contrast)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}>
+              <div className="btn-play-minimal">
                 <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
               </div>
             </div>
