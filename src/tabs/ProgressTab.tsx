@@ -13,8 +13,7 @@ import { SettingsPage } from '../components/SettingsPage';
 import { useProgressViewModel } from '../hooks/useProgressViewModel';
 import {
   formatChartBarVolume,
-  formatVolumeDisplay,
-  MAX_REALISTIC_ALL_TIME_VOLUME_KG
+  formatVolumeDisplay
 } from '../utils/volumeFormat';
 
 interface ProgressTabProps {
@@ -144,7 +143,6 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
               {t('body.progress.allTimeTotal', {
                 volume: formatVolumeDisplay(volumeMetrics.totalAllTimeVolumeKg, formatNumber, {
-                  maxKg: MAX_REALISTIC_ALL_TIME_VOLUME_KG,
                   includeUnit: false
                 })
               })}
