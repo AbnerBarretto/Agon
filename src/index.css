@@ -2078,6 +2078,125 @@ input[type="number"] {
   }
 }
 
+/* Avaliação Física & Basal + Evolução de Cargas + Toast */
+.coach-assessment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.coach-assessment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.coach-assessment-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.coach-skinfolds-box {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--coach-border);
+  background-color: var(--coach-bg);
+}
+
+.coach-assessment-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(41, 98, 255, 0.28);
+  background-color: rgba(41, 98, 255, 0.06);
+}
+
+.coach-assessment-preview span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.coach-assessment-preview strong {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--coach-cobalt);
+}
+
+.coach-toast-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background-color: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: var(--coach-emerald);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.coach-progression-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.coach-progression-item {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--coach-border);
+  background-color: var(--coach-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.coach-progression-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coach-progression-badge {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--coach-cobalt);
+  white-space: nowrap;
+}
+
+.coach-progression-sub {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.coach-mini-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 28px;
+  margin-top: 4px;
+}
+
+.coach-mini-bar {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background-color: rgba(41, 98, 255, 0.32);
+}
+
+.coach-mini-bar:last-child {
+  background-color: var(--coach-cobalt);
+}
+
 .coach-profile-header-plain {
   margin-top: 10px;
   padding: 6px 0 4px;

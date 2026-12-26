@@ -16,7 +16,12 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { ExerciseDefinition, WorkoutExerciseLog, WorkoutSetType } from '../types';
+import type {
+  ExerciseDefinition,
+  WorkoutEffortFeedback,
+  WorkoutExerciseLog,
+  WorkoutSetType
+} from '../types';
 import type { SessionExercisePR } from '../services/prEngine';
 import { AgonStorageService } from '../services/storage';
 import { useI18n } from '../i18n';
@@ -36,8 +41,10 @@ interface FinishWorkoutModalProps {
   sessionPRs?: SessionExercisePR[];
   bodyweightInput: string;
   workoutNotes: string;
+  effortFeedback?: WorkoutEffortFeedback;
   onBodyweightChange: (val: string) => void;
   onNotesChange: (val: string) => void;
+  onEffortFeedbackChange?: (val: WorkoutEffortFeedback) => void;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -52,8 +59,10 @@ export const FinishWorkoutModal: React.FC<FinishWorkoutModalProps> = ({
   sessionPRs = [],
   bodyweightInput,
   workoutNotes,
+  effortFeedback,
   onBodyweightChange,
   onNotesChange,
+  onEffortFeedbackChange,
   onConfirm,
   onClose,
 }) => {
@@ -227,6 +236,52 @@ export const FinishWorkoutModal: React.FC<FinishWorkoutModalProps> = ({
               className="agon-input"
             />
           </div>
+
+          {onEffortFeedbackChange && (
+            <div>
+              <label
+                style={{
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                  display: 'block',
+                  marginBottom: '6px',
+                }}
+              >
+                Como sentiu o esforço do treino? (opcional)
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                {(
+                  [
+                    { id: 'easy', label: 'Fácil' },
+                    { id: 'ideal', label: 'Ideal' },
+                    { id: 'hard', label: 'Pesado' }
+                  ] as const
+                ).map((opt) => {
+                  const active = effortFeedback === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onEffortFeedbackChange(opt.id)}
+                      style={{
+                        minHeight: '38px',
+                        borderRadius: '10px',
+                        border: `1px solid ${active ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
+                        backgroundColor: active ? 'rgba(41, 98, 255, 0.14)' : 'var(--bg-input)',
+                        color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

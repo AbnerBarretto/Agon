@@ -72,6 +72,8 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     setBodyweightInput,
     workoutNotes,
     setWorkoutNotes,
+    effortFeedback,
+    setEffortFeedback,
     activeMuscleExercise,
     closeMuscleModal,
     totalVolumeKg,
@@ -456,8 +458,10 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
           sessionPRs={sessionPRs}
           bodyweightInput={bodyweightInput}
           workoutNotes={workoutNotes}
+          effortFeedback={effortFeedback}
           onBodyweightChange={setBodyweightInput}
           onNotesChange={setWorkoutNotes}
+          onEffortFeedbackChange={setEffortFeedback}
           onConfirm={handleConfirmFinish}
           onClose={() => setIsFinishing(false)}
         />

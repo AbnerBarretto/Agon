@@ -6,7 +6,9 @@ import {
   buildWhatsAppInviteUrl,
   computeCoachDashboardCounts,
   computePlanUsagePercent,
+  computeStudentExerciseProgression,
   countActiveStudents,
+  estimateEpley1RM,
   filterCoachStudents,
   formatExerciseDisplayName,
   formatLastWorkoutLabel,
@@ -197,5 +199,53 @@ describe('coachEngine', () => {
     expect(formatExerciseDisplayName('remada_curvada-barra')).toBe('Remada Curvada Barra');
     expect(formatExerciseDisplayName('Supino Reto com Barra')).toBe('Supino Reto com Barra');
     expect(formatExerciseDisplayName('   ')).toBe('');
+
+    expect(estimateEpley1RM(100, 1)).toBe(100);
+    expect(estimateEpley1RM(100, 10)).toBe(133.3);
+    expect(estimateEpley1RM(0, 10)).toBe(0);
+
+    const progression = computeStudentExerciseProgression([
+      {
+        id: 'p1',
+        userId: 's1',
+        dayName: 'Push',
+        date: '2026-12-10',
+        startTime: '2026-12-10T08:00:00.000Z',
+        endTime: '2026-12-10T08:45:00.000Z',
+        durationSeconds: 2700,
+        totalVolumeKg: 1000,
+        cardios: [],
+        exercises: [
+          {
+            exerciseId: 'supino-reto-barra',
+            exerciseName: 'supino-reto-barra',
+            primaryMuscles: ['chest'],
+            sets: [{ setNumber: 1, weightKg: 60, reps: 10, completed: true }]
+          }
+        ]
+      },
+      {
+        id: 'p2',
+        userId: 's1',
+        dayName: 'Push',
+        date: '2026-12-26',
+        startTime: '2026-12-26T08:00:00.000Z',
+        endTime: '2026-12-26T08:45:00.000Z',
+        durationSeconds: 2700,
+        totalVolumeKg: 1200,
+        cardios: [],
+        exercises: [
+          {
+            exerciseId: 'supino-reto-barra',
+            exerciseName: 'supino-reto-barra',
+            primaryMuscles: ['chest'],
+            sets: [{ setNumber: 1, weightKg: 70, reps: 8, completed: true }]
+          }
+        ]
+      }
+    ]);
+    expect(progression).toHaveLength(1);
+    expect(progression[0].latestWeightKg).toBe(70);
+    expect(progression[0].deltaWeightKg).toBe(10);
   });
 });

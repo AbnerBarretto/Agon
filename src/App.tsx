@@ -2,6 +2,12 @@ import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { AgonStorageService, type ThemeMode } from './services/storage';
 import { getAppWorkspaceMode, setAppWorkspaceMode } from './infra/coachRepo';
 import type { AppWorkspaceMode } from './services/coachEngine';
+import {
+  acceptCoachInviteInCloud,
+  extractCoachInviteSlug,
+  getPendingCoachInvite,
+  savePendingCoachInvite
+} from './services/coachCloudSync';
 import type { UserProfile } from './types';
 import { AuthModal } from './components/AuthModal';
 import { AgonConfirmModal, type AgonModalState } from './components/AgonConfirmModal';
@@ -126,7 +132,32 @@ function AppShell() {
 
   useEffect(() => {
     void hideNativeSplash();
+    if (typeof window !== 'undefined') {
+      const slug = extractCoachInviteSlug(window.location.search);
+      if (slug) {
+        savePendingCoachInvite(slug);
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const pendingSlug = getPendingCoachInvite();
+    if (!pendingSlug) return;
+
+    setSharedImportModal({
+      isOpen: true,
+      type: 'info',
+      title: 'Convite de Personal Trainer',
+      message: `Você recebeu um convite do personal "${pendingSlug}" para acompanhar seus treinos no NoxarFit. Deseja vincular sua conta agora?`,
+      confirmText: 'Aceitar convite',
+      cancelText: 'Agora não',
+      onConfirm: () => {
+        savePendingCoachInvite(null);
+        void acceptCoachInviteInCloud(pendingSlug);
+      }
+    });
+  }, [currentUser]);
 
   useEffect(() => {
     void syncNativeStatusBar(

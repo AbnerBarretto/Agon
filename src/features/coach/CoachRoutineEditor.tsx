@@ -13,11 +13,12 @@ import {
 } from 'lucide-react';
 import type { ExerciseDefinition, Routine, RoutineDay, RoutineExerciseConfig } from '../../types';
 import { AgonStorageService } from '../../services/storage';
-import type { CoachStudent } from '../../services/coachEngine';
+import type { CoachExerciseDefaults, CoachStudent } from '../../services/coachEngine';
 
 interface CoachRoutineEditorProps {
   student: CoachStudent;
   coachName: string;
+  exerciseDefaults?: Record<string, CoachExerciseDefaults>;
   onSave: (routine: Routine) => void;
   onCancel: () => void;
 }
@@ -25,6 +26,7 @@ interface CoachRoutineEditorProps {
 export const CoachRoutineEditor: React.FC<CoachRoutineEditorProps> = ({
   student,
   coachName,
+  exerciseDefaults = {},
   onSave,
   onCancel
 }) => {
@@ -100,13 +102,14 @@ export const CoachRoutineEditor: React.FC<CoachRoutineEditorProps> = ({
   };
 
   const handleAddExercise = (exDef: ExerciseDefinition) => {
+    const defaultNote = exerciseDefaults[exDef.id]?.defaultNote || '';
     const newConfig: RoutineExerciseConfig = {
       exerciseId: exDef.id,
       targetSets: exDef.defaultSets || 3,
       targetReps: exDef.defaultReps || 10,
       repRange: `${exDef.defaultReps || 10}`,
       restSeconds: 90,
-      coachNote: ''
+      coachNote: defaultNote
     };
     setDays((prev) =>
       prev.map((d, i) =>

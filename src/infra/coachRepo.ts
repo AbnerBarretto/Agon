@@ -1,14 +1,19 @@
 import type { Routine } from '../types';
 import type {
   AppWorkspaceMode,
+  CoachExerciseDefaults,
   CoachProfileSettings,
+  CoachRoutineTemplate,
   CoachStudent
 } from '../services/coachEngine';
+import { buildPhysicalAssessment, type PhysicalAssessment } from '../services/assessmentEngine';
 import { formatDateKey } from '../services/dateUtils';
 
 const COACH_STUDENTS_STORAGE_ID = 'agon_coach_students_v1';
 const APP_MODE_STORAGE_ID = 'agon_workspace_mode_v1';
 const COACH_PROFILE_STORAGE_ID = 'agon_coach_profile_v1';
+const COACH_TEMPLATES_STORAGE_ID = 'agon_coach_templates_v1';
+const COACH_EXERCISE_DEFAULTS_STORAGE_ID = 'agon_coach_exercise_defaults_v1';
 
 const DEFAULT_COACH_SETTINGS: CoachProfileSettings = {
   whatsapp: '',
@@ -121,6 +126,7 @@ function createDefaultDemoStudents(coachName: string): CoachStudent[] {
           endTime: `${todayIso}T08:02:00.000Z`,
           durationSeconds: 3120,
           totalVolumeKg: 4680,
+          effortFeedback: 'ideal',
           cardios: [],
           exercises: [
             {
@@ -173,6 +179,36 @@ function createDefaultDemoStudents(coachName: string): CoachStudent[] {
             }
           ]
         }
+      ],
+      assessments: [
+        buildPhysicalAssessment(
+          {
+            date: shiftDaysFrom(now, -30),
+            sex: 'male',
+            age: 26,
+            weightKg: 79.4,
+            heightCm: 178,
+            activityLevel: 'moderate',
+            protocol: 'pollock3',
+            skinfolds: { chest: 12, abdomen: 21, thigh: 16 },
+            notes: 'Avaliação inicial de entrada.'
+          },
+          'assess_lucas_1'
+        ),
+        buildPhysicalAssessment(
+          {
+            date: shiftDaysFrom(now, -2),
+            sex: 'male',
+            age: 26,
+            weightKg: 78.2,
+            heightCm: 178,
+            activityLevel: 'intense',
+            protocol: 'pollock3',
+            skinfolds: { chest: 10, abdomen: 17, thigh: 14 },
+            notes: 'Redução consistente de dobra abdominal com manutenção de força.'
+          },
+          'assess_lucas_2'
+        )
       ]
     },
     {
@@ -431,5 +467,153 @@ export function saveCoachProfileSettings(settings: CoachProfileSettings): void {
     localStorage.setItem(COACH_PROFILE_STORAGE_ID, JSON.stringify(settings));
   } catch {
     // ignore storage quota errors
+  }
+}
+
+export function addStudentAssessment(
+  students: CoachStudent[],
+  studentId: string,
+  assessment: PhysicalAssessment
+): CoachStudent[] {
+  const updated = students.map((student) =>
+    student.id === studentId
+      ? { ...student, assessments: [assessment, ...(student.assessments || [])] }
+      : student
+  );
+  saveCoachStudents(updated);
+  return updated;
+}
+
+function createDefaultTemplates(): CoachRoutineTemplate[] {
+  const todayIso = formatDateKey(new Date());
+  return [
+    {
+      id: 'tpl_ppl_hypertrophy',
+      name: 'PPL Hipertrofia 3x',
+      category: 'Hipertrofia',
+      description: 'Divisão clássica Push / Pull / Legs focada em progressão de carga.',
+      createdAt: todayIso,
+      days: [
+        {
+          id: 'tpl_ppl_a',
+          name: 'Treino A - Push',
+          exercises: [
+            { exerciseId: 'supino-reto-barra', targetSets: 4, targetReps: 8, repRange: '8-10', restSeconds: 120, coachNote: 'Controlar a excêntrica em 3s.' },
+            { exerciseId: 'supino-inclinado-halteres', targetSets: 3, targetReps: 10, repRange: '10-12', restSeconds: 90 },
+            { exerciseId: 'elevacao-lateral-halteres', targetSets: 4, targetReps: 15, repRange: '12-15', restSeconds: 60 }
+          ],
+          cardios: []
+        },
+        {
+          id: 'tpl_ppl_b',
+          name: 'Treino B - Pull',
+          exercises: [
+            { exerciseId: 'puxada-frontal', targetSets: 4, targetReps: 10, repRange: '8-12', restSeconds: 90 },
+            { exerciseId: 'remada-curvada-barra', targetSets: 3, targetReps: 10, repRange: '8-10', restSeconds: 120 }
+          ],
+          cardios: []
+        },
+        {
+          id: 'tpl_ppl_c',
+          name: 'Treino C - Legs',
+          exercises: [
+            { exerciseId: 'agachamento-livre', targetSets: 4, targetReps: 8, repRange: '6-8', restSeconds: 150 },
+            { exerciseId: 'leg-press-45', targetSets: 3, targetReps: 12, repRange: '10-12', restSeconds: 90 }
+          ],
+          cardios: []
+        }
+      ]
+    },
+    {
+      id: 'tpl_upper_lower_fem',
+      name: 'Upper / Lower Feminino',
+      category: 'Glúteos & Inferiores',
+      description: 'Ênfase em glúteos, posteriores e postura de superiores.',
+      createdAt: todayIso,
+      days: [
+        {
+          id: 'tpl_ul_a',
+          name: 'Treino A - Inferiores',
+          exercises: [
+            { exerciseId: 'agachamento-livre', targetSets: 4, targetReps: 10, repRange: '8-10', restSeconds: 120 },
+            { exerciseId: 'leg-press-45', targetSets: 3, targetReps: 12, repRange: '10-12', restSeconds: 90 }
+          ],
+          cardios: []
+        },
+        {
+          id: 'tpl_ul_b',
+          name: 'Treino B - Superiores',
+          exercises: [
+            { exerciseId: 'puxada-frontal', targetSets: 3, targetReps: 12, repRange: '10-12', restSeconds: 75 },
+            { exerciseId: 'elevacao-lateral-halteres', targetSets: 3, targetReps: 15, repRange: '12-15', restSeconds: 60 }
+          ],
+          cardios: []
+        }
+      ]
+    },
+    {
+      id: 'tpl_fullbody_iniciante',
+      name: 'Full Body Iniciante 3x',
+      category: 'Adaptação',
+      description: 'Base neuromotora e aprendizagem técnica para alunos iniciantes.',
+      createdAt: todayIso,
+      days: [
+        {
+          id: 'tpl_fb_a',
+          name: 'Treino A - Corpo Todo',
+          exercises: [
+            { exerciseId: 'supino-reto-barra', targetSets: 3, targetReps: 12, repRange: '10-12', restSeconds: 90 },
+            { exerciseId: 'puxada-frontal', targetSets: 3, targetReps: 12, repRange: '10-12', restSeconds: 90 },
+            { exerciseId: 'leg-press-45', targetSets: 3, targetReps: 12, repRange: '12-15', restSeconds: 90 }
+          ],
+          cardios: []
+        }
+      ]
+    }
+  ];
+}
+
+export function getCoachTemplates(): CoachRoutineTemplate[] {
+  try {
+    const raw = localStorage.getItem(COACH_TEMPLATES_STORAGE_ID);
+    if (raw) {
+      const parsed = JSON.parse(raw) as CoachRoutineTemplate[];
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // fallback to seed
+  }
+  const seeded = createDefaultTemplates();
+  saveCoachTemplates(seeded);
+  return seeded;
+}
+
+export function saveCoachTemplates(templates: CoachRoutineTemplate[]): void {
+  try {
+    localStorage.setItem(COACH_TEMPLATES_STORAGE_ID, JSON.stringify(templates));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function getCoachExerciseDefaults(): Record<string, CoachExerciseDefaults> {
+  try {
+    const raw = localStorage.getItem(COACH_EXERCISE_DEFAULTS_STORAGE_ID);
+    if (raw) {
+      return JSON.parse(raw) as Record<string, CoachExerciseDefaults>;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+export function saveCoachExerciseDefaults(
+  map: Record<string, CoachExerciseDefaults>
+): void {
+  try {
+    localStorage.setItem(COACH_EXERCISE_DEFAULTS_STORAGE_ID, JSON.stringify(map));
+  } catch {
+    // ignore
   }
 }

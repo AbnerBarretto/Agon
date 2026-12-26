@@ -56,6 +56,10 @@ describe('CoachWorkspace MVP', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Modelos/i }));
     expect(screen.getByText('Modelos de Fichas')).toBeInTheDocument();
+    expect(screen.getByText('PPL Hipertrofia 3x')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Exercícios/i }));
+    expect(screen.getByText('Biblioteca de Exercícios')).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('button', { name: /Configurações do perfil profissional/i })[0]);
     expect(screen.getByText('Perfil Profissional')).toBeInTheDocument();
@@ -85,9 +89,14 @@ describe('CoachWorkspace MVP', () => {
     expect(screen.getByLabelText('Estrutura protegida')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Histórico/i }));
+    expect(screen.getByText('Evolução de Cargas')).toBeInTheDocument();
     const firstSessionBtn = screen.getByRole('button', { name: /Treino A - Push/i });
     fireEvent.click(firstSessionBtn);
     expect(screen.getByText(/S1: 70kg × 10/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Avaliação/i }));
+    expect(screen.getByText('Avaliação Física & Basal')).toBeInTheDocument();
+    expect(screen.getByText('Taxa Metabólica Basal')).toBeInTheDocument();
 
     // Screen 3: Edit routine & add Coach Note
     fireEvent.click(screen.getByRole('tab', { name: 'Ficha Ativa' }));

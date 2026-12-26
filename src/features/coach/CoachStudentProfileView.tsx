@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -11,10 +11,12 @@ import {
   Lock,
   MessageCircle,
   Plus,
-  Trash2
+  Trash2,
+  TrendingUp
 } from 'lucide-react';
 import {
   buildStudentWhatsAppUrl,
+  computeStudentExerciseProgression,
   formatExerciseDisplayName,
   formatLastWorkoutLabel,
   getDaysSinceDate,
@@ -22,16 +24,19 @@ import {
   getStudentStatus,
   type CoachStudent
 } from '../../services/coachEngine';
+import type { PhysicalAssessment } from '../../services/assessmentEngine';
 import { AgonStorageService } from '../../services/storage';
 import { formatDateKey } from '../../services/dateUtils';
 import { formatVolumeDisplay } from '../../utils/volumeFormat';
 import { AgonConfirmModal, type AgonModalState } from '../../components/AgonConfirmModal';
+import { CoachAssessmentTab } from './CoachAssessmentTab';
 
 interface CoachStudentProfileViewProps {
   student: CoachStudent;
   onBack: () => void;
   onEditRoutine: () => void;
   onRemoveStudent: (studentId: string) => void;
+  onAddAssessment: (studentId: string, assessment: PhysicalAssessment) => void;
 }
 
 function formatDurationMinutes(durationSeconds: number): string {
@@ -52,9 +57,10 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
   student,
   onBack,
   onEditRoutine,
-  onRemoveStudent
+  onRemoveStudent,
+  onAddAssessment
 }) => {
-  const [activeSubTab, setActiveSubTab] = useState<'routine' | 'history'>('routine');
+  const [activeSubTab, setActiveSubTab] = useState<'routine' | 'history' | 'assessment'>('routine');
   const [expandedSessions, setExpandedSessions] = useState<Record<string, boolean>>({});
   const [confirmModal, setConfirmModal] = useState<AgonModalState>({
     isOpen: false,
@@ -75,6 +81,11 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
     0
   );
   const latestSession = student.recentSessions[0] || null;
+  const exerciseProgression = useMemo(
+    () => computeStudentExerciseProgression(student.recentSessions),
+    [student.recentSessions]
+  );
+  const assessments = student.assessments || [];
 
   const getExerciseName = (exerciseId: string, customName?: string): string => {
     if (customName?.trim()) return formatExerciseDisplayName(customName.trim());
@@ -193,6 +204,15 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
           onClick={() => setActiveSubTab('history')}
         >
           Histórico ({student.recentSessions.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubTab === 'assessment'}
+          className={`coach-underline-tab ${activeSubTab === 'assessment' ? 'active' : ''}`}
+          onClick={() => setActiveSubTab('assessment')}
+        >
+          Avaliação ({assessments.length})
         </button>
       </div>
 
@@ -377,9 +397,59 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
         </div>
       )}
 
-      {/* Conteúdo: Histórico */}
+      {/* Conteúdo: Histórico + Evolução de Cargas */}
       {activeSubTab === 'history' && (
         <section className="coach-section-stack">
+          {exerciseProgression.length > 0 && (
+            <div className="coach-card coach-day-card-clean">
+              <div className="coach-day-card-header">
+                <TrendingUp size={16} style={{ color: 'var(--coach-cobalt)' }} />
+                <div>
+                  <h3 className="coach-day-title">Evolução de Cargas</h3>
+                  <span className="coach-muted-copy">
+                    Carga máxima registrada e 1RM estimado (Epley) por exercício
+                  </span>
+                </div>
+              </div>
+
+              <div className="coach-progression-grid">
+                {exerciseProgression.slice(0, 6).map((item) => {
+                  const maxW = Math.max(...item.points.map((p) => p.bestWeightKg), 1);
+                  return (
+                    <div key={item.exerciseId} className="coach-progression-item">
+                      <div className="coach-progression-top">
+                        <strong className="coach-exercise-name">{item.exerciseName}</strong>
+                        <span className="coach-progression-badge tabular-nums">
+                          {item.latestWeightKg} kg
+                        </span>
+                      </div>
+                      <div className="coach-progression-sub tabular-nums">
+                        <span>1RM est.: {item.latestEstimated1RM} kg</span>
+                        {item.deltaWeightKg !== 0 && (
+                          <span className={item.deltaWeightKg > 0 ? 'status-emerald' : 'status-amber'}>
+                            {item.deltaWeightKg > 0 ? '+' : ''}
+                            {item.deltaWeightKg} kg
+                          </span>
+                        )}
+                      </div>
+                      <div className="coach-mini-bars" aria-hidden="true">
+                        {item.points.slice(-6).map((pt, idx) => (
+                          <span
+                            key={`${pt.date}-${idx}`}
+                            className="coach-mini-bar"
+                            style={{
+                              height: `${Math.max(22, Math.round((pt.bestWeightKg / maxW) * 100))}%`
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {student.recentSessions.length === 0 ? (
             <div className="coach-empty-state">
               <div className="coach-empty-icon" aria-hidden="true">
@@ -410,6 +480,16 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
                             <span className="coach-inline-dot" aria-hidden="true" />
                             <span>Concluído</span>
                           </span>
+                          {session.effortFeedback && (
+                            <span className="coach-badge-muted">
+                              Esforço:{' '}
+                              {session.effortFeedback === 'easy'
+                                ? 'Fácil'
+                                : session.effortFeedback === 'hard'
+                                  ? 'Pesado'
+                                  : 'Ideal'}
+                            </span>
+                          )}
                         </div>
                         <div className="coach-history-meta tabular-nums">
                           <span>
@@ -459,6 +539,15 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
             </div>
           )}
         </section>
+      )}
+
+      {/* Conteúdo: Avaliação Física & Basal */}
+      {activeSubTab === 'assessment' && (
+        <CoachAssessmentTab
+          studentName={student.name}
+          assessments={assessments}
+          onAddAssessment={(assessment) => onAddAssessment(student.id, assessment)}
+        />
       )}
 
       <AgonConfirmModal

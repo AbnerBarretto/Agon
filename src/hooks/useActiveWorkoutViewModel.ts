@@ -4,6 +4,7 @@ import type {
   WorkoutSession,
   WorkoutExerciseLog,
   WorkoutCardioLog,
+  WorkoutEffortFeedback,
   CardioIntensity,
   ExerciseDefinition,
   WorkoutSetType,
@@ -136,6 +137,7 @@ export function useActiveWorkoutViewModel({
   const [isFinishing, setIsFinishing] = useState(false);
   const [bodyweightInput, setBodyweightInput] = useState<string>('');
   const [workoutNotes, setWorkoutNotes] = useState<string>('');
+  const [effortFeedback, setEffortFeedback] = useState<WorkoutEffortFeedback | undefined>(undefined);
   const [activeMuscleExercise, setActiveMuscleExercise] = useState<ExerciseDefinition | null>(null);
 
   const requestDiscardWorkout = () => {
@@ -612,6 +614,7 @@ export function useActiveWorkoutViewModel({
       cardios,
       totalVolumeKg,
       userBodyweightKg: !isNaN(bw) && bw > 0 ? bw : undefined,
+      effortFeedback,
       notes: workoutNotes,
     };
 
@@ -654,6 +657,8 @@ export function useActiveWorkoutViewModel({
     setBodyweightInput,
     workoutNotes,
     setWorkoutNotes,
+    effortFeedback,
+    setEffortFeedback,
     activeMuscleExercise,
     closeMuscleModal: () => setActiveMuscleExercise(null),
     totalVolumeKg,
