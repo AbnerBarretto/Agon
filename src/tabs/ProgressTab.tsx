@@ -111,10 +111,11 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
 
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
+          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
           gap: '12px',
           paddingTop: '16px',
-          borderTop: '1px solid var(--divider)'
+          borderTop: '1px solid var(--divider)',
+          textAlign: 'center'
         }}>
           <div>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
