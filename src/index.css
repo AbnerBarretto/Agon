@@ -765,64 +765,125 @@ input[type="number"] {
   scrollbar-width: none;
 }
 
-/* Animações do Mascote de Streak (movimento elástico estilo Duolingo/Pixar) */
-@keyframes agon-mascot-hop {
-  0%, 72%, 100% {
+/* Animações do Mascote Agon (Idle, Estados de Streak, Celebração, Foco e Easter Egg) */
+@keyframes agon-mascot-idle-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes agon-mascot-idle-lively {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes agon-mascot-celebrate {
+  0%, 66%, 100% {
     transform: translateY(0px) scale(1, 1);
   }
-  77% {
-    transform: translateY(1.5px) scale(1.06, 0.93);
+  72% {
+    transform: translateY(2px) scale(1.08, 0.91);
   }
-  84% {
-    transform: translateY(-7px) scale(0.95, 1.06);
+  80% {
+    transform: translateY(-9px) scale(0.93, 1.08);
   }
-  91% {
+  89% {
     transform: translateY(1px) scale(1.04, 0.96);
   }
-  96% {
+  95% {
     transform: translateY(-1px) scale(0.99, 1.01);
   }
 }
 
-@keyframes agon-mascot-sigh {
-  0%, 100% {
-    transform: translateY(0px) scale(1, 1);
+@keyframes agon-mascot-particles {
+  0%, 70% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.5);
   }
-  45% {
-    transform: translateY(1.8px) scale(1.035, 0.96);
+  80% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.08);
   }
-  70% {
-    transform: translateY(1.8px) scale(1.035, 0.96);
-  }
-}
-
-@keyframes agon-mascot-nudge {
-  0%, 68%, 100% {
-    transform: translateY(0px) scale(1, 1);
-  }
-  73% {
-    transform: translateY(-4px) scale(0.97, 1.04);
-  }
-  79% {
-    transform: translateY(0.5px) scale(1.03, 0.97);
-  }
-  85% {
-    transform: translateY(-3px) scale(0.98, 1.03);
-  }
-  92% {
-    transform: translateY(0px) scale(1, 1);
+  96%, 100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.85);
   }
 }
 
-@keyframes agon-mascot-flame {
+@keyframes agon-mascot-focus-breathe {
   0%, 100% {
-    transform: scale(1, 1);
+    transform: scale(1);
   }
-  33% {
-    transform: scale(0.98, 1.05);
+  50% {
+    transform: scale(1.03);
   }
-  66% {
-    transform: scale(1.02, 0.97);
+}
+
+@keyframes agon-mascot-glance {
+  0%, 35%, 100% {
+    transform: translateX(0px);
+  }
+  45%, 60% {
+    transform: translateX(-2.5px);
+  }
+  70%, 85% {
+    transform: translateX(2.5px);
+  }
+}
+
+@keyframes agon-mascot-sweat {
+  0%, 20%, 100% {
+    transform: translateY(0px);
+    opacity: 0;
+  }
+  35% {
+    transform: translateY(0px);
+    opacity: 0.95;
+  }
+  80% {
+    transform: translateY(4px);
+    opacity: 0.2;
+  }
+}
+
+@keyframes agon-emblem-pulse {
+  0%, 72%, 100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 0px rgba(59, 107, 255, 0));
+  }
+  86% {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px rgba(59, 107, 255, 0.9));
+  }
+}
+
+@keyframes agon-emblem-amber-blink {
+  0%, 100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.75));
+  }
+  50% {
+    opacity: 0.35;
+    filter: drop-shadow(0 0 0px rgba(245, 158, 11, 0));
+  }
+}
+
+@keyframes agon-mascot-spin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(190deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
   }
 }
 
@@ -835,38 +896,175 @@ input[type="number"] {
   }
 }
 
-.agon-mascot-float {
-  transform-origin: center bottom;
-  animation: agon-mascot-hop 3.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+.agon-mascot-idle-float {
+  animation: agon-mascot-idle-float 3.4s ease-in-out infinite;
 }
 
-.agon-mascot-wobble {
-  transform-origin: center bottom;
-  animation: agon-mascot-sigh 3.8s ease-in-out infinite;
+.agon-mascot-idle-lively {
+  animation: agon-mascot-idle-lively 2.4s ease-in-out infinite;
 }
 
-.agon-mascot-urgent {
-  transform-origin: center bottom;
-  animation: agon-mascot-nudge 2.8s ease-in-out infinite;
+.agon-mascot-zero {
+  transform: translateY(3px);
 }
 
-.agon-mascot-flame {
-  transform-origin: 48px 82px;
-  animation: agon-mascot-flame 0.95s ease-in-out infinite;
+.agon-mascot-celebrate {
+  transform-origin: 48px 84px;
+  animation: agon-mascot-celebrate 2.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.agon-mascot-particles {
+  transform-origin: 48px 28px;
+  animation: agon-mascot-particles 2.8s ease-out infinite;
+}
+
+.agon-mascot-focus-breathe {
+  transform-origin: 48px 48px;
+  animation: agon-mascot-focus-breathe 3s ease-in-out infinite;
+}
+
+.agon-mascot-glance {
+  animation: agon-mascot-glance 4.4s ease-in-out infinite;
+}
+
+.agon-mascot-sweat {
+  animation: agon-mascot-sweat 2.8s ease-in-out infinite;
+}
+
+.agon-emblem-pulse {
+  animation: agon-emblem-pulse 3.6s ease-in-out infinite;
+}
+
+.agon-emblem-amber-blink {
+  animation: agon-emblem-amber-blink 2s ease-in-out infinite;
+}
+
+.agon-mascot-spin {
+  transform-origin: 48px 48px;
+  animation: agon-mascot-spin 0.54s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
 }
 
 .agon-mascot-blink {
   transform-box: fill-box;
   transform-origin: center;
-  animation: agon-mascot-blink 4.2s ease-in-out infinite;
+  animation: agon-mascot-blink 4s ease-in-out infinite;
+}
+
+/* Sombra flutuante sincronizada com a altura do mascote */
+.agon-mascot-shadow {
+  transform-origin: 48px 96px;
+  opacity: 0.34;
+}
+
+@keyframes agon-shadow-idle-float {
+  0%, 100% {
+    transform: scale(1, 1);
+    opacity: 0.36;
+  }
+  50% {
+    transform: scale(0.84, 0.82);
+    opacity: 0.2;
+  }
+}
+
+@keyframes agon-shadow-idle-lively {
+  0%, 100% {
+    transform: scale(1, 1);
+    opacity: 0.36;
+  }
+  50% {
+    transform: scale(0.78, 0.76);
+    opacity: 0.18;
+  }
+}
+
+@keyframes agon-shadow-celebrate {
+  0%, 66%, 100% {
+    transform: scale(1, 1);
+    opacity: 0.36;
+  }
+  72% {
+    transform: scale(1.12, 1.05);
+    opacity: 0.44;
+  }
+  80% {
+    transform: scale(0.62, 0.68);
+    opacity: 0.14;
+  }
+  89% {
+    transform: scale(1.06, 1.02);
+    opacity: 0.4;
+  }
+  95% {
+    transform: scale(0.97, 0.98);
+    opacity: 0.33;
+  }
+}
+
+@keyframes agon-shadow-focus-breathe {
+  0%, 100% {
+    transform: scale(1, 1);
+    opacity: 0.34;
+  }
+  50% {
+    transform: scale(1.04, 1.02);
+    opacity: 0.38;
+  }
+}
+
+@keyframes agon-shadow-spin {
+  0%, 100% {
+    transform: scale(1, 1);
+    opacity: 0.36;
+  }
+  50% {
+    transform: scale(0.88, 0.86);
+    opacity: 0.24;
+  }
+}
+
+.agon-shadow-idle-float {
+  animation: agon-shadow-idle-float 3.4s ease-in-out infinite;
+}
+
+.agon-shadow-idle-lively {
+  animation: agon-shadow-idle-lively 2.4s ease-in-out infinite;
+}
+
+.agon-shadow-celebrate {
+  animation: agon-shadow-celebrate 2.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.agon-shadow-focus-breathe {
+  animation: agon-shadow-focus-breathe 3s ease-in-out infinite;
+}
+
+.agon-shadow-spin {
+  animation: agon-shadow-spin 0.54s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+.agon-shadow-zero {
+  transform: scale(1.08, 1.04);
+  opacity: 0.42;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agon-mascot-float,
-  .agon-mascot-wobble,
-  .agon-mascot-urgent,
-  .agon-mascot-flame,
-  .agon-mascot-blink {
+  .agon-mascot-idle-float,
+  .agon-mascot-idle-lively,
+  .agon-mascot-celebrate,
+  .agon-mascot-particles,
+  .agon-mascot-focus-breathe,
+  .agon-mascot-glance,
+  .agon-mascot-sweat,
+  .agon-emblem-pulse,
+  .agon-emblem-amber-blink,
+  .agon-mascot-spin,
+  .agon-mascot-blink,
+  .agon-shadow-idle-float,
+  .agon-shadow-idle-lively,
+  .agon-shadow-celebrate,
+  .agon-shadow-focus-breathe,
+  .agon-shadow-spin {
     animation: none;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { StreakFloatingMascot } from './StreakFloatingMascot';
 import { AgonStreakMascot } from './AgonStreakMascot';
 import type { InAppStreakAlert } from '../services/notificationEngine';
@@ -23,7 +23,7 @@ const urgentAlert: InAppStreakAlert = {
 };
 
 describe('StreakFloatingMascot & AgonStreakMascot', () => {
-  it('renders sad floating mascot, expands speech bubble on tap, triggers CTA, and dismisses via X', () => {
+  it('renders at-risk floating mascot, expands speech bubble on tap, closes bubble via X, triggers CTA, and dismisses', () => {
     const onStartWorkout = vi.fn();
     const onDismiss = vi.fn();
 
@@ -42,25 +42,61 @@ describe('StreakFloatingMascot & AgonStreakMascot', () => {
     expect(screen.getByText('2 faltas')).toBeInTheDocument();
     expect(screen.queryByText(gentleAlert.body)).not.toBeInTheDocument();
 
-    // Tap mascot to expand speech bubble
     fireEvent.click(screen.getByRole('button', { name: gentleAlert.title }));
     expect(screen.getByText(gentleAlert.body)).toBeInTheDocument();
 
-    // Close speech bubble via its own close button (keeps mascot visible)
     fireEvent.click(screen.getByRole('button', { name: 'Fechar detalhes' }));
     expect(screen.queryByText(gentleAlert.body)).not.toBeInTheDocument();
 
-    // Re-open and click CTA
     fireEvent.click(screen.getByRole('button', { name: gentleAlert.title }));
     fireEvent.click(screen.getByRole('button', { name: /Treinar agora/i }));
     expect(onStartWorkout).toHaveBeenCalledTimes(1);
 
-    // Dismiss via minimalist X button
     fireEvent.click(screen.getByRole('button', { name: 'Dispensar aviso' }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('renders urgent state across pt-BR, en-US, and es-ES and renders on_fire mascot SVG', () => {
+  it('renders all mascot moods (on_fire, at_risk, zero, celebrate, focus) and triggers wink/spin Easter egg on click', () => {
+    vi.useFakeTimers();
+
+    const { container: onFire } = render(<AgonStreakMascot mood="on_fire" size={58} />);
+    const svg = onFire.querySelector('svg')!;
+    expect(svg.getAttribute('data-mascot-mood')).toBe('on_fire');
+    expect(onFire.querySelector('radialGradient')).toBeTruthy();
+    expect(onFire.querySelector('.agon-mascot-shadow.agon-shadow-idle-lively')).toBeTruthy();
+    expect(onFire.querySelector('.agon-mascot-headband-knot')).toBeTruthy();
+    expect(onFire.querySelector('.agon-emblem-pulse')).toBeTruthy();
+
+    // 1st click triggers wink Easter egg
+    fireEvent.click(svg);
+    expect(svg.getAttribute('data-easter-egg')).toBe('wink');
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(svg.getAttribute('data-easter-egg')).toBe('none');
+
+    // 2nd click triggers quick spin Easter egg
+    fireEvent.click(svg);
+    expect(svg.getAttribute('data-easter-egg')).toBe('spin');
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(svg.getAttribute('data-easter-egg')).toBe('none');
+
+    const { container: atRisk } = render(<AgonStreakMascot mood="at_risk" size={58} />);
+    expect(atRisk.querySelector('.agon-mascot-sweat')).toBeTruthy();
+    expect(atRisk.querySelector('.agon-emblem-amber-blink')).toBeTruthy();
+
+    const { container: zero } = render(<AgonStreakMascot mood="zero" size={58} />);
+    expect(zero.querySelector('.agon-mascot-zero')).toBeTruthy();
+
+    const { container: celebrate } = render(<AgonStreakMascot mood="celebrate" size={58} />);
+    expect(celebrate.querySelector('.agon-mascot-particles')).toBeTruthy();
+
+    const { container: focus } = render(<AgonStreakMascot mood="focus" size={32} />);
+    expect(focus.querySelector('.agon-mascot-focus-breathe')).toBeTruthy();
+
+    // Localized urgent badge checks
     const { rerender } = render(
       <StreakFloatingMascot
         alert={urgentAlert}
@@ -87,10 +123,6 @@ describe('StreakFloatingMascot & AgonStreakMascot', () => {
     );
     expect(screen.getByText('1d sin ir')).toBeInTheDocument();
 
-    const { container } = render(<AgonStreakMascot mood="on_fire" size={58} />);
-    expect(container.querySelector('.agon-mascot-flame')).toBeTruthy();
-
-    const { container: happyContainer } = render(<AgonStreakMascot mood="happy" size={58} />);
-    expect(happyContainer.querySelector('.agon-mascot-blink')).toBeTruthy();
+    vi.useRealTimers();
   });
 });

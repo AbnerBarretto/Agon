@@ -252,7 +252,7 @@ export const StreakFloatingMascot: React.FC<StreakFloatingMascotProps> = ({
             filter: 'drop-shadow(0 8px 18px rgba(0, 0, 0, 0.28))'
           }}
         >
-          <AgonStreakMascot mood={isUrgent ? 'urgent' : 'sad'} size={64} />
+          <AgonStreakMascot mood={isUrgent ? 'urgent' : 'at_risk'} size={64} interactive={false} />
           <span
             className="tabular-nums"
             style={{

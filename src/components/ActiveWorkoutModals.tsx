@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { formatVolumeDisplay } from '../utils/volumeFormat';
+import { AgonStreakMascot } from './AgonStreakMascot';
 import {
   Activity,
   ArrowDownCircle,
@@ -61,22 +62,37 @@ export const FinishWorkoutModal: React.FC<FinishWorkoutModalProps> = ({
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <h2
+        <div
           style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: '1.6rem',
-            fontWeight: 800,
-            marginBottom: '4px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            marginBottom: '20px',
           }}
         >
-          {t('workout.active.summaryTitle')}
-        </h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '24px' }}>
-          {t('workout.active.summarySubtitle', {
-            day: getCatalogName(routineDayId, cleanDayTitle),
-            duration: formatWorkoutTimer(secondsElapsed),
-          })}
-        </p>
+          <div style={{ minWidth: 0 }}>
+            <h2
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: '1.6rem',
+                fontWeight: 800,
+                marginBottom: '4px',
+              }}
+            >
+              {t('workout.active.summaryTitle')}
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', margin: 0 }}>
+              {t('workout.active.summarySubtitle', {
+                day: getCatalogName(routineDayId, cleanDayTitle),
+                duration: formatWorkoutTimer(secondsElapsed),
+              })}
+            </p>
+          </div>
+          <div style={{ flexShrink: 0 }}>
+            <AgonStreakMascot mood="celebrate" size={68} />
+          </div>
+        </div>
 
         <div
           style={{
