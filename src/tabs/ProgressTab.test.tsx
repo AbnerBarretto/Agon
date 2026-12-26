@@ -219,6 +219,13 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
     );
 
     expect(screen.getByTestId('progress-mascot-on-fire')).toBeInTheDocument();
+
+    // Switches to integrated Corpo (MuscleMapTab) sub-tab and back to Evolução
+    fireEvent.click(screen.getByRole('tab', { name: 'Corpo' }));
+    expect(screen.getByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Evolução' }));
+    expect(screen.getByText(/Volume movimentado/i)).toBeInTheDocument();
+
     vi.useRealTimers();
   });
 });

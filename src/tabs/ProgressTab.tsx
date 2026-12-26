@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { ThemeMode } from '../services/storage';
 import type { UserProfile } from '../types';
 import {
@@ -11,6 +11,7 @@ import {
 import { AgonConfirmModal } from '../components/AgonConfirmModal';
 import { AgonStreakMascot } from '../components/AgonStreakMascot';
 import { SettingsPage } from '../components/SettingsPage';
+import { MuscleMapTab } from './MuscleMapTab';
 import { useProgressViewModel } from '../hooks/useProgressViewModel';
 import {
   formatChartBarVolume,
@@ -29,6 +30,7 @@ interface ProgressTabProps {
   onCloseSettings?: () => void;
   onOpenPrivacyPolicy?: () => void;
   onOpenDownload?: () => void;
+  initialSection?: 'overview' | 'body';
 }
 
 export const ProgressTab: React.FC<ProgressTabProps> = ({
@@ -40,8 +42,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
   isSettingsOpen,
   onCloseSettings,
   onOpenPrivacyPolicy,
-  onOpenDownload
+  onOpenDownload,
+  initialSection = 'overview'
 }) => {
+  const [section, setSection] = useState<'overview' | 'body'>(initialSection);
   const {
     t,
     formatNumber,
@@ -74,7 +78,40 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     AgonStorageService.getInAppStreakAlert() === null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Seletor de Sub-aba: Evolução | Corpo */}
+      <div
+        className="segmented-control"
+        role="tablist"
+        aria-label={t('body.progress.title')}
+        style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr' }}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={section === 'overview'}
+          onClick={() => setSection('overview')}
+          className={`segmented-item ${section === 'overview' ? 'active' : ''}`}
+          style={{ justifyContent: 'center' }}
+        >
+          {t('common.nav.progress')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={section === 'body'}
+          onClick={() => setSection('body')}
+          className={`segmented-item ${section === 'body' ? 'active' : ''}`}
+          style={{ justifyContent: 'center' }}
+        >
+          {t('common.nav.body')}
+        </button>
+      </div>
+
+      {section === 'body' ? (
+        <MuscleMapTab onDataChanged={onDataChanged} />
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
       {/* 1. Cabeçalho & Resumo Geral de Volume */}
       <section>
         <div
@@ -167,7 +204,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
       </section>
 
       {/* 2. Gráfico Minimalista de Volume */}
-      <section className="surface-block">
+      <section className="surface-block" style={{ overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '8px' }}>
           <div>
             <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 800 }}>
@@ -182,7 +219,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             </span>
           </div>
 
-          <div className="segmented-control" style={{ backgroundColor: 'var(--bg-primary)' }}>
+          <div className="segmented-control" style={{ backgroundColor: 'var(--bg-primary)', maxWidth: '100%' }}>
             {(['daily', 'weekly', 'monthly'] as const).map(v => (
               <button
                 key={v}
@@ -200,14 +237,25 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
           </div>
         </div>
 
-        <div style={{ height: '148px', display: 'flex', alignItems: 'flex-end', gap: '10px', padding: '12px 4px 0' }}>
+        <div
+          style={{
+            height: '148px',
+            display: 'grid',
+            gridTemplateColumns: `repeat(${Math.max(1, currentChartData.length)}, minmax(0, 1fr))`,
+            alignItems: 'end',
+            gap: '6px',
+            padding: '12px 0 0',
+            width: '100%'
+          }}
+        >
           {currentChartData.map((bar, bIdx) => {
             const heightPercent = bar.val > 0 ? Math.max(10, (bar.val / maxChartVal) * 100) : 4;
             return (
               <div
                 key={bIdx}
                 style={{
-                  flex: 1,
+                  minWidth: 0,
+                  width: '100%',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -216,20 +264,42 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
                   gap: '6px'
                 }}
               >
-                <span className="tabular-nums" style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                <span
+                  className="tabular-nums"
+                  style={{
+                    fontSize: '0.64rem',
+                    color: 'var(--text-secondary)',
+                    fontWeight: 600,
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
                   {formatChartBarVolume(bar.val)}
                 </span>
                 <div
                   style={{
                     width: '100%',
-                    maxWidth: '38px',
+                    maxWidth: '34px',
                     height: `${heightPercent}%`,
                     backgroundColor: bar.val > 0 ? 'var(--accent-primary)' : 'var(--divider)',
                     borderRadius: '6px 6px 2px 2px',
                     transition: 'height 0.25s ease'
                   }}
                 />
-                <span className="tabular-nums" style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <span
+                  className="tabular-nums"
+                  style={{
+                    fontSize: '0.64rem',
+                    color: 'var(--text-muted)',
+                    fontWeight: 600,
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
                   {bar.label}
                 </span>
               </div>
@@ -427,6 +497,8 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
         modal={modalConfig}
         onClose={closeModal}
       />
+        </div>
+      )}
     </div>
   );
 };

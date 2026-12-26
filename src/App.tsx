@@ -50,9 +50,6 @@ const DeleteAccountPage = lazy(() =>
 const RoutinesTab = lazy(() =>
   import('./tabs/RoutinesTab').then((m) => ({ default: m.RoutinesTab }))
 );
-const MuscleMapTab = lazy(() =>
-  import('./tabs/MuscleMapTab').then((m) => ({ default: m.MuscleMapTab }))
-);
 const ProgressTab = lazy(() =>
   import('./tabs/ProgressTab').then((m) => ({ default: m.ProgressTab }))
 );
@@ -359,12 +356,10 @@ function AppShell() {
             />
           )}
 
-          {activeTab === 'mapa' && (
-            <MuscleMapTab onDataChanged={triggerRefresh} />
-          )}
-
-          {activeTab === 'progresso' && (
+          {(activeTab === 'progresso' || activeTab === 'mapa') && (
             <ProgressTab
+              key={activeTab}
+              initialSection={activeTab === 'mapa' ? 'body' : 'overview'}
               currentUser={currentUser}
               onLogout={handleLogout}
               onDataChanged={triggerRefresh}
@@ -407,11 +402,11 @@ function AppShell() {
           </button>
 
           <button
-            onClick={() => selectTab('mapa')}
-            className={`bottom-nav-item ${activeTab === 'mapa' ? 'active' : ''}`}
+            onClick={() => selectTab('progresso')}
+            className={`bottom-nav-item ${activeTab === 'progresso' || activeTab === 'mapa' ? 'active' : ''}`}
           >
             <Activity size={21} />
-            <span>{t('common.nav.body')}</span>
+            <span>{t('common.nav.progress')}</span>
           </button>
         </div>
       </nav>
