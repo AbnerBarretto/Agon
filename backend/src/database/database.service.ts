@@ -10,10 +10,13 @@ export class DatabaseService implements OnModuleInit {
   constructor(private readonly configService: ConfigService) {}
 
   onModuleInit() {
-    const supabaseUrl = this.configService.get<string>('SUPABASE_URL');
+    const supabaseUrl =
+      this.configService.get<string>('SUPABASE_URL') ||
+      this.configService.get<string>('VITE_SUPABASE_URL');
     const supabaseKey =
       this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY') ||
-      this.configService.get<string>('SUPABASE_ANON_KEY');
+      this.configService.get<string>('SUPABASE_ANON_KEY') ||
+      this.configService.get<string>('VITE_SUPABASE_ANON_KEY');
 
     if (supabaseUrl && supabaseKey) {
       this.client = createClient(supabaseUrl, supabaseKey, {
