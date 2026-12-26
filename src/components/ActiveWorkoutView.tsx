@@ -6,6 +6,7 @@ import { WorkoutMiniMuscleMap } from './WorkoutMiniMuscleMap';
 import { AgonConfirmModal } from './AgonConfirmModal';
 import { ActiveWorkoutExerciseCard } from './ActiveWorkoutExerciseCard';
 import { ActiveWorkoutRestBar } from './ActiveWorkoutRestBar';
+import { AgonStreakMascot } from './AgonStreakMascot';
 import {
   AddSetTypeBottomSheet,
   ExerciseActionsModal,
@@ -147,13 +148,14 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '8px',
               fontFamily: 'var(--font-display)',
               fontWeight: 800,
               fontSize: '1.05rem',
               color: 'var(--text-primary)',
             }}
           >
+            <AgonStreakMascot mood="focus" size={28} />
             <Timer size={16} />
             <span>{formatWorkoutTimer(secondsElapsed)}</span>
           </div>

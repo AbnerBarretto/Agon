@@ -70,9 +70,9 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     handleTranslateExercises
   } = useProgressViewModel({ theme, onChangeTheme, onLogout, onDataChanged });
 
-  const isStreakOnFire =
-    isStreakActive(streakStatus, getDaysSinceLastWorkout(currentUser, sessions)) &&
-    AgonStorageService.getInAppStreakAlert() === null;
+  const streakActive = isStreakActive(streakStatus, getDaysSinceLastWorkout(currentUser, sessions));
+  const hasStreakAlert = AgonStorageService.getInAppStreakAlert() !== null;
+  const progressMascotMood = !streakActive ? 'zero' : hasStreakAlert ? 'at_risk' : 'on_fire';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
@@ -94,19 +94,17 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
             </p>
           </div>
 
-          {isStreakOnFire && (
-            <div
-              data-testid="progress-mascot-on-fire"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                flexShrink: 0
-              }}
-            >
-              <AgonStreakMascot mood="on_fire" size={76} />
-            </div>
-          )}
+          <div
+            data-testid={progressMascotMood === 'on_fire' ? 'progress-mascot-on-fire' : `progress-mascot-${progressMascotMood}`}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              flexShrink: 0
+            }}
+          >
+            <AgonStreakMascot mood={progressMascotMood} size={68} />
+          </div>
         </div>
 
         <div style={{
