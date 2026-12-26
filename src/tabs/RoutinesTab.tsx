@@ -14,8 +14,7 @@ import {
   Trash2, 
   ChevronDown, 
   ChevronUp, 
-  Download, 
-  Check,
+  Download,
   X
 } from 'lucide-react';
 
@@ -83,12 +82,6 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
   const handleEditRoutine = (routine: Routine) => {
     setEditingRoutine(routine);
     setViewMode('editor');
-  };
-
-  const handleSetActive = (routine: Routine) => {
-    AgonStorageService.setActiveRoutine(routine.id);
-    setRoutines(AgonStorageService.getRoutines());
-    onRoutineUpdated();
   };
 
   const handlePlayRoutine = (routine: Routine, day?: RoutineDay) => {
@@ -213,25 +206,20 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
           return (
             <div
               key={routine.id}
-              className="surface-block"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '14px'
-              }}
+              className={`routine-card ${isActive ? 'routine-card--active' : ''}`}
             >
               {/* Topo do Card */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
                 <div
-                  style={{ flex: 1, cursor: 'pointer' }}
+                  style={{ flex: 1, cursor: 'pointer', minWidth: 0 }}
                   onClick={() => toggleRoutineExpanded(routine.id)}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.18rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.2px', lineHeight: 1.2 }}>
                       {getCatalogName(routine.id, routine.name)}
                     </h3>
                     {isActive && (
-                      <span className="badge badge-active" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>
+                      <span className="badge-indigo">
                         {t('routines.activeBadge')}
                       </span>
                     )}
@@ -248,7 +236,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                   className="btn-play-minimal"
                   title={t('routines.startRoutineTitle')}
                 >
-                  <Play size={16} fill="currentColor" style={{ marginLeft: '2px' }} />
+                  <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
                 </button>
               </div>
 
@@ -257,37 +245,27 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '8px',
                 paddingTop: '12px',
                 borderTop: '1px solid var(--divider)'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
                   <button
                     type="button"
                     onClick={() => handleEditRoutine(routine)}
                     className="btn-ghost"
-                    style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+                    style={{ fontSize: '0.8rem', padding: '6px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
                   >
                     <Edit3 size={14} />
                     <span>{t('common.actions.edit')}</span>
                   </button>
 
-                  {!isActive && (
-                    <button
-                      type="button"
-                      onClick={() => handleSetActive(routine)}
-                      className="btn-ghost"
-                      style={{ fontSize: '0.8rem', padding: '6px 10px' }}
-                    >
-                      <Check size={14} />
-                      <span>{t('routines.setActiveBtn')}</span>
-                    </button>
-                  )}
-
                   <button
                     type="button"
                     onClick={() => handleDeleteRoutine(routine.id, getCatalogName(routine.id, routine.name))}
-                    className="btn-ghost"
-                    style={{ fontSize: '0.8rem', padding: '6px 10px', color: 'var(--text-muted)' }}
+                    className="btn-danger-ghost"
+                    style={{ fontSize: '0.8rem', padding: '6px 8px', flexShrink: 0 }}
                     title={t('routines.deleteRoutineTitle')}
                   >
                     <Trash2 size={14} />
@@ -298,7 +276,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                   type="button"
                   onClick={() => toggleRoutineExpanded(routine.id)}
                   className="btn-ghost"
-                  style={{ fontSize: '0.8rem', padding: '6px 8px' }}
+                  style={{ fontSize: '0.78rem', padding: '6px 8px', whiteSpace: 'nowrap', flexShrink: 0, marginLeft: 'auto' }}
                 >
                   <span>{isExpanded ? t('routines.hideDays') : t('routines.showDays')}</span>
                   {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -313,7 +291,9 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                       key={day.id || dIdx}
                       style={{
                         backgroundColor: 'var(--bg-primary)',
-                        borderRadius: '12px',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--divider)',
+                        borderRadius: '14px',
                         padding: '14px'
                       }}
                     >

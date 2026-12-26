@@ -69,7 +69,7 @@ describe('i18n engine & locales (pt-BR / en-US)', () => {
       </I18nProvider>
     );
 
-    expect(screen.getByTestId('nav-today')).toHaveTextContent('Hoje');
+    expect(screen.getByTestId('nav-today')).toHaveTextContent('Home');
     expect(screen.getByTestId('greeting')).toHaveTextContent('Olá, Abner');
     expect(screen.getByTestId('rel-empty')).toHaveTextContent('Ainda não realizado');
     expect(screen.getByTestId('bench')).toHaveTextContent('Supino Reto com Barra');

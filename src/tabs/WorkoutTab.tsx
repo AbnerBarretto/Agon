@@ -242,47 +242,31 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           <span className="section-label">{t('workout.suggestedLabel')}</span>
           <div
             onClick={() => setPendingDayToStart(suggestedDay)}
+            className="routine-card routine-card--active"
             style={{
-              backgroundColor: 'var(--accent-primary)',
-              color: 'var(--accent-contrast)',
-              borderRadius: '20px',
               padding: '22px',
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-              transition: 'transform 0.15s ease'
+              cursor: 'pointer'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
               <div>
-                <span style={{ fontSize: '0.76rem', opacity: 0.7, fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                   {t('workout.dayExercises', { num: suggestedIdx + 1, count: suggestedDay.exercises.length })}
                 </span>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.45rem', fontWeight: 800, letterSpacing: '-0.3px', lineHeight: 1.2 }}>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.3px', lineHeight: 1.2 }}>
                   {getCatalogName(suggestedDay.id, cleanDayName(suggestedDay.name))}
                 </h2>
               </div>
-              <div style={{
-                width: '44px',
-                height: '44px',
-                borderRadius: '50%',
-                backgroundColor: 'var(--accent-contrast)',
-                color: 'var(--accent-primary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}>
+              <div className="btn-play-minimal">
                 <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem', opacity: 0.8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
               <span>
                 {formatRelDate(AgonStorageService.getLastDaySession(suggestedDay.id, suggestedDay.name)?.date)}
               </span>
-              <span style={{ fontWeight: 600 }}>{t('workout.tapToStart')}</span>
+              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{t('workout.tapToStart')}</span>
             </div>
           </div>
         </section>
