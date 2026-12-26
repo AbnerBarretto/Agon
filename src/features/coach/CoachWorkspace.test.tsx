@@ -82,7 +82,7 @@ describe('CoachWorkspace MVP', () => {
     // Screen 2: Open Lucas Ferreira profile & switch to History
     fireEvent.click(screen.getByText('Lucas Ferreira'));
     expect(screen.getByText('Hipertrofia PPL 3x')).toBeInTheDocument();
-    expect(screen.getByText('Estrutura protegida')).toBeInTheDocument();
+    expect(screen.getByLabelText('Estrutura protegida')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Histórico/i }));
     const firstSessionBtn = screen.getByRole('button', { name: /Treino A - Push/i });

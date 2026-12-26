@@ -1952,6 +1952,127 @@ input[type="number"] {
   padding: 20px;
 }
 
+.coach-profile-page {
+  max-width: 1024px;
+}
+
+.coach-profile-header-plain {
+  margin-top: 10px;
+  padding: 6px 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.coach-underline-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid var(--coach-border);
+}
+
+.coach-underline-tab {
+  position: relative;
+  padding: 10px 2px 11px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.coach-underline-tab:hover {
+  color: var(--text-primary);
+}
+
+.coach-underline-tab.active {
+  color: var(--text-primary);
+  font-weight: 700;
+  border-bottom-color: var(--coach-cobalt);
+}
+
+.coach-routine-title-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.coach-section-title--tight {
+  letter-spacing: -0.025em;
+}
+
+.coach-inline-active-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.coach-inline-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--coach-emerald);
+  flex-shrink: 0;
+}
+
+.coach-inline-lock {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+}
+
+.coach-day-mono-index {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+.coach-day-card-clean {
+  padding: 18px 20px;
+}
+
+.coach-exercise-preview-list--dense {
+  gap: 0;
+  margin-top: 10px;
+}
+
+.coach-exercise-preview-row--hairline {
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(113, 113, 122, 0.12);
+}
+
+.coach-exercise-preview-row--hairline:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.coach-note-subtle {
+  margin: 4px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid #D4D4D8;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .coach-note-subtle {
+  border-left-color: #3F3F46;
+}
+
 .coach-profile-header-card {
   margin-top: 10px;
   background-color: var(--coach-surface);

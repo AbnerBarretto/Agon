@@ -8,6 +8,7 @@ import {
   computePlanUsagePercent,
   countActiveStudents,
   filterCoachStudents,
+  formatExerciseDisplayName,
   formatLastWorkoutLabel,
   getDaysSinceDate,
   getStudentInitials,
@@ -191,5 +192,10 @@ describe('coachEngine', () => {
 
     const feed = buildCoachActivityFeed(studentsWithSessions);
     expect(feed.map((i) => i.session.id)).toEqual(['new_sess', 'old_sess']);
+
+    expect(formatExerciseDisplayName('puxada-frontal')).toBe('Puxada Frontal');
+    expect(formatExerciseDisplayName('remada_curvada-barra')).toBe('Remada Curvada Barra');
+    expect(formatExerciseDisplayName('Supino Reto com Barra')).toBe('Supino Reto com Barra');
+    expect(formatExerciseDisplayName('   ')).toBe('');
   });
 });

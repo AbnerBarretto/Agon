@@ -11,11 +11,11 @@ import {
   Lock,
   MessageCircle,
   Plus,
-  StickyNote,
   Trash2
 } from 'lucide-react';
 import {
   buildStudentWhatsAppUrl,
+  formatExerciseDisplayName,
   formatLastWorkoutLabel,
   getDaysSinceDate,
   getStudentInitials,
@@ -69,8 +69,9 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
   const whatsappUrl = buildStudentWhatsAppUrl(student.phone, student.name);
 
   const getExerciseName = (exerciseId: string, customName?: string): string => {
-    if (customName?.trim()) return customName.trim();
-    return allExercises.find((e) => e.id === exerciseId)?.name || exerciseId;
+    if (customName?.trim()) return formatExerciseDisplayName(customName.trim());
+    const catalogName = allExercises.find((e) => e.id === exerciseId)?.name;
+    return formatExerciseDisplayName(catalogName || exerciseId);
   };
 
   const toggleSession = (sessionId: string) => {
@@ -90,20 +91,20 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
   };
 
   return (
-    <div className="coach-page">
-      {/* Header do Aluno */}
+    <div className="coach-page coach-profile-page">
+      {/* 1. Header do Aluno direto no fundo da página (sem card ao redor) */}
       <div className="coach-profile-top">
         <button
           type="button"
           className="btn-ghost"
           onClick={onBack}
-          style={{ padding: '6px 10px', marginLeft: '-10px', fontSize: '0.86rem' }}
+          style={{ padding: '4px 8px', marginLeft: '-8px', fontSize: '0.84rem' }}
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={15} />
           <span>Meus Alunos</span>
         </button>
 
-        <div className="coach-profile-header-card">
+        <div className="coach-profile-header-plain">
           <div className="coach-profile-identity">
             <div className="coach-avatar coach-avatar--lg" aria-hidden="true">
               {getStudentInitials(student.name)}
@@ -148,7 +149,7 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
               aria-label={`Conversar no WhatsApp com ${student.name}`}
               style={{ textDecoration: 'none' }}
             >
-              <MessageCircle size={17} />
+              <MessageCircle size={16} />
               <span>WhatsApp</span>
             </a>
 
@@ -159,19 +160,19 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
               title="Desvincular aluno"
               aria-label={`Desvincular ${student.name}`}
             >
-              <Trash2 size={17} />
+              <Trash2 size={16} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Sub-abas Segmentadas */}
-      <div className="coach-segmented-bar" role="tablist" aria-label="Seções do aluno">
+      {/* 2. Abas limpas estilo underline (Linear + Hevy Coach) */}
+      <div className="coach-underline-tabs" role="tablist" aria-label="Seções do aluno">
         <button
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'routine'}
-          className={`coach-segmented-btn ${activeSubTab === 'routine' ? 'active' : ''}`}
+          className={`coach-underline-tab ${activeSubTab === 'routine' ? 'active' : ''}`}
           onClick={() => setActiveSubTab('routine')}
         >
           Ficha Ativa
@@ -180,7 +181,7 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'history'}
-          className={`coach-segmented-btn ${activeSubTab === 'history' ? 'active' : ''}`}
+          className={`coach-underline-tab ${activeSubTab === 'history' ? 'active' : ''}`}
           onClick={() => setActiveSubTab('history')}
         >
           Histórico ({student.recentSessions.length})
@@ -207,14 +208,23 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
             </div>
           ) : (
             <>
+              {/* 3. Título da ficha sem badges coloridas: apenas ponto verde + cadeado discreto */}
               <div className="coach-routine-summary-header">
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h2 className="coach-section-title">{student.activeRoutine.name}</h2>
-                    <span className="badge-indigo">Ativa</span>
-                    <span className="coach-readonly-pill">
-                      <Lock size={12} />
-                      <span>Estrutura protegida</span>
+                  <div className="coach-routine-title-line">
+                    <h2 className="coach-section-title coach-section-title--tight">
+                      {student.activeRoutine.name}
+                    </h2>
+                    <span className="coach-inline-active-status">
+                      <span className="coach-inline-dot" aria-hidden="true" />
+                      <span>Ativa</span>
+                    </span>
+                    <span
+                      className="coach-inline-lock"
+                      title="Estrutura protegida (somente leitura para o aluno)"
+                      aria-label="Estrutura protegida"
+                    >
+                      <Lock size={13} />
                     </span>
                   </div>
                   {student.activeRoutine.description && (
@@ -225,19 +235,20 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
                 </div>
 
                 <button type="button" className="coach-btn-cobalt" onClick={onEditRoutine}>
-                  <Edit3 size={16} />
+                  <Edit3 size={15} />
                   <span>Editar ficha</span>
                 </button>
               </div>
 
+              {/* 6. Cards dos treinos com índice tipográfico mono e divisórias sutis */}
               <div className="coach-days-grid">
                 {student.activeRoutine.days.map((day, idx) => (
-                  <article key={day.id} className="coach-card">
+                  <article key={day.id} className="coach-card coach-day-card-clean">
                     <div className="coach-day-card-header">
-                      <span className="coach-day-index tabular-nums">
+                      <span className="coach-day-mono-index tabular-nums">
                         {String(idx + 1).padStart(2, '0')}
                       </span>
-                      <div>
+                      <div style={{ minWidth: 0 }}>
                         <h3 className="coach-day-title">{day.name}</h3>
                         <span className="coach-muted-copy tabular-nums">
                           {day.exercises.length}{' '}
@@ -246,23 +257,23 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
                       </div>
                     </div>
 
-                    <div className="coach-exercise-preview-list">
+                    <div className="coach-exercise-preview-list coach-exercise-preview-list--dense">
                       {day.exercises.map((ex, exIdx) => (
-                        <div key={`${ex.exerciseId}-${exIdx}`} className="coach-exercise-preview-row">
+                        <div
+                          key={`${ex.exerciseId}-${exIdx}`}
+                          className="coach-exercise-preview-row coach-exercise-preview-row--hairline"
+                        >
                           <div className="coach-exercise-preview-main">
                             <span className="coach-exercise-name">
                               {getExerciseName(ex.exerciseId, ex.customName)}
                             </span>
                             <span className="coach-exercise-prescription tabular-nums">
-                              {ex.targetSets} × {ex.repRange || ex.targetReps} reps •{' '}
+                              {ex.targetSets} × {ex.repRange || ex.targetReps} •{' '}
                               {ex.restSeconds ?? 60}s
                             </span>
                           </div>
                           {ex.coachNote && (
-                            <div className="coach-note-callout">
-                              <StickyNote size={13} style={{ flexShrink: 0, marginTop: '2px' }} />
-                              <span>{ex.coachNote}</span>
-                            </div>
+                            <p className="coach-note-subtle">{ex.coachNote}</p>
                           )}
                         </div>
                       ))}
@@ -304,7 +315,10 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
                       <div style={{ textAlign: 'left', minWidth: 0 }}>
                         <div className="coach-history-title-row">
                           <strong className="coach-day-title">{session.dayName}</strong>
-                          <span className="coach-badge-emerald">Concluído</span>
+                          <span className="coach-inline-active-status">
+                            <span className="coach-inline-dot" aria-hidden="true" />
+                            <span>Concluído</span>
+                          </span>
                         </div>
                         <div className="coach-history-meta tabular-nums">
                           <span>
@@ -331,7 +345,9 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
                       <div className="coach-history-details">
                         {session.exercises.map((ex, idx) => (
                           <div key={`${ex.exerciseId}-${idx}`} className="coach-history-exercise">
-                            <strong className="coach-exercise-name">{ex.exerciseName}</strong>
+                            <strong className="coach-exercise-name">
+                              {formatExerciseDisplayName(ex.exerciseName)}
+                            </strong>
                             <div className="coach-history-sets tabular-nums">
                               {ex.sets.map((s) => (
                                 <span
