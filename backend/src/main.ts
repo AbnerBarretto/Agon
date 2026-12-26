@@ -9,6 +9,7 @@ async function bootstrap() {
   const logger = new Logger('AgonBootstrap');
   const app = await NestFactory.create(AppModule);
 
+  const port = process.env.PORT || 3000;
   const enableSwagger =
     process.env.NODE_ENV !== 'production' || process.env.SWAGGER_ENABLED === 'true';
 
@@ -21,9 +22,16 @@ async function bootstrap() {
   );
 
   // 2. Política Restrita de CORS
-  const corsOrigins = process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map(o => o.trim())
+  const configuredOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map(o => o.trim()).filter(Boolean)
     : ['http://localhost:5173', 'http://localhost:4173', 'capacitor://localhost'];
+
+  const corsOrigins = Array.from(
+    new Set([
+      ...configuredOrigins,
+      ...(enableSwagger ? [`http://localhost:${port}`, `http://127.0.0.1:${port}`] : [])
+    ])
+  );
 
   app.enableCors({
     origin: (origin, callback) => {
@@ -85,7 +93,6 @@ async function bootstrap() {
     });
   }
 
-  const port = process.env.PORT || 3000;
   await app.listen(port);
 
   logger.log(`=======================================================`);
