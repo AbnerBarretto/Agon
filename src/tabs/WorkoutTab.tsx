@@ -188,15 +188,16 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           />
         )}
 
-        {/* Métricas da Semana em Tipografia Tabular Limpa */}
+        {/* Métricas da Semana em Tipografia Tabular Limpa e Centralizada */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
+          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
           gap: '12px',
           paddingTop: '16px',
-          borderTop: '1px solid var(--divider)'
+          borderTop: '1px solid var(--divider)',
+          textAlign: 'center'
         }}>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
               {t('workout.metrics.workouts')}
             </span>
@@ -205,7 +206,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
             </span>
           </div>
 
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px', whiteSpace: 'nowrap' }}>
               {t('workout.metrics.time')}
             </span>
@@ -294,7 +295,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
             </button>
           </div>
 
-          <div className="clean-list">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {routineDays.map((dayItem, idx) => {
               const exerciseCount = dayItem.exercises.length;
               const lastSession = AgonStorageService.getLastDaySession(dayItem.id, dayItem.name);
@@ -306,9 +307,8 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
               return (
                 <div
                   key={dayItem.id || idx}
-                  className="clean-list-item"
+                  className="workout-day-card"
                   onClick={() => setPendingDayToStart(dayItem)}
-                  style={{ cursor: 'pointer' }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
