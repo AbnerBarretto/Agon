@@ -62,6 +62,9 @@ describe('StreakFloatingMascot & AgonStreakMascot', () => {
     const { container: onFire } = render(<AgonStreakMascot mood="on_fire" size={58} />);
     const svg = onFire.querySelector('svg')!;
     expect(svg.getAttribute('data-mascot-mood')).toBe('on_fire');
+    expect(onFire.querySelector('radialGradient')).toBeTruthy();
+    expect(onFire.querySelector('.agon-mascot-shadow.agon-shadow-idle-lively')).toBeTruthy();
+    expect(onFire.querySelector('.agon-mascot-headband-knot')).toBeTruthy();
     expect(onFire.querySelector('.agon-emblem-pulse')).toBeTruthy();
 
     // 1st click triggers wink Easter egg
