@@ -205,11 +205,35 @@ export const AgonStreakMascot: React.FC<AgonStreakMascotProps> = ({
           fill={`url(#${bandGradId})`}
         />
 
-        {/* Emblema Agon na faixa (Azul Cobalto pulsando | Âmbar piscando | Cinza apagado) */}
-        <g transform="translate(48 30.8)" className={emblemAnimClass}>
-          <path d="M1.1 -4.8H4.7L-1.1 4.8H-4.7L1.1 -4.8Z" fill={emblemColor} />
-          <path d="M-4.4 -4.1H-1.8L-4 -0.4H-6.6L-4.4 -4.1Z" fill={emblemColor} />
-          <path d="M4 0.4H6.6L4.4 4.1H1.8L4 0.4Z" fill={emblemColor} />
+        {/* Emblema NoxarFit (3 barras inclinadas ascendentes) na faixa */}
+        <g transform="translate(48 31.2)" className={emblemAnimClass}>
+          <rect
+            x="-6.6"
+            y="-0.6"
+            width="3.2"
+            height="5.6"
+            rx="1.6"
+            transform="skewX(-16)"
+            fill={emblemColor}
+          />
+          <rect
+            x="-1.6"
+            y="-2.8"
+            width="3.2"
+            height="7.8"
+            rx="1.6"
+            transform="skewX(-16)"
+            fill={isZero ? '#71717A' : '#FFFFFF'}
+          />
+          <rect
+            x="3.4"
+            y="-5.0"
+            width="3.2"
+            height="10.0"
+            rx="1.6"
+            transform="skewX(-16)"
+            fill={emblemColor}
+          />
         </g>
 
         {/* Olhos expressivos com piscada natural + Easter egg de piscadela */}

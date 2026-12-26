@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Agon</string>
-    <string name="title_activity_main">Agon</string>
+    <string name="app_name">NoxarFit</string>
+    <string name="title_activity_main">NoxarFit</string>
     <string name="package_name">com.agonlift.app</string>
     <string name="custom_url_scheme">com.agonlift.app</string>
 </resources>

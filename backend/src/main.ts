@@ -63,12 +63,12 @@ async function bootstrap() {
   // 5. Documentação Interativa OpenAPI / Swagger (desativada em produção salvo SWAGGER_ENABLED=true)
   if (enableSwagger) {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('Agon API')
+      .setTitle('NoxarFit API')
       .setDescription(
-        'API REST oficial do Agon Gym Tracker — autenticação JWT, perfil do atleta, rotinas de treino, sessões e histórico de peso corporal.'
+        'API REST oficial do NoxarFit Gym Tracker — autenticação JWT, perfil do atleta, rotinas de treino, sessões e histórico de peso corporal.'
       )
       .setVersion('1.0.0')
-      .setContact('Agon', 'https://agon.app', 'contato@agon.app')
+      .setContact('NoxarFit', 'https://noxarfit.app', 'contato@noxarfit.app')
       .addBearerAuth(
         {
           type: 'http',

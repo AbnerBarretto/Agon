@@ -302,10 +302,10 @@ function AppShell() {
         <div className="agon-brand" onClick={() => selectTab('treino')} style={{ cursor: 'pointer' }}>
           <img
             src={theme === 'dark' ? logoDark : logoLight}
-            alt="Agon"
-            style={{ width: '32px', height: '32px', borderRadius: '8px', objectFit: 'cover' }}
+            alt="NoxarFit"
+            style={{ width: '32px', height: '32px', borderRadius: '8px', objectFit: 'contain' }}
           />
-          <span className="agon-brand-title">Agon</span>
+          <span className="agon-brand-title">NoxarFit</span>
         </div>
 
         <div className="agon-topbar-actions">

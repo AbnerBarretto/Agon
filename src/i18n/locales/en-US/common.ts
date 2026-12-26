@@ -77,7 +77,7 @@ export const enCommon: typeof ptCommon = {
     sessionPlural: 'workouts',
     alreadyImportedMsg: 'All workouts in this spreadsheet were already in your history.',
     invalidCsvTitle: 'Invalid spreadsheet',
-    invalidCsvMsg: 'Could not import this file. Please use a Hevy or Agon CSV export.',
+    invalidCsvMsg: 'Could not import this file. Please use a Hevy or NoxarFit CSV export.',
     restoredTitle: 'Data restored',
     restoredMsg: 'Your routines, workout history, and logs have been imported.',
     invalidJsonTitle: 'Invalid file',

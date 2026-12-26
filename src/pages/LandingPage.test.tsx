@@ -47,17 +47,17 @@ describe('LandingPage & LegalPages', () => {
   it('renders privacy policy, terms of use, and account deletion pages required by Google Play & LGPD', () => {
     const onNavigate = vi.fn();
     const { rerender } = render(<PrivacyPolicyPage onNavigate={onNavigate} onOpenApp={vi.fn()} />);
-    expect(screen.getByText(/Política de Privacidade — Agon/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/contato@agon\.app/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Política de Privacidade — NoxarFit/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/contato@noxarfit\.app/i).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('button', { name: /Ler Termos de Uso/i }));
     expect(onNavigate).toHaveBeenCalledWith('/termos');
 
     rerender(<TermsOfUsePage onNavigate={onNavigate} onOpenApp={vi.fn()} />);
-    expect(screen.getByText(/Termos de Uso — Agon/i)).toBeInTheDocument();
+    expect(screen.getByText(/Termos de Uso — NoxarFit/i)).toBeInTheDocument();
 
     rerender(<DeleteAccountPage onNavigate={onNavigate} onOpenApp={vi.fn()} />);
-    expect(screen.getByText(/Exclusão de Conta e Dados — Agon/i)).toBeInTheDocument();
+    expect(screen.getByText(/Exclusão de Conta e Dados — NoxarFit/i)).toBeInTheDocument();
   });
 
   it('keeps header and footer full-width edge-to-edge without centered max-width caps', () => {

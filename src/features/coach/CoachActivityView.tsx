@@ -50,7 +50,7 @@ export const CoachActivityView: React.FC<CoachActivityViewProps> = ({
           </div>
           <h3>Nenhuma atividade recente</h3>
           <p>
-            Quando seus alunos concluírem treinos no Agon, o resumo de carga, volume e duração
+            Quando seus alunos concluírem treinos no NoxarFit, o resumo de carga, volume e duração
             aparecerá aqui automaticamente.
           </p>
         </div>

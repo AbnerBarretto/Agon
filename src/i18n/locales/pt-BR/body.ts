@@ -52,10 +52,10 @@ export const ptBody = {
     accountSection: 'Sua conta',
     accountHubTitle: 'Central da Conta',
     accountHubSubtitle: 'Dados pessoais, privacidade e sincronização',
-    accountHubHelper: 'Gerencie seu perfil, backups offline-first e privacidade no Agon.',
+    accountHubHelper: 'Gerencie seu perfil, backups offline-first e privacidade no NoxarFit.',
     accountHubHeaderDesc:
-      'Gerencie seu perfil, preferências de acesso e privacidade dos seus dados de treino no Agon.',
-    howYouUseSection: 'Como você usa o Agon',
+      'Gerencie seu perfil, preferências de acesso e privacidade dos seus dados de treino no NoxarFit.',
+    howYouUseSection: 'Como você usa o NoxarFit',
     accountSettingsSection: 'Configurações da conta',
     securityPageTitle: 'Segurança e privacidade',
     securityAccessSection: 'Sessão e sincronização',
@@ -93,13 +93,13 @@ export const ptBody = {
     notificationsTestBtn: 'Testar notificação',
     notificationsTestSentTitle: 'Notificação enviada!',
     notificationsTestSentMsg:
-      'Você deverá ver o aviso de exemplo em instantes. Quando ficar tempo sem treinar, o Agon avisará automaticamente.',
+      'Você deverá ver o aviso de exemplo em instantes. Quando ficar tempo sem treinar, o NoxarFit avisará automaticamente.',
     notificationsTestDeniedTitle: 'Permissão bloqueada',
     notificationsTestDeniedMsg:
-      'As notificações estão bloqueadas no sistema ou navegador. Ative a permissão para o Agon nas configurações do aparelho.',
+      'As notificações estão bloqueadas no sistema ou navegador. Ative a permissão para o NoxarFit nas configurações do aparelho.',
     notificationsTestUnsupportedTitle: 'Aviso indisponível neste navegador',
     notificationsTestUnsupportedMsg:
-      'Este navegador não suporta notificações do sistema. Você ainda verá alertas de sequência ao abrir o Agon.',
+      'Este navegador não suporta notificações do sistema. Você ainda verá alertas de sequência ao abrir o NoxarFit.',
     notificationsPermissionDeniedBanner:
       'Permissão de notificação negada no sistema. Ative nas configurações do aparelho para receber avisos em segundo plano.',
     privacySection: 'Privacidade e segurança',
@@ -109,16 +109,16 @@ export const ptBody = {
     offlineStorageDesc: 'Seus treinos funcionam sem internet na academia',
     offlineStorageModalTitle: 'Armazenamento Offline-First',
     offlineStorageModalMsg:
-      'Todos os seus treinos, séries e rotinas são gravados primeiro no IndexedDB do aparelho para não depender de sinal 4G/Wi-Fi. Quando houver conexão, o Agon sincroniza automaticamente com a nuvem.',
+      'Todos os seus treinos, séries e rotinas são gravados primeiro no IndexedDB do aparelho para não depender de sinal 4G/Wi-Fi. Quando houver conexão, o NoxarFit sincroniza automaticamente com a nuvem.',
     supportSection: 'Mais informações e suporte',
     installAppTitle: 'Instalar aplicativo',
     installAppDesc: 'Atalho na tela inicial e uso em tela cheia',
     helpTitle: 'Ajuda e importação',
     helpDesc: 'Dicas de uso e importação de planilhas do Hevy',
-    helpModalTitle: 'Ajuda do Agon',
+    helpModalTitle: 'Ajuda do NoxarFit',
     helpModalMsg:
-      'Você pode importar treinos do Hevy em CSV diretamente em "Importar dados" ou compartilhando o arquivo pelo app do Hevy. Para suporte, fale com contato@agon.app.',
-    versionLabel: 'Agon v1.0.0',
+      'Você pode importar treinos do Hevy em CSV diretamente em "Importar dados" ou compartilhando o arquivo pelo app do Hevy. Para suporte, fale com contato@NoxarFit.app.',
+    versionLabel: 'NoxarFit v1.0.0',
     dataAndAccount: 'Seus dados e histórico',
     exportBtn: 'Exportar dados',
     importBtn: 'Importar dados',
@@ -133,11 +133,11 @@ export const ptBody = {
     exportModalCloseAria: 'Fechar opções de exportação',
     exportHevyTitle: 'Planilha Hevy (.csv)',
     exportHevyDesc: 'Formato padrão compatível com Hevy, Excel e Sheets',
-    exportAgonTitle: 'Planilha Agon (.csv)',
+    exportAgonTitle: 'Planilha NoxarFit (.csv)',
     exportAgonDesc: 'Tabela completa de séries e cargas em português',
     exportJsonTitle: 'Backup completo (.json)',
     exportJsonDesc: 'Restaura perfil, rotinas, sessões e pesagens',
-    importInvalidCsvMsg: 'Use uma planilha CSV exportada do Hevy ou do Agon.',
+    importInvalidCsvMsg: 'Use uma planilha CSV exportada do Hevy ou do NoxarFit.',
     importRestoredMsg: 'Suas rotinas, histórico e registros foram importados para o banco de dados.',
     importInvalidJsonMsg: 'Não foi possível ler o arquivo selecionado.'
   }

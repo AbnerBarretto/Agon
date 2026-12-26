@@ -138,7 +138,7 @@ export function countActiveStudents(students: CoachStudent[], todayIso: string):
 /**
  * Builds a shareable unique invite link for the personal trainer.
  */
-export function buildCoachInviteLink(coachName: string, origin = 'https://agon.app'): string {
+export function buildCoachInviteLink(coachName: string, origin = 'https://noxarfit.app'): string {
   const slug = coachName
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -153,7 +153,7 @@ export function buildCoachInviteLink(coachName: string, origin = 'https://agon.a
  * Builds a WhatsApp share URL (`wa.me`) with a ready-to-send invite message.
  */
 export function buildWhatsAppInviteUrl(inviteLink: string, coachName: string): string {
-  const text = `Olá! Sou ${coachName} e agora vamos acompanhar seus treinos pelo Agon. Acesse seu convite por aqui: ${inviteLink}`;
+  const text = `Olá! Sou ${coachName} e agora vamos acompanhar seus treinos pelo NoxarFit. Acesse seu convite por aqui: ${inviteLink}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
@@ -162,7 +162,7 @@ export function buildWhatsAppInviteUrl(inviteLink: string, coachName: string): s
  */
 export function buildStudentWhatsAppUrl(phone: string | undefined, studentName: string): string {
   const digits = (phone || '').replace(/\D/g, '');
-  const text = `Olá ${studentName.split(' ')[0]}, tudo bem? Passando para acompanhar seu treino no Agon!`;
+  const text = `Olá ${studentName.split(' ')[0]}, tudo bem? Passando para acompanhar seu treino no NoxarFit!`;
   if (digits) {
     return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   }

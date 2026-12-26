@@ -80,11 +80,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onNavigate }) =
       <div style={{ marginBottom: '32px' }}>
         <img
           src={AgonStorageService.getTheme() === 'dark' ? logoDark : logoLight}
-          alt="Agon"
-          style={{ width: '56px', height: '56px', borderRadius: '14px', objectFit: 'cover', marginBottom: '18px' }}
+          alt="NoxarFit"
+          style={{ width: '56px', height: '56px', borderRadius: '14px', objectFit: 'contain', marginBottom: '18px' }}
         />
         <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.6px', color: 'var(--text-primary)' }}>
-          {isRegister ? t('public.auth.registerTab') : 'Agon'}
+          {isRegister ? t('public.auth.registerTab') : 'NoxarFit'}
         </h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', marginTop: '6px' }}>
           {t('public.auth.subtitle')}

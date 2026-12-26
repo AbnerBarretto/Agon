@@ -115,12 +115,12 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
       `⚠️ Sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'} está em risco!`,
     riskBodyWithStreak: (streak) =>
       `Você usou seus dias de descanso da semana. Treine hoje para não perder sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}!`,
-    comebackTitle: (name) => (name ? `Hora de voltar, ${name} 🔥` : 'Hora de voltar ao Agon 🔥'),
+    comebackTitle: (name) => (name ? `Hora de voltar, ${name} 🔥` : 'Hora de voltar ao NoxarFit 🔥'),
     comebackBody: (days) =>
       `Já faz ${days} dias desde seu último treino. Comece leve hoje e reconstrua sua consistência!`,
     weeklyTitle: () => 'Nova semana, novo começo 🏋️',
     weeklyBody: () =>
-      'Faz uma semana sem treinos registrados. Sua ficha está pronta e te esperando no Agon!',
+      'Faz uma semana sem treinos registrados. Sua ficha está pronta e te esperando no NoxarFit!',
     inAppUrgentTitle: (streak) =>
       `Sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'} pode acabar hoje!`,
     inAppUrgentBody: (streak) =>
@@ -129,11 +129,11 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
       `Faz ${days} ${days === 1 ? 'dia' : 'dias'} desde seu último treino`,
     inAppGentleBodyWithStreak: (streak, shields) =>
       `Você ainda tem ${shields} ${shields === 1 ? 'dia de descanso restante' : 'dias de descanso restantes'} na semana para manter sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}.`,
-    testTitle: () => '⚠️ Olha a sua sequência no Agon!',
+    testTitle: () => '⚠️ Olha a sua sequência no NoxarFit!',
     testBody: (name, streak) =>
       streak > 0
         ? `${name ? `${name}, ` : ''}sua sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'} está ativa! Quando ficar tempo sem ir, avisaremos por aqui.`
-        : `${name ? `${name}, ` : ''}seus lembretes inteligentes de treino e sequência estão ativos no Agon! 💪`
+        : `${name ? `${name}, ` : ''}seus lembretes inteligentes de treino e sequência estão ativos no NoxarFit! 💪`
   },
   'en-US': {
     gentleTitle: (name) => (name ? `Time to train, ${name}? 💪` : 'Time to train today? 💪'),
@@ -154,11 +154,11 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
     inAppGentleTitle: (days) => `${days} ${days === 1 ? 'day' : 'days'} since your last workout`,
     inAppGentleBodyWithStreak: (streak, shields) =>
       `You have ${shields} weekly rest ${shields === 1 ? 'day' : 'days'} left to keep your ${streak}-day streak safe.`,
-    testTitle: () => '⚠️ Don’t lose your Agon streak!',
+    testTitle: () => '⚠️ Don’t lose your NoxarFit streak!',
     testBody: (name, streak) =>
       streak > 0
         ? `${name ? `${name}, ` : ''}your ${streak}-day streak is live! We’ll nudge you before it’s at risk.`
-        : `${name ? `${name}, ` : ''}your smart workout & streak reminders are active in Agon! 💪`
+        : `${name ? `${name}, ` : ''}your smart workout & streak reminders are active in NoxarFit! 💪`
   },
   'es-ES': {
     gentleTitle: (name) => (name ? `¿Vamos a entrenar, ${name}? 💪` : '¿Entrenamos hoy? 💪'),
@@ -168,12 +168,12 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
       `⚠️ ¡Tu racha de ${streak} ${streak === 1 ? 'día' : 'días'} está en riesgo!`,
     riskBodyWithStreak: (streak) =>
       `Ya usaste tus días de descanso de la semana. ¡Entrena hoy para no perder tu racha de ${streak} ${streak === 1 ? 'día' : 'días'}!`,
-    comebackTitle: (name) => (name ? `Hora de volver, ${name} 🔥` : 'Hora de volver a Agon 🔥'),
+    comebackTitle: (name) => (name ? `Hora de volver, ${name} 🔥` : 'Hora de volver a NoxarFit 🔥'),
     comebackBody: (days) =>
       `Han pasado ${days} días desde tu último entrenamiento. ¡Empieza suave hoy y recupera tu constancia!`,
     weeklyTitle: () => 'Nueva semana, nuevo comienzo 🏋️',
     weeklyBody: () =>
-      'Hace una semana sin entrenamientos registrados. ¡Tu rutina te está esperando en Agon!',
+      'Hace una semana sin entrenamientos registrados. ¡Tu rutina te está esperando en NoxarFit!',
     inAppUrgentTitle: (streak) =>
       `¡Tu racha de ${streak} ${streak === 1 ? 'día' : 'días'} puede terminar hoy!`,
     inAppUrgentBody: (streak) =>
@@ -182,11 +182,11 @@ const COPY_BY_LANG: Record<SupportedLanguage, CopyPack> = {
       `Hace ${days} ${days === 1 ? 'día' : 'días'} desde tu último entrenamiento`,
     inAppGentleBodyWithStreak: (streak, shields) =>
       `Te ${shields === 1 ? 'queda 1 día' : `quedan ${shields} días`} de descanso esta semana para mantener tu racha de ${streak} ${streak === 1 ? 'día' : 'días'}.`,
-    testTitle: () => '⚠️ ¡Cuida tu racha en Agon!',
+    testTitle: () => '⚠️ ¡Cuida tu racha en NoxarFit!',
     testBody: (name, streak) =>
       streak > 0
         ? `${name ? `${name}, ` : ''}tu racha de ${streak} ${streak === 1 ? 'día' : 'días'} está activa. Te avisaremos antes de que corra peligro.`
-        : `${name ? `${name}, ` : ''}tus recordatorios inteligentes de entrenamiento y racha están activos en Agon. 💪`
+        : `${name ? `${name}, ` : ''}tus recordatorios inteligentes de entrenamiento y racha están activos en NoxarFit. 💪`
   }
 };
 

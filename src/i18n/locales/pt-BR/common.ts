@@ -75,7 +75,7 @@ export const ptCommon = {
     sessionPlural: 'sessões importadas',
     alreadyImportedMsg: 'Todas as sessões da planilha já estavam registradas no seu histórico.',
     invalidCsvTitle: 'Planilha inválida',
-    invalidCsvMsg: 'Não foi possível importar este arquivo. Use uma planilha CSV do Hevy ou do Agon.',
+    invalidCsvMsg: 'Não foi possível importar este arquivo. Use uma planilha CSV do Hevy ou do NoxarFit.',
     restoredTitle: 'Dados restaurados',
     restoredMsg: 'Suas rotinas, histórico e registros foram importados com sucesso.',
     invalidJsonTitle: 'Arquivo inválido',

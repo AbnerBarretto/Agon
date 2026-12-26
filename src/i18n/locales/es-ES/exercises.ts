@@ -51,7 +51,7 @@ export const esExercises: Record<string, string> = {
   eliptico: 'Elíptica',
   'remo-seco': 'Remo (Máquina)',
   'pular-corda': 'Saltar la Cuerda',
-  'template-abc-classico': 'Agon ABC Clásico (Hipertrofia)',
+  'template-abc-classico': 'NoxarFit ABC Clásico (Hipertrofia)',
   'day-a-peito-triceps': 'Pecho y Tríceps',
   'day-b-costas-biceps': 'Espalda y Bíceps',
   'day-c-pernas-ombros': 'Piernas y Hombros',

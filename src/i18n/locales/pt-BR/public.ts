@@ -9,7 +9,7 @@ export const ptPublic = {
     emailPlaceholder: 'seu@email.com',
     passwordLabel: 'Senha',
     passwordPlaceholder: '••••••••',
-    loginSubmit: 'Entrar no Agon',
+    loginSubmit: 'Entrar no NoxarFit',
     registerSubmit: 'Criar conta e começar',
     offlineNote: 'Seus treinos ficam salvos offline no dispositivo e sincronizam na nuvem quando conectado.',
     fillEmailPassword: 'Preencha seu e-mail e sua senha para continuar.',
@@ -31,11 +31,11 @@ export const ptPublic = {
     titleLine2: 'Registre, Evolua, Controle & Supere.',
     subtitle:
       'Seu aplicativo minimalista de academia. Registre séries, cargas e evolução muscular em segundos — funciona 100% offline na academia e sincroniza automaticamente na nuvem quando você volta a ter internet.',
-    openMyAgon: 'Abrir meu Agon',
+    openMyAgon: 'Abrir meu NoxarFit',
     openWebApp: 'Abrir Web App',
     downloadAndroid: 'Baixar no Android',
     installApp: 'Instalar App',
-    featuresAria: 'Recursos do Agon',
+    featuresAria: 'Recursos do NoxarFit',
     feat1Title: 'Memória de Cargas',
     feat1Desc: 'Suas últimas cargas e repetições já vêm preenchidas para você superar o treino anterior.',
     feat2Title: 'Mapa Muscular 2D',
@@ -44,23 +44,23 @@ export const ptPublic = {
     feat3Desc: 'Contagem regressiva automática após cada série, precisa mesmo com a tela bloqueada.',
     feat4Title: 'Offline-First + Nuvem',
     feat4Desc: 'Treine sem sinal no subsolo da academia; seus dados sincronizam automaticamente depois.',
-    footerCopy: '© {year} Agon • Aplicativo de Treino Minimalista',
+    footerCopy: '© {year} NoxarFit • Aplicativo de Treino Minimalista',
     footerWebApp: 'Web App',
     footerPrivacy: 'Política de Privacidade',
     footerTerms: 'Termos de Uso',
     footerDeleteAccount: 'Excluir Conta',
-    installDialogTitle: 'Instalar o Agon',
+    installDialogTitle: 'Instalar o NoxarFit',
     installDialogAndroid: 'Android / Chrome',
     installDialogAndroidStep: 'toque no menu ⋮ e escolha Instalar aplicativo.',
     installDialogIos: 'iPhone (Safari)',
     installDialogIosStep: 'toque em Compartilhar e depois em Adicionar à Tela de Início.',
-    installDialogOpenNow: 'Abrir Agon agora'
+    installDialogOpenNow: 'Abrir NoxarFit agora'
   },
   download: {
     title: 'Seu treino, direto ao ponto.',
-    subtitle: 'Instale o Agon direto no celular sem precisar de loja de aplicativos. Funciona offline na academia e sincroniza na nuvem.',
+    subtitle: 'Instale o NoxarFit direto no celular sem precisar de loja de aplicativos. Funciona offline na academia e sincroniza na nuvem.',
     installDirectBtn: 'Instalar aplicativo',
-    installedNote: 'Agon instalado • Entrar',
+    installedNote: 'NoxarFit instalado • Entrar',
     iosTitle: 'Como instalar no iPhone (Safari)',
     iosStep1: 'No Safari, toque no botão Compartilhar na barra inferior.',
     iosStep2: 'Role e toque em Adicionar à Tela de Início.',
@@ -68,11 +68,11 @@ export const ptPublic = {
     androidTitle: 'Como instalar no Android (Chrome)',
     androidStep1: 'No Chrome, toque no menu ⋮ (canto superior direito).',
     androidStep2: 'Toque em Instalar aplicativo ou Adicionar à tela inicial.',
-    androidStep3: 'Confirme para criar o atalho nativo do Agon.',
+    androidStep3: 'Confirme para criar o atalho nativo do NoxarFit.',
     openInBrowserBtn: 'Já instalei / Entrar'
   },
   pwaBanner: {
-    title: 'Instalar Agon no Celular',
+    title: 'Instalar NoxarFit no Celular',
     descDefault: 'Acesso rápido offline direto da sua tela inicial',
     descIos: 'No Safari, toque em Compartilhar ↑ e depois "Adicionar à Tela de Início"',
     installBtn: 'Instalar',
@@ -82,14 +82,14 @@ export const ptPublic = {
     iosStepsConfirm: 'Entendi'
   },
   legal: {
-    backHomeAria: 'Voltar para o início do Agon',
+    backHomeAria: 'Voltar para o início do NoxarFit',
     homeBtn: 'Início',
     openAppBtn: 'Abrir App',
     privacyUpdated: 'Última atualização: Dezembro de 2026',
-    privacyTitle: 'Política de Privacidade — Agon',
+    privacyTitle: 'Política de Privacidade — NoxarFit',
     privacyS1Title: '1. Dados que coletamos e bases legais (LGPD)',
     privacyS1Intro:
-      'O Agon coleta apenas os dados estritamente necessários para registrar seus treinos e sincronizá-los com segurança, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018):',
+      'O NoxarFit coleta apenas os dados estritamente necessários para registrar seus treinos e sincronizá-los com segurança, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018):',
     privacyS1Item1:
       'Dados de conta (Execução de contrato — Art. 7º, V): nome, e-mail e registro de aceite dos Termos e desta Política.',
     privacyS1Item2:
@@ -115,27 +115,27 @@ export const ptPublic = {
       'Retenção: seus dados permanecem armazenados apenas enquanto sua conta estiver ativa e são eliminados de forma imediata e irreversível após a exclusão, salvo eventual obrigação legal.',
     privacyS5Title: '5. Controlador, Encarregado (DPO) e menores de idade',
     privacyS5Controller:
-      'Controlador e Encarregado pelo Tratamento de Dados (Art. 41 LGPD): Equipe Agon — canal oficial de privacidade e suporte: contato@agon.app (prazo de resposta de até 15 dias).',
+      'Controlador e Encarregado pelo Tratamento de Dados (Art. 41 LGPD): Equipe NoxarFit — canal oficial de privacidade e suporte: contato@NoxarFit.app (prazo de resposta de até 15 dias).',
     privacyS5Minors:
-      'Menores de idade (Art. 14 LGPD): o Agon destina-se a maiores de 16 anos. Caso identifiquemos coleta indevida sem autorização de responsável legal, os dados serão excluídos imediatamente mediante aviso em contato@agon.app.',
+      'Menores de idade (Art. 14 LGPD): o NoxarFit destina-se a maiores de 16 anos. Caso identifiquemos coleta indevida sem autorização de responsável legal, os dados serão excluídos imediatamente mediante aviso em contato@NoxarFit.app.',
     readTermsBtn: 'Ler Termos de Uso',
-    termsTitle: 'Termos de Uso — Agon',
+    termsTitle: 'Termos de Uso — NoxarFit',
     termsS1Title: '1. Objeto e licença de uso',
     termsS1Body:
-      'O Agon oferece um diário minimalista de treinos (Web App e Android) com funcionamento offline-first e sincronização opcional em nuvem. Concedemos a você uma licença pessoal, revogável e não exclusiva para uso individual do aplicativo.',
+      'O NoxarFit oferece um diário minimalista de treinos (Web App e Android) com funcionamento offline-first e sincronização opcional em nuvem. Concedemos a você uma licença pessoal, revogável e não exclusiva para uso individual do aplicativo.',
     termsS2Title: '2. Aviso de saúde e responsabilidade física',
     termsS2Body:
-      'O Agon é uma ferramenta de registro e acompanhamento de treinos. Ele não fornece diagnóstico médico, prescrição clínica nem substitui orientação de médicos, nutricionistas ou profissionais de Educação Física. Pratique exercícios respeitando seus limites físicos.',
+      'O NoxarFit é uma ferramenta de registro e acompanhamento de treinos. Ele não fornece diagnóstico médico, prescrição clínica nem substitui orientação de médicos, nutricionistas ou profissionais de Educação Física. Pratique exercícios respeitando seus limites físicos.',
     termsS3Title: '3. Conta, dados e disponibilidade',
     termsS3Body:
-      'Você é responsável pela confidencialidade da sua senha e pelos dados inseridos. Embora o Agon priorize funcionamento offline e backup na nuvem, recomendamos exportar cópias periódicas em JSON/CSV nas Configurações.',
+      'Você é responsável pela confidencialidade da sua senha e pelos dados inseridos. Embora o NoxarFit priorize funcionamento offline e backup na nuvem, recomendamos exportar cópias periódicas em JSON/CSV nas Configurações.',
     termsS4Title: '4. Cancelamento, alterações e contato',
     termsS4Body:
-      'Você pode encerrar sua conta e apagar todos os seus dados a qualquer momento pelo aplicativo ou pelo canal contato@agon.app. Alterações relevantes nestes Termos serão comunicadas no aplicativo.',
+      'Você pode encerrar sua conta e apagar todos os seus dados a qualquer momento pelo aplicativo ou pelo canal contato@NoxarFit.app. Alterações relevantes nestes Termos serão comunicadas no aplicativo.',
     deleteEyebrow: 'Controle dos seus dados',
-    deleteTitle: 'Exclusão de Conta e Dados — Agon',
+    deleteTitle: 'Exclusão de Conta e Dados — NoxarFit',
     deleteS1Title: 'Como excluir sua conta imediatamente pelo aplicativo ou Web App',
-    deleteS1Step1: 'Abra o Agon (no Android ou pelo Web App) e faça login na sua conta.',
+    deleteS1Step1: 'Abra o NoxarFit (no Android ou pelo Web App) e faça login na sua conta.',
     deleteS1Step2: 'Toque no ícone de Perfil no canto superior direito para abrir sua aba de evolução.',
     deleteS1Step3: 'Toque no ícone de Configurações (engrenagem) no canto superior direito.',
     deleteS1Step4: 'Role até o final e toque em Excluir minha conta (ou acesse Central da Conta → Segurança e privacidade) e confirme.',
@@ -145,7 +145,7 @@ export const ptPublic = {
       'Todas as suas rotinas de treino, histórico de sessões, registros de peso corporal e exercícios personalizados sincronizados na nuvem.',
     deleteS2Item3: 'Os dados salvos em cache local (localStorage e IndexedDB) no dispositivo atual.',
     deleteS2Note:
-      'A exclusão na nuvem é processada de forma imediata e irreversível. Se preferir solicitar apoio ou não tiver acesso ao app, envie um e-mail para contato@agon.app usando o e-mail cadastrado.',
+      'A exclusão na nuvem é processada de forma imediata e irreversível. Se preferir solicitar apoio ou não tiver acesso ao app, envie um e-mail para contato@NoxarFit.app usando o e-mail cadastrado.',
     deleteGoAppBtn: 'Ir para o App para excluir conta',
     deleteReadPrivacyBtn: 'Ler Política de Privacidade'
   }
