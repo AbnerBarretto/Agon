@@ -11,7 +11,7 @@ export const ptWorkout = {
     time: 'Tempo',
     volume: 'Volume'
   },
-  suggestedLabel: 'Próximo treino sugerido',
+  suggestedLabel: 'Treino ativo',
   dayExercises: 'Dia {num} • {count} exercícios',
   tapToStart: 'Toque para iniciar →',
   emptyRoutineTitle: 'Você ainda não tem dias configurados na sua rotina ativa.',

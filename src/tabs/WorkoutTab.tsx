@@ -243,9 +243,10 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           <span className="section-label">{t('workout.suggestedLabel')}</span>
           <div
             onClick={() => setPendingDayToStart(suggestedDay)}
-            className="routine-card routine-card--active"
+            className="routine-card"
             style={{
               padding: '22px',
+              border: 'none',
               cursor: 'pointer'
             }}
           >
