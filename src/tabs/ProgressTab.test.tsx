@@ -170,7 +170,7 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
     // Switch chart periods
     fireEvent.click(screen.getByRole('button', { name: 'Semanas' }));
     fireEvent.click(screen.getByRole('button', { name: 'Meses' }));
-    fireEvent.click(screen.getByRole('button', { name: '7 dias' }));
+    fireEvent.click(screen.getAllByRole('button', { name: '7 dias' })[0]);
 
     // Expand session in history
     fireEvent.click(screen.getByText('Push Heavy'));
@@ -219,6 +219,10 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
     );
 
     expect(screen.getByTestId('progress-mascot-on-fire')).toBeInTheDocument();
+    // Corpo section is rendered directly below the Evolução cards
+    expect(screen.getByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
+    expect(screen.getByText(/Volume movimentado/i)).toBeInTheDocument();
+
     vi.useRealTimers();
   });
 });

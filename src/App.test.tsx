@@ -39,7 +39,7 @@ describe('App full History API (pushState + popstate) navigation', () => {
     agonHistory.resetForTests();
   });
 
-  it('navigates Landing -> App tabs -> Back/Forward across routes and tabs (without Evolução in footer)', async () => {
+  it('navigates Landing -> App tabs -> Back/Forward across routes and tabs (without Evolução or Corpo in footer)', async () => {
     render(<App />);
 
     // Starts on LandingPage at '/'
@@ -65,33 +65,35 @@ describe('App full History API (pushState + popstate) navigation', () => {
     expect(window.location.pathname).toBe('/app');
     expect(screen.getByText('Olá, Abner')).toBeInTheDocument();
 
-    // Footer must have Hoje, Rotinas, Corpo — and NOT Evolução, and be centered (auto columns, not 4 fixed)
+    // Footer must have Hoje and Rotinas only (Corpo lives inside Evolução, accessed via Profile icon)
     const bottomNav = screen.getByRole('navigation', { name: /Navegação principal/i });
     expect(bottomNav).not.toHaveTextContent('Evolução');
+    expect(bottomNav).not.toHaveTextContent('Corpo');
     const bottomNavInner = bottomNav.querySelector('.agon-bottom-nav-inner');
     expect(bottomNavInner).not.toBeNull();
     const navStyle = window.getComputedStyle(bottomNavInner!);
     expect(navStyle.gridAutoFlow).toBe('column');
     expect(navStyle.gridTemplateColumns).not.toContain('repeat(4');
 
-    // Navigate across footer tabs: Rotinas -> Corpo
+    // Navigate across footer tab Rotinas -> Profile (Evolução + Corpo below)
     fireEvent.click(screen.getByRole('button', { name: /Rotinas/i }));
     expect(window.location.pathname).toBe('/app/rotinas');
     expect(await screen.findByRole('heading', { name: 'Rotinas' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Corpo/i }));
-    expect(window.location.pathname).toBe('/app/corpo');
-    expect(await screen.findByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Meu perfil/i }));
+    expect(window.location.pathname).toBe('/app/evolucao');
+    expect(await screen.findByRole('heading', { name: 'Evolução' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
 
-    // Browser Back unwinds Corpo -> Rotinas -> Hoje -> Landing
+    // Browser Back unwinds Evolução -> Rotinas -> Hoje -> Landing
     await triggerBack();
     expect(window.location.pathname).toBe('/app/rotinas');
     expect(screen.getByRole('heading', { name: 'Rotinas' })).toBeInTheDocument();
 
-    // Browser Forward moves back to Corpo
+    // Browser Forward moves back to Evolução
     await triggerForward();
-    expect(window.location.pathname).toBe('/app/corpo');
-    expect(screen.getByRole('heading', { name: 'Corpo' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/app/evolucao');
+    expect(screen.getByRole('heading', { name: 'Evolução' })).toBeInTheDocument();
 
     // Back twice to Hoje (/app), then once more to Landing (/)
     await triggerBack();
@@ -170,6 +172,5 @@ describe('App full History API (pushState + popstate) navigation', () => {
     expect(screen.getByText('Hey, Abner')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Routines' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Body' })).toBeInTheDocument();
   });
 });

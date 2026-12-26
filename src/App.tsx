@@ -24,7 +24,6 @@ import { WorkoutTab } from './tabs/WorkoutTab';
 import {
   Dumbbell,
   Layers,
-  Activity,
   Sun,
   Moon,
   User,
@@ -49,9 +48,6 @@ const DeleteAccountPage = lazy(() =>
 );
 const RoutinesTab = lazy(() =>
   import('./tabs/RoutinesTab').then((m) => ({ default: m.RoutinesTab }))
-);
-const MuscleMapTab = lazy(() =>
-  import('./tabs/MuscleMapTab').then((m) => ({ default: m.MuscleMapTab }))
 );
 const ProgressTab = lazy(() =>
   import('./tabs/ProgressTab').then((m) => ({ default: m.ProgressTab }))
@@ -359,11 +355,7 @@ function AppShell() {
             />
           )}
 
-          {activeTab === 'mapa' && (
-            <MuscleMapTab onDataChanged={triggerRefresh} />
-          )}
-
-          {activeTab === 'progresso' && (
+          {(activeTab === 'progresso' || activeTab === 'mapa') && (
             <ProgressTab
               currentUser={currentUser}
               onLogout={handleLogout}
@@ -404,14 +396,6 @@ function AppShell() {
           >
             <Layers size={21} />
             <span>{t('common.nav.routines')}</span>
-          </button>
-
-          <button
-            onClick={() => selectTab('mapa')}
-            className={`bottom-nav-item ${activeTab === 'mapa' ? 'active' : ''}`}
-          >
-            <Activity size={21} />
-            <span>{t('common.nav.body')}</span>
           </button>
         </div>
       </nav>
