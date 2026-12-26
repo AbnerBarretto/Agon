@@ -67,6 +67,14 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
   const daysSince = getDaysSinceDate(student.lastWorkoutDate, todayIso);
   const status = getStudentStatus(student, todayIso);
   const whatsappUrl = buildStudentWhatsAppUrl(student.phone, student.name);
+  const totalRoutineExercises = student.activeRoutine
+    ? student.activeRoutine.days.reduce((sum, d) => sum + d.exercises.length, 0)
+    : 0;
+  const totalRecentVolumeKg = student.recentSessions.reduce(
+    (sum, s) => sum + s.totalVolumeKg,
+    0
+  );
+  const latestSession = student.recentSessions[0] || null;
 
   const getExerciseName = (exerciseId: string, customName?: string): string => {
     if (customName?.trim()) return formatExerciseDisplayName(customName.trim());
@@ -188,102 +196,185 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
         </button>
       </div>
 
-      {/* Conteúdo: Ficha Ativa */}
+      {/* Conteúdo: Ficha Ativa em layout desktop amplo (2 colunas: Fichas + Painel lateral de Resumo) */}
       {activeSubTab === 'routine' && (
-        <section className="coach-section-stack">
-          {!student.activeRoutine ? (
-            <div className="coach-empty-state">
-              <div className="coach-empty-icon" aria-hidden="true">
-                <Dumbbell size={24} />
-              </div>
-              <h3>Nenhuma ficha ativa</h3>
-              <p>
-                Crie uma ficha personalizada com séries, repetições, descanso e notas técnicas para{' '}
-                {student.name}.
-              </p>
-              <button type="button" className="coach-btn-cobalt" onClick={onEditRoutine}>
-                <Plus size={17} />
-                <span>Criar ficha</span>
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* 3. Título da ficha sem badges coloridas: apenas ponto verde + cadeado discreto */}
-              <div className="coach-routine-summary-header">
-                <div>
-                  <div className="coach-routine-title-line">
-                    <h2 className="coach-section-title coach-section-title--tight">
-                      {student.activeRoutine.name}
-                    </h2>
-                    <span className="coach-inline-active-status">
-                      <span className="coach-inline-dot" aria-hidden="true" />
-                      <span>Ativa</span>
-                    </span>
-                    <span
-                      className="coach-inline-lock"
-                      title="Estrutura protegida (somente leitura para o aluno)"
-                      aria-label="Estrutura protegida"
-                    >
-                      <Lock size={13} />
-                    </span>
-                  </div>
-                  {student.activeRoutine.description && (
-                    <p className="coach-muted-copy" style={{ marginTop: '4px' }}>
-                      {student.activeRoutine.description}
-                    </p>
-                  )}
+        <div className="coach-profile-split">
+          <section className="coach-section-stack" style={{ minWidth: 0 }}>
+            {!student.activeRoutine ? (
+              <div className="coach-empty-state">
+                <div className="coach-empty-icon" aria-hidden="true">
+                  <Dumbbell size={24} />
                 </div>
-
+                <h3>Nenhuma ficha ativa</h3>
+                <p>
+                  Crie uma ficha personalizada com séries, repetições, descanso e notas técnicas para{' '}
+                  {student.name}.
+                </p>
                 <button type="button" className="coach-btn-cobalt" onClick={onEditRoutine}>
-                  <Edit3 size={15} />
-                  <span>Editar ficha</span>
+                  <Plus size={17} />
+                  <span>Criar ficha</span>
                 </button>
               </div>
-
-              {/* 6. Cards dos treinos com índice tipográfico mono e divisórias sutis */}
-              <div className="coach-days-grid">
-                {student.activeRoutine.days.map((day, idx) => (
-                  <article key={day.id} className="coach-card coach-day-card-clean">
-                    <div className="coach-day-card-header">
-                      <span className="coach-day-mono-index tabular-nums">
-                        {String(idx + 1).padStart(2, '0')}
+            ) : (
+              <>
+                {/* 3. Título da ficha sem badges coloridas: apenas ponto verde + cadeado discreto */}
+                <div className="coach-routine-summary-header">
+                  <div>
+                    <div className="coach-routine-title-line">
+                      <h2 className="coach-section-title coach-section-title--tight">
+                        {student.activeRoutine.name}
+                      </h2>
+                      <span className="coach-inline-active-status">
+                        <span className="coach-inline-dot" aria-hidden="true" />
+                        <span>Ativa</span>
                       </span>
-                      <div style={{ minWidth: 0 }}>
-                        <h3 className="coach-day-title">{day.name}</h3>
-                        <span className="coach-muted-copy tabular-nums">
-                          {day.exercises.length}{' '}
-                          {day.exercises.length === 1 ? 'exercício' : 'exercícios'}
-                        </span>
-                      </div>
+                      <span
+                        className="coach-inline-lock"
+                        title="Estrutura protegida (somente leitura para o aluno)"
+                        aria-label="Estrutura protegida"
+                      >
+                        <Lock size={13} />
+                      </span>
                     </div>
+                    {student.activeRoutine.description && (
+                      <p className="coach-muted-copy" style={{ marginTop: '4px' }}>
+                        {student.activeRoutine.description}
+                      </p>
+                    )}
+                  </div>
 
-                    <div className="coach-exercise-preview-list coach-exercise-preview-list--dense">
-                      {day.exercises.map((ex, exIdx) => (
-                        <div
-                          key={`${ex.exerciseId}-${exIdx}`}
-                          className="coach-exercise-preview-row coach-exercise-preview-row--hairline"
-                        >
-                          <div className="coach-exercise-preview-main">
-                            <span className="coach-exercise-name">
-                              {getExerciseName(ex.exerciseId, ex.customName)}
-                            </span>
-                            <span className="coach-exercise-prescription tabular-nums">
-                              {ex.targetSets} × {ex.repRange || ex.targetReps} •{' '}
-                              {ex.restSeconds ?? 60}s
-                            </span>
-                          </div>
-                          {ex.coachNote && (
-                            <p className="coach-note-subtle">{ex.coachNote}</p>
-                          )}
+                  <button type="button" className="coach-btn-cobalt" onClick={onEditRoutine}>
+                    <Edit3 size={15} />
+                    <span>Editar ficha</span>
+                  </button>
+                </div>
+
+                {/* 6. Cards dos treinos com índice tipográfico mono e divisórias sutis */}
+                <div className="coach-days-grid">
+                  {student.activeRoutine.days.map((day, idx) => (
+                    <article key={day.id} className="coach-card coach-day-card-clean">
+                      <div className="coach-day-card-header">
+                        <span className="coach-day-mono-index tabular-nums">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <h3 className="coach-day-title">{day.name}</h3>
+                          <span className="coach-muted-copy tabular-nums">
+                            {day.exercises.length}{' '}
+                            {day.exercises.length === 1 ? 'exercício' : 'exercícios'}
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  </article>
-                ))}
+                      </div>
+
+                      <div className="coach-exercise-preview-list coach-exercise-preview-list--dense">
+                        {day.exercises.map((ex, exIdx) => (
+                          <div
+                            key={`${ex.exerciseId}-${exIdx}`}
+                            className="coach-exercise-preview-row coach-exercise-preview-row--hairline"
+                          >
+                            <div className="coach-exercise-preview-main">
+                              <span className="coach-exercise-name">
+                                {getExerciseName(ex.exerciseId, ex.customName)}
+                              </span>
+                              <span className="coach-exercise-prescription tabular-nums">
+                                {ex.targetSets} × {ex.repRange || ex.targetReps} •{' '}
+                                {ex.restSeconds ?? 60}s
+                              </span>
+                            </div>
+                            {ex.coachNote && (
+                              <p className="coach-note-subtle">{ex.coachNote}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+
+          {/* Coluna lateral direita: resumo denso do aluno */}
+          <aside className="coach-profile-rail" aria-label="Resumo do aluno">
+            <div className="coach-card coach-rail-card">
+              <span className="coach-rail-title">Resumo do aluno</span>
+              <div className="coach-rail-stats-grid tabular-nums">
+                <div className="coach-rail-stat">
+                  <span className="coach-rail-stat-label">Dias na ficha</span>
+                  <strong className="coach-rail-stat-value">
+                    {student.activeRoutine ? student.activeRoutine.days.length : 0}
+                  </strong>
+                </div>
+                <div className="coach-rail-stat">
+                  <span className="coach-rail-stat-label">Exercícios</span>
+                  <strong className="coach-rail-stat-value">{totalRoutineExercises}</strong>
+                </div>
+                <div className="coach-rail-stat">
+                  <span className="coach-rail-stat-label">Treinos recentes</span>
+                  <strong className="coach-rail-stat-value">{student.recentSessions.length}</strong>
+                </div>
+                <div className="coach-rail-stat">
+                  <span className="coach-rail-stat-label">Volume recente</span>
+                  <strong className="coach-rail-stat-value">
+                    {formatVolumeDisplay(totalRecentVolumeKg, (n) => n.toLocaleString('pt-BR'))}
+                  </strong>
+                </div>
               </div>
-            </>
-          )}
-        </section>
+            </div>
+
+            <div className="coach-card coach-rail-card">
+              <div className="coach-rail-header-row">
+                <span className="coach-rail-title">Último treino</span>
+                {latestSession && (
+                  <button
+                    type="button"
+                    className="coach-rail-link-btn"
+                    onClick={() => setActiveSubTab('history')}
+                  >
+                    Ver histórico
+                  </button>
+                )}
+              </div>
+
+              {latestSession ? (
+                <div className="coach-rail-session">
+                  <strong className="coach-exercise-name">{latestSession.dayName}</strong>
+                  <span className="coach-muted-copy tabular-nums">
+                    {formatDatePtBr(latestSession.date)} •{' '}
+                    {formatDurationMinutes(latestSession.durationSeconds)} •{' '}
+                    {formatVolumeDisplay(latestSession.totalVolumeKg, (n) =>
+                      n.toLocaleString('pt-BR')
+                    )}
+                  </span>
+                </div>
+              ) : (
+                <p className="coach-muted-copy">Nenhum treino concluído até o momento.</p>
+              )}
+            </div>
+
+            <div className="coach-card coach-rail-card">
+              <span className="coach-rail-title">Informações</span>
+              <dl className="coach-rail-info-list">
+                <div>
+                  <dt>Entrada</dt>
+                  <dd className="tabular-nums">{formatDatePtBr(student.joinedAt)}</dd>
+                </div>
+                {student.email && (
+                  <div>
+                    <dt>E-mail</dt>
+                    <dd>{student.email}</dd>
+                  </div>
+                )}
+                {student.phone && (
+                  <div>
+                    <dt>WhatsApp</dt>
+                    <dd className="tabular-nums">+{student.phone}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          </aside>
+        </div>
       )}
 
       {/* Conteúdo: Histórico */}
