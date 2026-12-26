@@ -95,8 +95,9 @@ describe('RoutinesTab & RoutineEditorPage History API integration', () => {
     const nameInput = screen.getByPlaceholderText(/Push Pull Legs/i);
     fireEvent.change(nameInput, { target: { value: 'Meu Split PPL' } });
 
-    // Add a second day
+    // Add a second day (now asks for confirmation)
     fireEvent.click(screen.getByRole('button', { name: /Novo dia/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Continuar$/i }));
 
     // Add an exercise from catalog
     fireEvent.click(screen.getByRole('button', { name: /^Adicionar exercício$/i }));
