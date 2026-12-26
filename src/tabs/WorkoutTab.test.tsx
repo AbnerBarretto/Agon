@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { WorkoutTab } from './WorkoutTab';
 import { AgonStorageService } from '../services/storage';
@@ -8,6 +8,10 @@ describe('WorkoutTab', () => {
   beforeEach(() => {
     vi.spyOn(AgonCloudSync, 'isConfigured').mockReturnValue(false);
     AgonStorageService.initializeDefaults();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('shows confirmation modal before starting a workout and starts on Continuar', () => {
@@ -41,21 +45,22 @@ describe('WorkoutTab', () => {
     expect(screen.getByRole('button', { name: /Finalizar treino/i })).toBeInTheDocument();
   });
 
-  it('displays the in-app streak alert banner when inactive and supports CTA + dismiss', () => {
+  it('displays the in-app streak alert banner when streak is active and supports CTA + dismiss', () => {
+    // Wednesday Dec 23, 2026: Mon(21) & Tue(22) missed = 2 misses (0 shields left, streak still active today)
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T12:00:00'));
+
     const user = AgonStorageService.registerUser('Abner', 'abner@agon.app', '123456');
-    const threeDaysAgo = new Date();
-    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
-    const oldDateKey = `${threeDaysAgo.getFullYear()}-${String(threeDaysAgo.getMonth() + 1).padStart(2, '0')}-${String(threeDaysAgo.getDate()).padStart(2, '0')}`;
-    const inactiveUser = {
+    const activeStreakUser = {
       ...user,
       currentStreakDays: 5,
-      lastWorkoutDate: oldDateKey
+      lastWorkoutDate: '2026-12-20'
     };
-    AgonStorageService.setCurrentUser(inactiveUser);
+    AgonStorageService.setCurrentUser(activeStreakUser);
 
     render(
       <WorkoutTab
-        currentUser={inactiveUser}
+        currentUser={activeStreakUser}
         onWorkoutCompleted={vi.fn()}
         onNavigateToRoutines={vi.fn()}
       />
@@ -65,12 +70,36 @@ describe('WorkoutTab', () => {
     expect(statusBanner).toBeInTheDocument();
 
     // CTA opens start confirmation modal
-    fireEvent.click(screen.getByRole('button', { name: 'Treinar agora' }));
+    fireEvent.click(screen.getByRole('button', { name: /Treinar agora/i }));
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     // Dismiss button hides banner
     fireEvent.click(screen.getByRole('button', { name: 'Dispensar aviso' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('hides the in-app streak alert banner when the streak has already ended', () => {
+    // Thursday Dec 24, 2026: Mon(21), Tue(22), Wed(23) all missed = 3 misses -> streak ended
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-24T12:00:00'));
+
+    const user = AgonStorageService.registerUser('Abner', 'abner@agon.app', '123456');
+    const endedStreakUser = {
+      ...user,
+      currentStreakDays: 5,
+      lastWorkoutDate: '2026-12-20'
+    };
+    AgonStorageService.setCurrentUser(endedStreakUser);
+
+    render(
+      <WorkoutTab
+        currentUser={endedStreakUser}
+        onWorkoutCompleted={vi.fn()}
+        onNavigateToRoutines={vi.fn()}
+      />
+    );
+
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
