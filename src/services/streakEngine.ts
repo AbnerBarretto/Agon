@@ -3,6 +3,7 @@ import type { SupportedLanguage } from '../i18n/types';
 import { formatDateKey, getISOWeekNumber, getStartOfWeek } from './dateUtils';
 
 const MAX_WEEKLY_MISSES = 2;
+const MAX_STREAK_GAP_DAYS = 5;
 
 export interface StreakStatus {
   currentStreakDays: number;
@@ -90,7 +91,7 @@ export function computeStreakFromSessions(
       const diffDays = Math.round((dt.getTime() - prevDateMs) / 86400000);
       const prevEntry = weekCounts.get(prevWeekKey);
       const prevMisses = prevEntry ? Math.max(0, 7 - prevEntry.count) : 7;
-      if (prevMisses > MAX_WEEKLY_MISSES || diffDays > 10) {
+      if (prevMisses > MAX_WEEKLY_MISSES || diffDays > MAX_STREAK_GAP_DAYS) {
         currentStreak = 0;
       }
     }

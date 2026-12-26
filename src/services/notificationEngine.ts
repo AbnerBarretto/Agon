@@ -5,7 +5,7 @@ import { computeStreakStatus, type StreakStatus } from './streakEngine';
 import { formatDateKey } from './dateUtils';
 
 const MAX_WEEKLY_MISSES = 2;
-const MAX_STREAK_GAP_DAYS = 10;
+const MAX_STREAK_GAP_DAYS = 5;
 
 export const STREAK_REMINDER_NOTIFICATION_IDS = [4201, 4202, 4203, 4204] as const;
 
@@ -76,7 +76,7 @@ function buildScheduleDate(baseDate: Date, offsetDays: number, hour: number, min
 
 /**
  * Returns true only while the user has an active streak that has not already ended
- * (streak > 0, weekly misses within tolerance <= 2, and gap <= 10 days).
+ * (streak > 0, weekly misses within tolerance <= 2, and gap <= 5 days across week boundary).
  */
 export function isStreakActive(
   streakStatus: Pick<StreakStatus, 'currentStreakDays' | 'missesThisWeek'>,

@@ -173,27 +173,26 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
           ))}
         </div>
 
-        {/* Alerta In-App de Sequência em Risco / Inatividade (visível apenas com streak ativa) */}
+        {/* Alerta In-App de Sequência (visível apenas enquanto a streak estiver ativa) */}
         {streakAlert && (() => {
           const isUrgent = streakAlert.severity === 'urgent';
-          const accentColor = isUrgent ? '#EF4444' : '#F59E0B';
+          const statusDotColor = isUrgent ? '#EF4444' : '#F59E0B';
 
           return (
             <div
               role="status"
               style={{
-                padding: '16px 16px 16px 18px',
+                padding: '16px',
                 marginBottom: '20px',
-                borderRadius: '16px',
+                borderRadius: '18px',
                 backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--divider)',
-                borderLeft: `3px solid ${accentColor}`,
+                border: '1px solid var(--border-subtle)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '12px'
               }}
             >
-              {/* Cabeçalho do alerta: badge de streak + botão dispensar */}
+              {/* Linha superior: pill minimalista de streak + escudos + dispensar */}
               <div
                 style={{
                   display: 'flex',
@@ -202,25 +201,65 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                   gap: '10px'
                 }}
               >
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    color: accentColor,
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    letterSpacing: '0.03em',
-                    textTransform: 'uppercase'
-                  }}
-                >
-                  {isUrgent ? <Flame size={15} strokeWidth={2.4} /> : <BellRing size={14} strokeWidth={2.4} />}
-                  <span className="tabular-nums">
-                    {streakAlert.currentStreakDays}{' '}
-                    {streakAlert.currentStreakDays === 1
-                      ? t('workout.daySingular')
-                      : t('workout.dayPlural')}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      backgroundColor: 'var(--bg-primary)',
+                      border: '1px solid var(--divider)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.01em'
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: '7px',
+                        height: '7px',
+                        borderRadius: '50%',
+                        backgroundColor: statusDotColor,
+                        flexShrink: 0
+                      }}
+                    />
+                    {isUrgent ? (
+                      <Flame size={13} strokeWidth={2.3} style={{ color: statusDotColor }} />
+                    ) : (
+                      <BellRing size={12} strokeWidth={2.3} style={{ color: statusDotColor }} />
+                    )}
+                    <span className="tabular-nums">
+                      {streakAlert.currentStreakDays}{' '}
+                      {streakAlert.currentStreakDays === 1
+                        ? t('workout.daySingular')
+                        : t('workout.dayPlural')}
+                    </span>
                   </span>
+
+                  {/* Escudos semanais restantes (2 segmentos sutis) */}
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+                    aria-hidden="true"
+                  >
+                    {[0, 1].map((idx) => (
+                      <span
+                        key={idx}
+                        style={{
+                          width: '14px',
+                          height: '4px',
+                          borderRadius: '999px',
+                          backgroundColor:
+                            idx < streakAlert.shieldsRemaining
+                              ? 'var(--text-primary)'
+                              : 'var(--divider)'
+                        }}
+                      />
+                    ))}
+                  </div>
                 </div>
 
                 <button
@@ -228,9 +267,9 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                   onClick={() => setIsStreakAlertDismissed(true)}
                   aria-label={t('workout.streakAlertDismiss')}
                   style={{
-                    width: '36px',
-                    height: '36px',
-                    margin: '-8px -8px -8px 0',
+                    width: '34px',
+                    height: '34px',
+                    margin: '-6px -6px -6px 0',
                     border: 'none',
                     borderRadius: '10px',
                     background: 'transparent',
@@ -246,13 +285,13 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                 </button>
               </div>
 
-              {/* Título e descrição legíveis */}
+              {/* Conteúdo limpo e direto */}
               <div>
                 <strong
                   style={{
                     display: 'block',
                     fontFamily: 'var(--font-display)',
-                    fontSize: '0.98rem',
+                    fontSize: '0.96rem',
                     fontWeight: 700,
                     lineHeight: 1.25,
                     letterSpacing: '-0.015em',
@@ -264,7 +303,7 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                 </strong>
                 <p
                   style={{
-                    fontSize: '0.84rem',
+                    fontSize: '0.83rem',
                     lineHeight: 1.45,
                     color: 'var(--text-secondary)',
                     margin: 0
@@ -274,64 +313,31 @@ export const WorkoutTab: React.FC<WorkoutTabProps> = ({
                 </p>
               </div>
 
-              {/* Rodapé: indicador de escudos semanais + CTA tátil */}
+              {/* Ação monocromática no padrão Agon */}
               {suggestedDay && (
-                <div
+                <button
+                  type="button"
+                  onClick={() => setPendingDayToStart(suggestedDay)}
                   style={{
-                    display: 'flex',
+                    width: '100%',
+                    minHeight: '42px',
+                    padding: '0 16px',
+                    borderRadius: '12px',
+                    border: 'none',
+                    backgroundColor: 'var(--accent-primary)',
+                    color: 'var(--accent-contrast)',
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    paddingTop: '10px',
-                    borderTop: '1px solid var(--divider)'
+                    justifyContent: 'center',
+                    gap: '7px'
                   }}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px'
-                    }}
-                    aria-hidden="true"
-                  >
-                    {[0, 1].map((idx) => {
-                      const activeShield = idx < streakAlert.shieldsRemaining;
-                      return (
-                        <span
-                          key={idx}
-                          style={{
-                            width: '18px',
-                            height: '5px',
-                            borderRadius: '999px',
-                            backgroundColor: activeShield ? accentColor : 'var(--divider)'
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setPendingDayToStart(suggestedDay)}
-                    style={{
-                      minHeight: '42px',
-                      padding: '0 16px',
-                      borderRadius: '12px',
-                      border: 'none',
-                      backgroundColor: isUrgent ? '#EF4444' : 'var(--accent-primary)',
-                      color: isUrgent ? '#FFFFFF' : 'var(--accent-contrast)',
-                      fontSize: '0.84rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '7px'
-                    }}
-                  >
-                    <Play size={13} fill="currentColor" />
-                    <span>{t('workout.streakAlertAction')}</span>
-                  </button>
-                </div>
+                  <Play size={13} fill="currentColor" />
+                  <span>{t('workout.streakAlertAction')}</span>
+                </button>
               )}
             </div>
           );
