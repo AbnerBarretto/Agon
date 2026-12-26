@@ -231,3 +231,20 @@ export function computePlanUsagePercent(activeCount: number, limit: number): num
   if (limit <= 0) return 0;
   return Math.max(0, Math.min(100, Math.round((activeCount / limit) * 100)));
 }
+
+/**
+ * Formats slug-like exercise identifiers (e.g. "puxada-frontal") into Title Case ("Puxada Frontal").
+ * Preserves already-formatted catalog names untouched.
+ */
+export function formatExerciseDisplayName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return '';
+  if (!/[-_]/.test(trimmed) || /[A-ZÀ-Ý]/.test(trimmed)) {
+    return trimmed;
+  }
+  return trimmed
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}

@@ -42,12 +42,40 @@ export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
     label: string;
     value: number;
     tone: 'cobalt' | 'emerald' | 'amber' | 'neutral';
-  }[] = [
-    { id: 'all', label: 'Alunos ativos', value: counts.active, tone: 'cobalt' },
-    { id: 'trained_today', label: 'Treinaram hoje', value: counts.trainedToday, tone: 'emerald' },
-    { id: 'inactive_3d', label: 'Inativos (+3 dias)', value: counts.inactive3d, tone: 'amber' },
-    { id: 'no_routine', label: 'Sem ficha', value: counts.noRoutine, tone: 'neutral' }
-  ];
+    sampleStudents: CoachStudent[];
+  }[] = useMemo(
+    () => [
+      {
+        id: 'all',
+        label: 'Alunos ativos',
+        value: counts.active,
+        tone: 'cobalt',
+        sampleStudents: students.filter((s) => s.activeRoutine !== null)
+      },
+      {
+        id: 'trained_today',
+        label: 'Treinaram hoje',
+        value: counts.trainedToday,
+        tone: 'emerald',
+        sampleStudents: filterCoachStudents(students, '', 'trained_today', todayIso)
+      },
+      {
+        id: 'inactive_3d',
+        label: 'Inativos (+3 dias)',
+        value: counts.inactive3d,
+        tone: 'amber',
+        sampleStudents: filterCoachStudents(students, '', 'inactive_3d', todayIso)
+      },
+      {
+        id: 'no_routine',
+        label: 'Sem ficha',
+        value: counts.noRoutine,
+        tone: 'neutral',
+        sampleStudents: filterCoachStudents(students, '', 'no_routine', todayIso)
+      }
+    ],
+    [counts, students, todayIso]
+  );
 
   const handleToggleFilter = (filterId: CoachStudentFilter) => {
     setActiveFilter((prev) => (prev === filterId && filterId !== 'all' ? 'all' : filterId));
@@ -55,7 +83,7 @@ export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
 
   return (
     <div className="coach-page">
-      {/* Header estilo Hevy Coach */}
+      {/* Header estilo Hevy Coach: título à esquerda + busca inline & botão Convidar à direita */}
       <header className="coach-page-header">
         <div>
           <h1 className="coach-page-title">Meus Alunos</h1>
@@ -65,20 +93,37 @@ export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          className="coach-btn-cobalt"
-          onClick={onOpenInviteModal}
-        >
-          <Plus size={18} strokeWidth={2.5} />
-          <span>Convidar aluno</span>
-        </button>
+        <div className="coach-header-actions">
+          <div className="coach-search-wrap coach-header-search">
+            <Search size={16} className="coach-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar aluno..."
+              className="coach-input coach-search-input"
+              aria-label="Buscar aluno"
+            />
+          </div>
+
+          <button
+            type="button"
+            className="coach-btn-cobalt"
+            onClick={onOpenInviteModal}
+          >
+            <Plus size={18} strokeWidth={2.5} />
+            <span>Convidar aluno</span>
+          </button>
+        </div>
       </header>
 
-      {/* Mini-Dashboard: 4 cards horizontais clicáveis que filtram a lista */}
+      {/* Mini-Dashboard estilo Hevy Coach: 4 cards horizontais clicáveis com avatares empilhados */}
       <section className="coach-kpi-grid" role="tablist" aria-label="Resumo e filtros rápidos de alunos">
         {kpiCards.map((card) => {
           const isSelected = activeFilter === card.id;
+          const visibleAvatars = card.sampleStudents.slice(0, 3);
+          const extraCount = Math.max(0, card.sampleStudents.length - visibleAvatars.length);
+
           return (
             <button
               key={card.id}
@@ -88,26 +133,30 @@ export const CoachStudentsView: React.FC<CoachStudentsViewProps> = ({
               onClick={() => handleToggleFilter(card.id)}
               className={`coach-kpi-card coach-kpi-card--${card.tone} ${isSelected ? 'selected' : ''}`}
             >
-              <span className="coach-kpi-label">{card.label}</span>
-              <strong className="coach-kpi-value tabular-nums">{card.value}</strong>
+              <div className="coach-kpi-card-top">
+                <span className="coach-kpi-label">{card.label}</span>
+                <ChevronRight size={15} className="coach-kpi-chevron" aria-hidden="true" />
+              </div>
+
+              <div className="coach-kpi-card-bottom">
+                <strong className="coach-kpi-value tabular-nums">{card.value}</strong>
+
+                {visibleAvatars.length > 0 && (
+                  <div className="coach-avatar-stack" aria-hidden="true">
+                    {visibleAvatars.map((st) => (
+                      <span key={st.id} className="coach-avatar-stack-item">
+                        {getStudentInitials(st.name)}
+                      </span>
+                    ))}
+                    {extraCount > 0 && (
+                      <span className="coach-avatar-stack-extra tabular-nums">+{extraCount}</span>
+                    )}
+                  </div>
+                )}
+              </div>
             </button>
           );
         })}
-      </section>
-
-      {/* Barra de busca limpa */}
-      <section className="coach-toolbar" aria-label="Busca de alunos">
-        <div className="coach-search-wrap" style={{ maxWidth: '100%' }}>
-          <Search size={16} className="coach-search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar aluno por nome ou ficha..."
-            className="coach-input coach-search-input"
-            aria-label="Buscar aluno"
-          />
-        </div>
       </section>
 
       {/* Lista / Cards de Alunos */}

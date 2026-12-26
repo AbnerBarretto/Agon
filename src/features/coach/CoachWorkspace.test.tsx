@@ -82,7 +82,7 @@ describe('CoachWorkspace MVP', () => {
     // Screen 2: Open Lucas Ferreira profile & switch to History
     fireEvent.click(screen.getByText('Lucas Ferreira'));
     expect(screen.getByText('Hipertrofia PPL 3x')).toBeInTheDocument();
-    expect(screen.getByText('Estrutura protegida')).toBeInTheDocument();
+    expect(screen.getByLabelText('Estrutura protegida')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Histórico/i }));
     const firstSessionBtn = screen.getByRole('button', { name: /Treino A - Push/i });
@@ -106,6 +106,15 @@ describe('CoachWorkspace MVP', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Salvar e publicar ficha/i }));
     expect(screen.getByText('Executar com 2s de pausa embaixo')).toBeInTheDocument();
+
+    // Sidebar quick-search client jump (Hevy Coach style)
+    const sidebarSearchInput = screen.getByLabelText(/Busca rápida de alunos na barra lateral/i);
+    fireEvent.change(sidebarSearchInput, { target: { value: 'Mariana' } });
+    fireEvent.click(screen.getByRole('option', { name: /Mariana Costa/i }));
+    expect(screen.getByText('Upper / Lower Feminino')).toBeInTheDocument();
+
+    // Return to Alunos tab
+    fireEvent.click(screen.getAllByRole('button', { name: /^Alunos$/i })[0]);
 
     // Switch back to Student Mode via lower sidebar button
     fireEvent.click(screen.getAllByRole('button', { name: /Voltar aos meus treinos/i })[0]);

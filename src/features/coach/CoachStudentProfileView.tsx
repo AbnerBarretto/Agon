@@ -11,11 +11,11 @@ import {
   Lock,
   MessageCircle,
   Plus,
-  StickyNote,
   Trash2
 } from 'lucide-react';
 import {
   buildStudentWhatsAppUrl,
+  formatExerciseDisplayName,
   formatLastWorkoutLabel,
   getDaysSinceDate,
   getStudentInitials,
@@ -67,10 +67,19 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
   const daysSince = getDaysSinceDate(student.lastWorkoutDate, todayIso);
   const status = getStudentStatus(student, todayIso);
   const whatsappUrl = buildStudentWhatsAppUrl(student.phone, student.name);
+  const totalRoutineExercises = student.activeRoutine
+    ? student.activeRoutine.days.reduce((sum, d) => sum + d.exercises.length, 0)
+    : 0;
+  const totalRecentVolumeKg = student.recentSessions.reduce(
+    (sum, s) => sum + s.totalVolumeKg,
+    0
+  );
+  const latestSession = student.recentSessions[0] || null;
 
   const getExerciseName = (exerciseId: string, customName?: string): string => {
-    if (customName?.trim()) return customName.trim();
-    return allExercises.find((e) => e.id === exerciseId)?.name || exerciseId;
+    if (customName?.trim()) return formatExerciseDisplayName(customName.trim());
+    const catalogName = allExercises.find((e) => e.id === exerciseId)?.name;
+    return formatExerciseDisplayName(catalogName || exerciseId);
   };
 
   const toggleSession = (sessionId: string) => {
@@ -90,20 +99,20 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
   };
 
   return (
-    <div className="coach-page">
-      {/* Header do Aluno */}
+    <div className="coach-page coach-profile-page">
+      {/* 1. Header do Aluno direto no fundo da página (sem card ao redor) */}
       <div className="coach-profile-top">
         <button
           type="button"
           className="btn-ghost"
           onClick={onBack}
-          style={{ padding: '6px 10px', marginLeft: '-10px', fontSize: '0.86rem' }}
+          style={{ padding: '4px 8px', marginLeft: '-8px', fontSize: '0.84rem' }}
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={15} />
           <span>Meus Alunos</span>
         </button>
 
-        <div className="coach-profile-header-card">
+        <div className="coach-profile-header-plain">
           <div className="coach-profile-identity">
             <div className="coach-avatar coach-avatar--lg" aria-hidden="true">
               {getStudentInitials(student.name)}
@@ -148,7 +157,7 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
               aria-label={`Conversar no WhatsApp com ${student.name}`}
               style={{ textDecoration: 'none' }}
             >
-              <MessageCircle size={17} />
+              <MessageCircle size={16} />
               <span>WhatsApp</span>
             </a>
 
@@ -159,19 +168,19 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
               title="Desvincular aluno"
               aria-label={`Desvincular ${student.name}`}
             >
-              <Trash2 size={17} />
+              <Trash2 size={16} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Sub-abas Segmentadas */}
-      <div className="coach-segmented-bar" role="tablist" aria-label="Seções do aluno">
+      {/* 2. Abas limpas estilo underline (Linear + Hevy Coach) */}
+      <div className="coach-underline-tabs" role="tablist" aria-label="Seções do aluno">
         <button
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'routine'}
-          className={`coach-segmented-btn ${activeSubTab === 'routine' ? 'active' : ''}`}
+          className={`coach-underline-tab ${activeSubTab === 'routine' ? 'active' : ''}`}
           onClick={() => setActiveSubTab('routine')}
         >
           Ficha Ativa
@@ -180,99 +189,192 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'history'}
-          className={`coach-segmented-btn ${activeSubTab === 'history' ? 'active' : ''}`}
+          className={`coach-underline-tab ${activeSubTab === 'history' ? 'active' : ''}`}
           onClick={() => setActiveSubTab('history')}
         >
           Histórico ({student.recentSessions.length})
         </button>
       </div>
 
-      {/* Conteúdo: Ficha Ativa */}
+      {/* Conteúdo: Ficha Ativa em layout desktop amplo (2 colunas: Fichas + Painel lateral de Resumo) */}
       {activeSubTab === 'routine' && (
-        <section className="coach-section-stack">
-          {!student.activeRoutine ? (
-            <div className="coach-empty-state">
-              <div className="coach-empty-icon" aria-hidden="true">
-                <Dumbbell size={24} />
-              </div>
-              <h3>Nenhuma ficha ativa</h3>
-              <p>
-                Crie uma ficha personalizada com séries, repetições, descanso e notas técnicas para{' '}
-                {student.name}.
-              </p>
-              <button type="button" className="coach-btn-cobalt" onClick={onEditRoutine}>
-                <Plus size={17} />
-                <span>Criar ficha</span>
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="coach-routine-summary-header">
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h2 className="coach-section-title">{student.activeRoutine.name}</h2>
-                    <span className="badge-indigo">Ativa</span>
-                    <span className="coach-readonly-pill">
-                      <Lock size={12} />
-                      <span>Estrutura protegida</span>
-                    </span>
-                  </div>
-                  {student.activeRoutine.description && (
-                    <p className="coach-muted-copy" style={{ marginTop: '4px' }}>
-                      {student.activeRoutine.description}
-                    </p>
-                  )}
+        <div className="coach-profile-split">
+          <section className="coach-section-stack" style={{ minWidth: 0 }}>
+            {!student.activeRoutine ? (
+              <div className="coach-empty-state">
+                <div className="coach-empty-icon" aria-hidden="true">
+                  <Dumbbell size={24} />
                 </div>
-
+                <h3>Nenhuma ficha ativa</h3>
+                <p>
+                  Crie uma ficha personalizada com séries, repetições, descanso e notas técnicas para{' '}
+                  {student.name}.
+                </p>
                 <button type="button" className="coach-btn-cobalt" onClick={onEditRoutine}>
-                  <Edit3 size={16} />
-                  <span>Editar ficha</span>
+                  <Plus size={17} />
+                  <span>Criar ficha</span>
                 </button>
               </div>
-
-              <div className="coach-days-grid">
-                {student.activeRoutine.days.map((day, idx) => (
-                  <article key={day.id} className="coach-card">
-                    <div className="coach-day-card-header">
-                      <span className="coach-day-index tabular-nums">
-                        {String(idx + 1).padStart(2, '0')}
+            ) : (
+              <>
+                {/* 3. Título da ficha sem badges coloridas: apenas ponto verde + cadeado discreto */}
+                <div className="coach-routine-summary-header">
+                  <div>
+                    <div className="coach-routine-title-line">
+                      <h2 className="coach-section-title coach-section-title--tight">
+                        {student.activeRoutine.name}
+                      </h2>
+                      <span className="coach-inline-active-status">
+                        <span className="coach-inline-dot" aria-hidden="true" />
+                        <span>Ativa</span>
                       </span>
-                      <div>
-                        <h3 className="coach-day-title">{day.name}</h3>
-                        <span className="coach-muted-copy tabular-nums">
-                          {day.exercises.length}{' '}
-                          {day.exercises.length === 1 ? 'exercício' : 'exercícios'}
-                        </span>
-                      </div>
+                      <span
+                        className="coach-inline-lock"
+                        title="Estrutura protegida (somente leitura para o aluno)"
+                        aria-label="Estrutura protegida"
+                      >
+                        <Lock size={13} />
+                      </span>
                     </div>
+                    {student.activeRoutine.description && (
+                      <p className="coach-muted-copy" style={{ marginTop: '4px' }}>
+                        {student.activeRoutine.description}
+                      </p>
+                    )}
+                  </div>
 
-                    <div className="coach-exercise-preview-list">
-                      {day.exercises.map((ex, exIdx) => (
-                        <div key={`${ex.exerciseId}-${exIdx}`} className="coach-exercise-preview-row">
-                          <div className="coach-exercise-preview-main">
-                            <span className="coach-exercise-name">
-                              {getExerciseName(ex.exerciseId, ex.customName)}
-                            </span>
-                            <span className="coach-exercise-prescription tabular-nums">
-                              {ex.targetSets} × {ex.repRange || ex.targetReps} reps •{' '}
-                              {ex.restSeconds ?? 60}s
-                            </span>
-                          </div>
-                          {ex.coachNote && (
-                            <div className="coach-note-callout">
-                              <StickyNote size={13} style={{ flexShrink: 0, marginTop: '2px' }} />
-                              <span>{ex.coachNote}</span>
-                            </div>
-                          )}
+                  <button type="button" className="coach-btn-cobalt" onClick={onEditRoutine}>
+                    <Edit3 size={15} />
+                    <span>Editar ficha</span>
+                  </button>
+                </div>
+
+                {/* 6. Cards dos treinos com índice tipográfico mono e divisórias sutis */}
+                <div className="coach-days-grid">
+                  {student.activeRoutine.days.map((day, idx) => (
+                    <article key={day.id} className="coach-card coach-day-card-clean">
+                      <div className="coach-day-card-header">
+                        <span className="coach-day-mono-index tabular-nums">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <h3 className="coach-day-title">{day.name}</h3>
+                          <span className="coach-muted-copy tabular-nums">
+                            {day.exercises.length}{' '}
+                            {day.exercises.length === 1 ? 'exercício' : 'exercícios'}
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  </article>
-                ))}
+                      </div>
+
+                      <div className="coach-exercise-preview-list coach-exercise-preview-list--dense">
+                        {day.exercises.map((ex, exIdx) => (
+                          <div
+                            key={`${ex.exerciseId}-${exIdx}`}
+                            className="coach-exercise-preview-row coach-exercise-preview-row--hairline"
+                          >
+                            <div className="coach-exercise-preview-main">
+                              <span className="coach-exercise-name">
+                                {getExerciseName(ex.exerciseId, ex.customName)}
+                              </span>
+                              <span className="coach-exercise-prescription tabular-nums">
+                                {ex.targetSets} × {ex.repRange || ex.targetReps} •{' '}
+                                {ex.restSeconds ?? 60}s
+                              </span>
+                            </div>
+                            {ex.coachNote && (
+                              <p className="coach-note-subtle">{ex.coachNote}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+
+          {/* Coluna lateral direita: resumo denso do aluno */}
+          <aside className="coach-profile-rail" aria-label="Resumo do aluno">
+            <div className="coach-card coach-rail-card">
+              <span className="coach-rail-title">Resumo do aluno</span>
+              <div className="coach-rail-stats-grid tabular-nums">
+                <div className="coach-rail-stat">
+                  <span className="coach-rail-stat-label">Dias na ficha</span>
+                  <strong className="coach-rail-stat-value">
+                    {student.activeRoutine ? student.activeRoutine.days.length : 0}
+                  </strong>
+                </div>
+                <div className="coach-rail-stat">
+                  <span className="coach-rail-stat-label">Exercícios</span>
+                  <strong className="coach-rail-stat-value">{totalRoutineExercises}</strong>
+                </div>
+                <div className="coach-rail-stat">
+                  <span className="coach-rail-stat-label">Treinos recentes</span>
+                  <strong className="coach-rail-stat-value">{student.recentSessions.length}</strong>
+                </div>
+                <div className="coach-rail-stat">
+                  <span className="coach-rail-stat-label">Volume recente</span>
+                  <strong className="coach-rail-stat-value">
+                    {formatVolumeDisplay(totalRecentVolumeKg, (n) => n.toLocaleString('pt-BR'))}
+                  </strong>
+                </div>
               </div>
-            </>
-          )}
-        </section>
+            </div>
+
+            <div className="coach-card coach-rail-card">
+              <div className="coach-rail-header-row">
+                <span className="coach-rail-title">Último treino</span>
+                {latestSession && (
+                  <button
+                    type="button"
+                    className="coach-rail-link-btn"
+                    onClick={() => setActiveSubTab('history')}
+                  >
+                    Ver histórico
+                  </button>
+                )}
+              </div>
+
+              {latestSession ? (
+                <div className="coach-rail-session">
+                  <strong className="coach-exercise-name">{latestSession.dayName}</strong>
+                  <span className="coach-muted-copy tabular-nums">
+                    {formatDatePtBr(latestSession.date)} •{' '}
+                    {formatDurationMinutes(latestSession.durationSeconds)} •{' '}
+                    {formatVolumeDisplay(latestSession.totalVolumeKg, (n) =>
+                      n.toLocaleString('pt-BR')
+                    )}
+                  </span>
+                </div>
+              ) : (
+                <p className="coach-muted-copy">Nenhum treino concluído até o momento.</p>
+              )}
+            </div>
+
+            <div className="coach-card coach-rail-card">
+              <span className="coach-rail-title">Informações</span>
+              <dl className="coach-rail-info-list">
+                <div>
+                  <dt>Entrada</dt>
+                  <dd className="tabular-nums">{formatDatePtBr(student.joinedAt)}</dd>
+                </div>
+                {student.email && (
+                  <div>
+                    <dt>E-mail</dt>
+                    <dd>{student.email}</dd>
+                  </div>
+                )}
+                {student.phone && (
+                  <div>
+                    <dt>WhatsApp</dt>
+                    <dd className="tabular-nums">+{student.phone}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          </aside>
+        </div>
       )}
 
       {/* Conteúdo: Histórico */}
@@ -304,7 +406,10 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
                       <div style={{ textAlign: 'left', minWidth: 0 }}>
                         <div className="coach-history-title-row">
                           <strong className="coach-day-title">{session.dayName}</strong>
-                          <span className="coach-badge-emerald">Concluído</span>
+                          <span className="coach-inline-active-status">
+                            <span className="coach-inline-dot" aria-hidden="true" />
+                            <span>Concluído</span>
+                          </span>
                         </div>
                         <div className="coach-history-meta tabular-nums">
                           <span>
@@ -331,7 +436,9 @@ export const CoachStudentProfileView: React.FC<CoachStudentProfileViewProps> = (
                       <div className="coach-history-details">
                         {session.exercises.map((ex, idx) => (
                           <div key={`${ex.exerciseId}-${idx}`} className="coach-history-exercise">
-                            <strong className="coach-exercise-name">{ex.exerciseName}</strong>
+                            <strong className="coach-exercise-name">
+                              {formatExerciseDisplayName(ex.exerciseName)}
+                            </strong>
                             <div className="coach-history-sets tabular-nums">
                               {ex.sets.map((s) => (
                                 <span
