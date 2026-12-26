@@ -1,0 +1,156 @@
+import type { Routine, WorkoutSession } from '../types';
+
+function parseIsoDay(isoDate: string): Date {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+export type AppWorkspaceMode = 'student' | 'coach';
+
+export type CoachStudentFilter = 'all' | 'trained_today' | 'inactive_3d' | 'no_routine';
+
+export type CoachStudentStatus = 'trained_today' | 'active' | 'inactive_3d' | 'never';
+
+export interface CoachStudent {
+  id: string;
+  name: string;
+  email?: string;
+  phone?: string; // Somente dígitos com DDI, ex: "5511999998888"
+  avatarUrl?: string;
+  currentStreakDays: number;
+  lastWorkoutDate?: string; // YYYY-MM-DD
+  activeRoutine: Routine | null;
+  recentSessions: WorkoutSession[];
+  joinedAt: string;
+}
+
+/**
+ * Extracts up to 2 uppercase initials from a student's display name.
+ */
+export function getStudentInitials(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'AL';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+/**
+ * Returns non-negative integer days between an ISO YYYY-MM-DD date and todayIso.
+ */
+export function getDaysSinceDate(isoDate: string | undefined, todayIso: string): number | null {
+  if (!isoDate) return null;
+  const target = parseIsoDay(isoDate);
+  const today = parseIsoDay(todayIso);
+  const diffMs = today.getTime() - target.getTime();
+  return Math.max(0, Math.round(diffMs / 86_400_000));
+}
+
+/**
+ * Classifies a student's training activity status for visual badges and filtering.
+ */
+export function getStudentStatus(student: CoachStudent, todayIso: string): CoachStudentStatus {
+  const days = getDaysSinceDate(student.lastWorkoutDate, todayIso);
+  if (days === null) return 'never';
+  if (days === 0) return 'trained_today';
+  if (days >= 3) return 'inactive_3d';
+  return 'active';
+}
+
+/**
+ * Formats the relative last-workout label in PT-BR for the student list.
+ */
+export function formatLastWorkoutLabel(daysSince: number | null): string {
+  if (daysSince === null) return 'Sem treinos';
+  if (daysSince === 0) return 'Hoje';
+  if (daysSince === 1) return 'Ontem';
+  return `Há ${daysSince} dias`;
+}
+
+/**
+ * Filters and sorts coach students by search query and quick status pill.
+ */
+export function filterCoachStudents(
+  students: CoachStudent[],
+  searchQuery: string,
+  filter: CoachStudentFilter,
+  todayIso: string
+): CoachStudent[] {
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  return students.filter((student) => {
+    if (normalizedQuery) {
+      const nameMatch = student.name.toLowerCase().includes(normalizedQuery);
+      const routineMatch = student.activeRoutine?.name.toLowerCase().includes(normalizedQuery) ?? false;
+      if (!nameMatch && !routineMatch) return false;
+    }
+
+    const status = getStudentStatus(student, todayIso);
+
+    switch (filter) {
+      case 'trained_today':
+        return status === 'trained_today';
+      case 'inactive_3d':
+        return status === 'inactive_3d';
+      case 'no_routine':
+        return student.activeRoutine === null;
+      case 'all':
+      default:
+        return true;
+    }
+  });
+}
+
+/**
+ * Counts students who have an active routine or trained within the last 7 days.
+ */
+export function countActiveStudents(students: CoachStudent[], todayIso: string): number {
+  return students.filter((student) => {
+    const days = getDaysSinceDate(student.lastWorkoutDate, todayIso);
+    return student.activeRoutine !== null || (days !== null && days <= 7);
+  }).length;
+}
+
+/**
+ * Builds a shareable unique invite link for the personal trainer.
+ */
+export function buildCoachInviteLink(coachName: string, origin = 'https://agon.app'): string {
+  const slug = coachName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'personal';
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  return `${cleanOrigin}/app?convite=${slug}`;
+}
+
+/**
+ * Builds a WhatsApp share URL (`wa.me`) with a ready-to-send invite message.
+ */
+export function buildWhatsAppInviteUrl(inviteLink: string, coachName: string): string {
+  const text = `Olá! Sou ${coachName} e agora vamos acompanhar seus treinos pelo Agon. Acesse seu convite por aqui: ${inviteLink}`;
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * Builds a direct WhatsApp chat URL for a specific student.
+ */
+export function buildStudentWhatsAppUrl(phone: string | undefined, studentName: string): string {
+  const digits = (phone || '').replace(/\D/g, '');
+  const text = `Olá ${studentName.split(' ')[0]}, tudo bem? Passando para acompanhar seu treino no Agon!`;
+  if (digits) {
+    return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  }
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * Returns true when a routine was assigned by a personal trainer and its structure
+ * must remain read-only on the student side.
+ */
+export function isRoutineStructureLocked(routine?: Routine | null): boolean {
+  return Boolean(routine?.isReadOnlyStructure || routine?.assignedByCoachId);
+}

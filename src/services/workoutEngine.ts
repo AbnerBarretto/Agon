@@ -98,6 +98,7 @@ export function buildInitialExerciseLogs(
       exerciseName: cfg.customName || def?.name || 'Exercício',
       primaryMuscles: def?.primaryMuscles || ['chest'],
       sets,
+      ...(cfg.coachNote?.trim() ? { coachNote: cfg.coachNote.trim() } : {}),
     };
   });
 }

@@ -7,6 +7,7 @@ import {
   FileText,
   MoreVertical,
   Plus,
+  StickyNote,
   Timer,
   Trophy,
 } from 'lucide-react';
@@ -232,6 +233,23 @@ export const ActiveWorkoutExerciseCard: React.FC<ActiveWorkoutExerciseCardProps>
           </span>
         </div>
       </div>
+
+      {/* Nota do Personal (destacada quando a ficha foi prescrita por um treinador) */}
+      {!isCollapsed && exercise.coachNote?.trim() && (
+        <div
+          className="coach-note-callout"
+          style={{ marginTop: '8px', marginBottom: '2px' }}
+          data-testid="coach-exercise-note"
+        >
+          <StickyNote size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            <strong style={{ display: 'block', fontSize: '0.72rem', marginBottom: '1px' }}>
+              Nota do Personal
+            </strong>
+            <span>{exercise.coachNote.trim()}</span>
+          </div>
+        </div>
+      )}
 
       {!isCollapsed && (
         <div style={{ marginTop: '10px' }}>
