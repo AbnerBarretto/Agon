@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { AgonStorageService, type ThemeMode } from './services/storage';
+import { getAppWorkspaceMode, setAppWorkspaceMode } from './infra/coachRepo';
+import type { AppWorkspaceMode } from './services/coachEngine';
 import type { UserProfile } from './types';
 import { AuthModal } from './components/AuthModal';
 import { AgonConfirmModal, type AgonModalState } from './components/AgonConfirmModal';
@@ -27,6 +29,7 @@ import {
   Sun,
   Moon,
   User,
+  Users,
   Settings,
   WifiOff
 } from 'lucide-react';
@@ -52,6 +55,9 @@ const RoutinesTab = lazy(() =>
 const ProgressTab = lazy(() =>
   import('./tabs/ProgressTab').then((m) => ({ default: m.ProgressTab }))
 );
+const CoachWorkspace = lazy(() =>
+  import('./features/coach/CoachWorkspace').then((m) => ({ default: m.CoachWorkspace }))
+);
 
 const getHistoryEnvOptions = () => ({
   isNative: isNativePlatform(),
@@ -74,6 +80,7 @@ function AppShell() {
   });
 
   const [theme, setTheme] = useState<ThemeMode>(() => AgonStorageService.getTheme());
+  const [workspaceMode, setWorkspaceMode] = useState<AppWorkspaceMode>(() => getAppWorkspaceMode());
   const [navState, setNavState] = useState<NavigationSnapshot>(() =>
     agonHistory.initialize(getHistoryEnvOptions())
   );
@@ -104,6 +111,14 @@ function AppShell() {
     setIsSettingsOpen(false);
     const next = agonHistory.navigateTab(tab, getHistoryEnvOptions());
     setNavState(next);
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+    }
+  }, []);
+
+  const handleSwitchWorkspaceMode = useCallback((nextMode: AppWorkspaceMode) => {
+    setAppWorkspaceMode(nextMode);
+    setWorkspaceMode(nextMode);
     if (typeof window !== 'undefined') {
       window.scrollTo(0, 0);
     }
@@ -268,6 +283,19 @@ function AppShell() {
     );
   }
 
+  if (workspaceMode === 'coach') {
+    return (
+      <Suspense fallback={null}>
+        <CoachWorkspace
+          currentUser={currentUser}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onSwitchToStudentMode={() => handleSwitchWorkspaceMode('student')}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="agon-app-shell">
       <header className="agon-topbar">
@@ -281,6 +309,17 @@ function AppShell() {
         </div>
 
         <div className="agon-topbar-actions">
+          <button
+            type="button"
+            className="coach-mode-switch-btn"
+            onClick={() => handleSwitchWorkspaceMode('coach')}
+            title="Alternar para Modo Personal"
+            aria-label="Alternar para Modo Personal"
+          >
+            <Users size={14} />
+            <span>Personal</span>
+          </button>
+
           {isOffline && (
             <span
               title={t('common.topbar.offlineTitle')}

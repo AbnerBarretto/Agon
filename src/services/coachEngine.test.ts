@@ -1,0 +1,138 @@
+import { describe, it, expect } from 'vitest';
+import {
+  buildCoachInviteLink,
+  buildStudentWhatsAppUrl,
+  buildWhatsAppInviteUrl,
+  countActiveStudents,
+  filterCoachStudents,
+  formatLastWorkoutLabel,
+  getDaysSinceDate,
+  getStudentInitials,
+  getStudentStatus,
+  isRoutineStructureLocked,
+  type CoachStudent
+} from './coachEngine';
+
+const sampleStudents: CoachStudent[] = [
+  {
+    id: 's1',
+    name: 'Lucas Ferreira',
+    currentStreakDays: 10,
+    lastWorkoutDate: '2026-12-26',
+    joinedAt: '2026-11-01',
+    activeRoutine: {
+      id: 'r1',
+      name: 'Push Pull Legs',
+      days: [],
+      createdAt: '2026-11-01',
+      isReadOnlyStructure: true
+    },
+    recentSessions: []
+  },
+  {
+    id: 's2',
+    name: 'Mariana',
+    currentStreakDays: 2,
+    lastWorkoutDate: '2026-12-24',
+    joinedAt: '2026-11-10',
+    activeRoutine: {
+      id: 'r2',
+      name: 'Upper Lower',
+      days: [],
+      createdAt: '2026-11-10'
+    },
+    recentSessions: []
+  },
+  {
+    id: 's3',
+    name: 'Rafael Mendes',
+    currentStreakDays: 0,
+    lastWorkoutDate: '2026-12-20',
+    joinedAt: '2026-10-01',
+    activeRoutine: {
+      id: 'r3',
+      name: 'Full Body',
+      days: [],
+      createdAt: '2026-10-01'
+    },
+    recentSessions: []
+  },
+  {
+    id: 's4',
+    name: 'Camila Rocha',
+    currentStreakDays: 0,
+    lastWorkoutDate: undefined,
+    joinedAt: '2026-12-22',
+    activeRoutine: null,
+    recentSessions: []
+  }
+];
+
+describe('coachEngine', () => {
+  it('extracts initials cleanly for multi-word, single-word, and empty names', () => {
+    expect(getStudentInitials('Lucas Ferreira')).toBe('LF');
+    expect(getStudentInitials('Mariana')).toBe('MA');
+    expect(getStudentInitials('   ')).toBe('AL');
+  });
+
+  it('computes days since date and classifies student statuses', () => {
+    const today = '2026-12-26';
+    expect(getDaysSinceDate(undefined, today)).toBeNull();
+    expect(getDaysSinceDate('2026-12-26', today)).toBe(0);
+    expect(getDaysSinceDate('2026-12-20', today)).toBe(6);
+
+    expect(getStudentStatus(sampleStudents[0], today)).toBe('trained_today');
+    expect(getStudentStatus(sampleStudents[1], today)).toBe('active');
+    expect(getStudentStatus(sampleStudents[2], today)).toBe('inactive_3d');
+    expect(getStudentStatus(sampleStudents[3], today)).toBe('never');
+  });
+
+  it('formats relative last-workout labels in PT-BR', () => {
+    expect(formatLastWorkoutLabel(null)).toBe('Sem treinos');
+    expect(formatLastWorkoutLabel(0)).toBe('Hoje');
+    expect(formatLastWorkoutLabel(1)).toBe('Ontem');
+    expect(formatLastWorkoutLabel(5)).toBe('Há 5 dias');
+  });
+
+  it('filters students by search query and quick status pills', () => {
+    const today = '2026-12-26';
+    expect(filterCoachStudents(sampleStudents, '', 'all', today)).toHaveLength(4);
+    expect(filterCoachStudents(sampleStudents, '', 'trained_today', today).map((s) => s.id)).toEqual(['s1']);
+    expect(filterCoachStudents(sampleStudents, '', 'inactive_3d', today).map((s) => s.id)).toEqual(['s3']);
+    expect(filterCoachStudents(sampleStudents, '', 'no_routine', today).map((s) => s.id)).toEqual(['s4']);
+    expect(filterCoachStudents(sampleStudents, 'upper', 'all', today).map((s) => s.id)).toEqual(['s2']);
+    expect(filterCoachStudents(sampleStudents, 'camila', 'all', today).map((s) => s.id)).toEqual(['s4']);
+  });
+
+  it('counts active students and builds invite + WhatsApp URLs', () => {
+    expect(countActiveStudents(sampleStudents, '2026-12-26')).toBe(3);
+
+    const link = buildCoachInviteLink('João Silva', 'https://agon.app/');
+    expect(link).toBe('https://agon.app/app?convite=joao-silva');
+    expect(buildCoachInviteLink('   ')).toBe('https://agon.app/app?convite=personal');
+
+    const waInvite = buildWhatsAppInviteUrl(link, 'João Silva');
+    expect(waInvite).toContain('https://wa.me/?text=');
+    expect(waInvite).toContain(encodeURIComponent(link));
+
+    expect(buildStudentWhatsAppUrl('55 (11) 99999-8888', 'Lucas Ferreira')).toContain(
+      'https://wa.me/5511999998888?text='
+    );
+    expect(buildStudentWhatsAppUrl(undefined, 'Lucas Ferreira')).toContain('https://wa.me/?text=');
+  });
+
+  it('detects read-only coach-assigned routines', () => {
+    expect(isRoutineStructureLocked(null)).toBe(false);
+    expect(isRoutineStructureLocked(sampleStudents[0].activeRoutine)).toBe(true);
+    expect(isRoutineStructureLocked(sampleStudents[1].activeRoutine)).toBe(false);
+    expect(
+      isRoutineStructureLocked({
+        id: 'r_coach',
+        name: 'Coach Plan',
+        days: [],
+        createdAt: '2026-12-26',
+        assignedByCoachId: 'coach_1'
+      })
+    ).toBe(true);
+  });
+});

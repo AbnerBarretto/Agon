@@ -367,6 +367,7 @@ export const SetActionsModal: React.FC<SetActionsModalProps> = ({
 
 interface ExerciseActionsModalProps {
   exercise: WorkoutExerciseLog;
+  isCoachLocked?: boolean;
   onOpenMuscles: () => void;
   onReplaceExercise: () => void;
   onAddExerciseBelow: () => void;
@@ -377,6 +378,7 @@ interface ExerciseActionsModalProps {
 
 export const ExerciseActionsModal: React.FC<ExerciseActionsModalProps> = ({
   exercise,
+  isCoachLocked = false,
   onOpenMuscles,
   onReplaceExercise,
   onAddExerciseBelow,
@@ -433,29 +435,33 @@ export const ExerciseActionsModal: React.FC<ExerciseActionsModalProps> = ({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={onReplaceExercise}
-            className="surface-row interactive"
-            style={{ width: '100%', justifyContent: 'flex-start' }}
-          >
-            <RefreshCw size={18} />
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
-              {t('workout.active.replaceExercise')}
-            </span>
-          </button>
+          {!isCoachLocked && (
+            <button
+              type="button"
+              onClick={onReplaceExercise}
+              className="surface-row interactive"
+              style={{ width: '100%', justifyContent: 'flex-start' }}
+            >
+              <RefreshCw size={18} />
+              <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+                {t('workout.active.replaceExercise')}
+              </span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={onAddExerciseBelow}
-            className="surface-row interactive"
-            style={{ width: '100%', justifyContent: 'flex-start' }}
-          >
-            <Plus size={18} />
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
-              {t('workout.active.addExerciseBelow')}
-            </span>
-          </button>
+          {!isCoachLocked && (
+            <button
+              type="button"
+              onClick={onAddExerciseBelow}
+              className="surface-row interactive"
+              style={{ width: '100%', justifyContent: 'flex-start' }}
+            >
+              <Plus size={18} />
+              <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+                {t('workout.active.addExerciseBelow')}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -469,21 +475,23 @@ export const ExerciseActionsModal: React.FC<ExerciseActionsModalProps> = ({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={onRemoveExercise}
-            className="surface-row interactive"
-            style={{
-              width: '100%',
-              justifyContent: 'flex-start',
-              color: 'var(--accent-crimson)',
-            }}
-          >
-            <Trash2 size={18} />
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
-              {t('workout.active.deleteExercise')}
-            </span>
-          </button>
+          {!isCoachLocked && (
+            <button
+              type="button"
+              onClick={onRemoveExercise}
+              className="surface-row interactive"
+              style={{
+                width: '100%',
+                justifyContent: 'flex-start',
+                color: 'var(--accent-crimson)',
+              }}
+            >
+              <Trash2 size={18} />
+              <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.94rem' }}>
+                {t('workout.active.deleteExercise')}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

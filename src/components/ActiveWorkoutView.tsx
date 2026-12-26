@@ -79,6 +79,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
     completedSetsCount,
     progressPercent,
     cleanDayTitle,
+    isCoachLocked,
     requestDiscardWorkout,
     handleOpenMuscleModal,
     stopRestTimer,
@@ -227,28 +228,30 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
         </div>
       </div>
 
-      {/* 2. Botão de Adicionar Exercício no topo dos cards (mesmo padrão do Finalizar treino, cor secundária) */}
-      <div style={{ marginBottom: '16px' }}>
-        <button
-          type="button"
-          onClick={() => openAddExercisePicker()}
-          className="btn-secondary"
-          style={{
-            width: '100%',
-            padding: '15px 24px',
-            fontSize: '0.96rem',
-            fontWeight: 700,
-            borderRadius: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px',
-          }}
-        >
-          <Plus size={20} strokeWidth={2.4} />
-          <span>{t('workout.active.addExerciseTitle')}</span>
-        </button>
-      </div>
+      {/* 2. Botão de Adicionar Exercício no topo dos cards (oculto em fichas somente leitura do Personal) */}
+      {!isCoachLocked && (
+        <div style={{ marginBottom: '16px' }}>
+          <button
+            type="button"
+            onClick={() => openAddExercisePicker()}
+            className="btn-secondary"
+            style={{
+              width: '100%',
+              padding: '15px 24px',
+              fontSize: '0.96rem',
+              fontWeight: 700,
+              borderRadius: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+            }}
+          >
+            <Plus size={20} strokeWidth={2.4} />
+            <span>{t('workout.active.addExerciseTitle')}</span>
+          </button>
+        </div>
+      )}
 
       {/* 3. Lista de Exercícios e Cardios */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -474,6 +477,7 @@ export const ActiveWorkoutView: React.FC<ActiveWorkoutViewProps> = ({
       {exerciseMenuTarget !== null && exercises[exerciseMenuTarget] && (
         <ExerciseActionsModal
           exercise={exercises[exerciseMenuTarget]}
+          isCoachLocked={isCoachLocked}
           onOpenMuscles={() =>
             handleOpenMuscleModal(
               exercises[exerciseMenuTarget].exerciseId,

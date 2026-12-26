@@ -72,8 +72,10 @@ export interface RoutineExerciseConfig {
   customName?: string;
   targetSets: number;
   targetReps: number;
+  repRange?: string;
   targetWeightKg?: number;
   restSeconds?: number;
+  coachNote?: string;
   sets?: RoutineSetTarget[];
 }
 
@@ -99,6 +101,9 @@ export interface Routine {
   description?: string;
   days: RoutineDay[];
   isActive?: boolean;
+  assignedByCoachId?: string;
+  assignedByCoachName?: string;
+  isReadOnlyStructure?: boolean;
   createdAt: string;
 }
 
@@ -122,6 +127,7 @@ export interface WorkoutExerciseLog {
   primaryMuscles: MuscleGroup[];
   sets: WorkoutSetRecord[];
   notes?: string;
+  coachNote?: string;
   supersetId?: string;
 }
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Routine, RoutineDay, ExerciseDefinition, MuscleGroup } from '../types';
 import { AgonStorageService } from '../services/storage';
+import { isRoutineStructureLocked } from '../services/coachEngine';
 import { PRELOADED_ROUTINE_TEMPLATES } from '../data/exerciseCatalog';
 import { RoutineEditorPage } from '../components/RoutineEditorPage';
 import { ExerciseMuscleModal } from '../components/ExerciseMuscleModal';
@@ -15,6 +16,7 @@ import {
   ChevronDown, 
   ChevronUp, 
   Download,
+  Lock,
   X
 } from 'lucide-react';
 
@@ -202,6 +204,7 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
           const isExpanded = !!expandedRoutineIds[routine.id];
           const totalExercises = routine.days.reduce((acc, d) => acc + d.exercises.length, 0);
           const isActive = !!routine.isActive;
+          const isCoachLocked = isRoutineStructureLocked(routine);
 
           return (
             <div
@@ -221,6 +224,12 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                     {isActive && (
                       <span className="badge-indigo">
                         {t('routines.activeBadge')}
+                      </span>
+                    )}
+                    {isCoachLocked && (
+                      <span className="coach-readonly-pill">
+                        <Lock size={11} />
+                        <span>Personal</span>
                       </span>
                     )}
                   </div>
@@ -251,25 +260,29 @@ export const RoutinesTab: React.FC<RoutinesTabProps> = ({
                 borderTop: '1px solid var(--divider)'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleEditRoutine(routine)}
-                    className="btn-ghost"
-                    style={{ fontSize: '0.8rem', padding: '6px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
-                  >
-                    <Edit3 size={14} />
-                    <span>{t('common.actions.edit')}</span>
-                  </button>
+                  {!isCoachLocked && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleEditRoutine(routine)}
+                        className="btn-ghost"
+                        style={{ fontSize: '0.8rem', padding: '6px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
+                      >
+                        <Edit3 size={14} />
+                        <span>{t('common.actions.edit')}</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteRoutine(routine.id, getCatalogName(routine.id, routine.name))}
-                    className="btn-danger-ghost"
-                    style={{ fontSize: '0.8rem', padding: '6px 8px', flexShrink: 0 }}
-                    title={t('routines.deleteRoutineTitle')}
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRoutine(routine.id, getCatalogName(routine.id, routine.name))}
+                        className="btn-danger-ghost"
+                        style={{ fontSize: '0.8rem', padding: '6px 8px', flexShrink: 0 }}
+                        title={t('routines.deleteRoutineTitle')}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 <button

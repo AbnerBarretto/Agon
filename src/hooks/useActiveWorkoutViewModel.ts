@@ -9,6 +9,7 @@ import type {
   WorkoutSetType,
 } from '../types';
 import { AgonStorageService, formatDateKey } from '../services/storage';
+import { isRoutineStructureLocked } from '../services/coachEngine';
 import {
   applySessionExercisesToRoutineDay,
   buildExerciseLogFromDefinition,
@@ -543,7 +544,11 @@ export function useActiveWorkoutViewModel({
   const progressPercent = totalSetsCount > 0 ? (completedSetsCount / totalSetsCount) * 100 : 0;
   const cleanDayTitle = cleanRoutineDayTitle(routineDay.name);
 
-  const hasRoutineChanges = hasRoutineExercisesChanged(routineDay, exercises);
+  const ownerRoutine =
+    AgonStorageService.getRoutines().find((r) => r.days.some((d) => d.id === routineDay.id)) ||
+    AgonStorageService.getActiveRoutine();
+  const isCoachLocked = isRoutineStructureLocked(ownerRoutine);
+  const hasRoutineChanges = !isCoachLocked && hasRoutineExercisesChanged(routineDay, exercises);
 
   const openFinishSummaryWithConfetti = () => {
     setIsFinishing(true);
@@ -656,6 +661,7 @@ export function useActiveWorkoutViewModel({
     completedSetsCount,
     progressPercent,
     cleanDayTitle,
+    isCoachLocked,
     requestDiscardWorkout,
     handleOpenMuscleModal,
     toggleManualRest,
