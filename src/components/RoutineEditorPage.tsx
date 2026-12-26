@@ -9,7 +9,6 @@ import {
   ChevronUp, 
   ChevronDown, 
   Search, 
-  Activity, 
   X,
   Check
 } from 'lucide-react';
@@ -113,15 +112,32 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
 
   const handleAddDay = () => {
     const nextNumber = days.length + 1;
-    const newDay: RoutineDay = {
-      id: 'day_' + Date.now() + '_' + nextNumber,
-      name: t('routines.editor.dayPrefix', { letter: String.fromCharCode(64 + Math.min(nextNumber, 26)) }),
-      exercises: [],
-      cardios: []
-    };
-    const nextDays = [...days, newDay];
-    setDays(nextDays);
-    setActiveDayIdx(nextDays.length - 1);
+    const nextDayName = t('routines.editor.dayPrefix', {
+      letter: String.fromCharCode(64 + Math.min(nextNumber, 26))
+    });
+    setModalConfig({
+      isOpen: true,
+      type: 'info',
+      title: t('routines.editor.newDayBtn'),
+      message: `${t('routines.editor.dayTitleLabel', { num: nextNumber })}: ${nextDayName}`,
+      confirmText: t('common.actions.continue'),
+      cancelText: t('common.actions.cancel'),
+      onConfirm: () => {
+        setDays((prev) => {
+          const num = prev.length + 1;
+          const newDay: RoutineDay = {
+            id: 'day_' + Date.now() + '_' + num,
+            name: t('routines.editor.dayPrefix', {
+              letter: String.fromCharCode(64 + Math.min(num, 26))
+            }),
+            exercises: [],
+            cardios: []
+          };
+          setActiveDayIdx(prev.length);
+          return [...prev, newDay];
+        });
+      }
+    });
   };
 
   const handleDeleteCurrentDay = () => {
@@ -310,10 +326,10 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
         </button>
       </div>
 
-      {/* 2. Identificação da Ficha */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {/* 2. Identificação da Ficha (seção aberta limpa) */}
+      <section style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div>
-          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+          <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
             {t('routines.editor.routineNameLabel')}
           </label>
           <input
@@ -322,12 +338,17 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
             onChange={(e) => setRoutineName(e.target.value)}
             placeholder={t('routines.editor.routineNamePlaceholder')}
             className="agon-input"
-            style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.05rem' }}
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+              fontSize: '1.05rem',
+              minHeight: '46px'
+            }}
           />
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+          <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
             {t('routines.editor.routineDescLabel')}
           </label>
           <input
@@ -336,21 +357,42 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
             onChange={(e) => setRoutineDesc(e.target.value)}
             placeholder={t('routines.editor.routineDescPlaceholder')}
             className="agon-input"
+            style={{ minHeight: '44px' }}
           />
         </div>
       </section>
 
-      {/* 3. Navegação de Dias da Ficha */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      {/* 3. Navegação de Dias da Ficha (separação clara por divisor + respiro) */}
+      <section
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+          paddingTop: '24px',
+          borderTop: '1px solid var(--divider)'
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
           <span className="section-label" style={{ margin: 0 }}>
             {t('routines.editor.daysCount', { count: days.length })}
           </span>
           <button
             type="button"
             onClick={handleAddDay}
-            className="btn-ghost"
-            style={{ fontSize: '0.82rem', padding: '4px 10px', color: 'var(--text-primary)' }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 14px',
+              minHeight: '38px',
+              borderRadius: '999px',
+              border: 'none',
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              cursor: 'pointer'
+            }}
           >
             <Plus size={15} />
             <span>{t('routines.editor.newDayBtn')}</span>
@@ -370,38 +412,41 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                   color: isSelected ? 'var(--accent-contrast)' : 'var(--text-primary)',
                   border: 'none',
                   borderRadius: '999px',
-                  padding: '9px 18px',
+                  padding: '10px 18px',
+                  minHeight: '42px',
                   fontFamily: 'var(--font-display)',
-                  fontSize: '0.84rem',
+                  fontSize: '0.85rem',
                   fontWeight: 700,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  transition: 'all 0.15s ease'
+                  transition: 'background-color 0.15s ease, color 0.15s ease'
                 }}
               >
                 <span>{day.name.trim() || `Dia ${idx + 1}`}</span>
-                <span style={{ opacity: 0.65, fontSize: '0.74rem' }}>({day.exercises.length})</span>
+                <span style={{ opacity: 0.7, fontSize: '0.75rem' }}>({day.exercises.length})</span>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* 4. Editor do Dia Selecionado */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-        <div style={{
+      {/* 4. Editor do Dia Selecionado (seção aberta limpa) */}
+      <section
+        style={{
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: '12px',
-          paddingBottom: '12px',
-          borderBottom: '1px solid var(--divider)'
-        }}>
-          <div style={{ flex: 1 }}>
-            <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '2px' }}>
+          flexDirection: 'column',
+          gap: '24px',
+          paddingTop: '24px',
+          borderTop: '1px solid var(--divider)'
+        }}
+      >
+        {/* Título do dia em largura total + botão grande Remover dia logo abaixo */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
               {t('routines.editor.dayTitleLabel', { num: activeDayIdx + 1 })}
             </label>
             <input
@@ -409,15 +454,13 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
               value={currentDay.name}
               onChange={(e) => handleUpdateCurrentDayName(e.target.value)}
               placeholder={t('routines.editor.dayTitlePlaceholder')}
+              className="agon-input"
               style={{
                 width: '100%',
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: 'var(--text-primary)',
+                minHeight: '48px',
                 fontFamily: 'var(--font-display)',
-                fontSize: '1.35rem',
-                fontWeight: 800,
-                outline: 'none'
+                fontSize: '1.15rem',
+                fontWeight: 800
               }}
             />
           </div>
@@ -426,17 +469,33 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
             <button
               type="button"
               onClick={handleDeleteCurrentDay}
-              className="btn-ghost"
-              style={{ color: 'var(--text-muted)', fontSize: '0.78rem', padding: '6px 10px' }}
               title={t('routines.editor.removeDayBtn')}
+              style={{
+                width: '100%',
+                minHeight: '46px',
+                padding: '12px 18px',
+                borderRadius: '14px',
+                border: 'none',
+                backgroundColor: 'var(--accent-crimson)',
+                color: '#FFFFFF',
+                fontFamily: 'var(--font-display)',
+                fontSize: '0.92rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                transition: 'opacity 0.15s ease'
+              }}
             >
-              <Trash2 size={15} />
+              <Trash2 size={17} />
               <span>{t('routines.editor.removeDayBtn')}</span>
             </button>
           )}
         </div>
 
-        {/* Lista de Exercícios do Dia */}
+        {/* Lista de Exercícios do Dia (Flat Open-Section Standard — sem caixas aninhadas) */}
         {currentDay.exercises.length === 0 ? (
           <div className="surface-block" style={{ textAlign: 'center', padding: '32px 20px' }}>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '16px' }}>
@@ -452,87 +511,111 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
             </button>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
             {currentDay.exercises.map((cfg, exIdx) => {
               const def = getExerciseDef(cfg.exerciseId);
               return (
                 <section
                   key={cfg.exerciseId + '-' + exIdx}
                   style={{
-                    padding: '4px 0 20px',
+                    padding: '2px 0 22px',
                     borderBottom: '1px solid var(--divider)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '14px'
                   }}
                 >
-                  {/* Linha 1: Nome + Reordenação e Ações */}
+                  {/* Linha 1: Nome clicável (abre mapa muscular) + ações mínimas (Subir, Descer, Remover) */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <h4 style={{
-                        fontFamily: 'var(--font-display)',
-                        fontSize: '1.06rem',
-                        fontWeight: 800,
-                        color: 'var(--text-primary)',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis'
-                      }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (def) setInspectingExercise(def);
+                        }}
+                        title={def ? t('routines.editor.viewMusclesTitle') : undefined}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: 0,
+                          margin: 0,
+                          textAlign: 'left',
+                          width: '100%',
+                          cursor: def ? 'pointer' : 'default',
+                          fontFamily: 'var(--font-display)',
+                          fontSize: '1.08rem',
+                          fontWeight: 800,
+                          color: 'var(--text-primary)',
+                          lineHeight: 1.25
+                        }}
+                      >
                         {def ? getCatalogName(def.id, def.name) : cfg.exerciseId}
-                      </h4>
-                      <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'block', marginTop: '2px' }}>
+                      </button>
+                      <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'block', marginTop: '3px' }}>
                         {getMuscleDescription(def)}
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
-                      {def && (
-                        <button
-                          type="button"
-                          onClick={() => setInspectingExercise(def)}
-                          className="btn-ghost"
-                          style={{ padding: '6px' }}
-                          title={t('routines.editor.viewMusclesTitle')}
-                        >
-                          <Activity size={16} />
-                        </button>
-                      )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                       <button
                         type="button"
                         onClick={() => handleMoveExercise(exIdx, 'up')}
                         disabled={exIdx === 0}
                         className="btn-ghost"
-                        style={{ padding: '6px', opacity: exIdx === 0 ? 0.25 : 1 }}
+                        style={{ minWidth: '34px', minHeight: '34px', padding: '6px', opacity: exIdx === 0 ? 0.25 : 1 }}
                         title={t('routines.editor.moveUpTitle')}
+                        aria-label={t('routines.editor.moveUpTitle')}
                       >
-                        <ChevronUp size={16} />
+                        <ChevronUp size={17} />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleMoveExercise(exIdx, 'down')}
                         disabled={exIdx === currentDay.exercises.length - 1}
                         className="btn-ghost"
-                        style={{ padding: '6px', opacity: exIdx === currentDay.exercises.length - 1 ? 0.25 : 1 }}
+                        style={{ minWidth: '34px', minHeight: '34px', padding: '6px', opacity: exIdx === currentDay.exercises.length - 1 ? 0.25 : 1 }}
                         title={t('routines.editor.moveDownTitle')}
+                        aria-label={t('routines.editor.moveDownTitle')}
                       >
-                        <ChevronDown size={16} />
+                        <ChevronDown size={17} />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRemoveExercise(exIdx)}
                         className="btn-ghost"
-                        style={{ padding: '6px', color: 'var(--text-muted)' }}
+                        style={{ minWidth: '34px', minHeight: '34px', padding: '6px', color: 'var(--text-muted)' }}
                         title={t('routines.editor.removeExerciseTitle')}
+                        aria-label={t('routines.editor.removeExerciseTitle')}
                       >
                         <Trash2 size={16} />
                       </button>
                     </div>
                   </div>
 
-                  {/* Linha 2: Meta de Séries, Reps, Carga Inicial e Descanso */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                    <div>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px', textAlign: 'center' }}>
+                  {/* Linha 2: Meta de Séries, Reps, Carga Inicial e Descanso (alinhados no mesmo nível) */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                      gap: '8px',
+                      alignItems: 'end'
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          display: 'block',
+                          marginBottom: '5px',
+                          textAlign: 'center',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          lineHeight: 1.2
+                        }}
+                      >
                         {t('routines.editor.setsLabel')}
                       </span>
                       <input
@@ -542,12 +625,25 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) => handleUpdateExerciseField(exIdx, 'targetSets', Math.max(1, parseInt(e.target.value, 10) || 1))}
                         className="set-input"
-                        style={{ padding: '8px 4px', fontSize: '0.92rem' }}
+                        style={{ width: '100%', height: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
                       />
                     </div>
 
-                    <div>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px', textAlign: 'center' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          display: 'block',
+                          marginBottom: '5px',
+                          textAlign: 'center',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          lineHeight: 1.2
+                        }}
+                      >
                         {t('routines.editor.repsLabel')}
                       </span>
                       <input
@@ -557,12 +653,25 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) => handleUpdateExerciseField(exIdx, 'targetReps', Math.max(1, parseInt(e.target.value, 10) || 1))}
                         className="set-input"
-                        style={{ padding: '8px 4px', fontSize: '0.92rem' }}
+                        style={{ width: '100%', height: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
                       />
                     </div>
 
-                    <div>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px', textAlign: 'center' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          display: 'block',
+                          marginBottom: '5px',
+                          textAlign: 'center',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          lineHeight: 1.2
+                        }}
+                      >
                         {t('routines.editor.weightLabel')}
                       </span>
                       <input
@@ -580,12 +689,25 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                           )
                         }
                         className="set-input"
-                        style={{ padding: '8px 4px', fontSize: '0.92rem' }}
+                        style={{ width: '100%', height: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
                       />
                     </div>
 
-                    <div>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px', textAlign: 'center' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          display: 'block',
+                          marginBottom: '5px',
+                          textAlign: 'center',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          lineHeight: 1.2
+                        }}
+                      >
                         {t('routines.editor.restLabel')}
                       </span>
                       <input
@@ -595,7 +717,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) => handleUpdateExerciseField(exIdx, 'restSeconds', Math.max(10, parseInt(e.target.value, 10) || 60))}
                         className="set-input"
-                        style={{ padding: '8px 4px', fontSize: '0.92rem' }}
+                        style={{ width: '100%', height: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
                       />
                     </div>
                   </div>
@@ -607,7 +729,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
               type="button"
               onClick={() => setIsCatalogOpen(true)}
               className="btn-secondary"
-              style={{ width: '100%', marginTop: '4px' }}
+              style={{ width: '100%', minHeight: '46px', borderRadius: '14px', marginTop: '4px' }}
             >
               <Plus size={18} />
               <span>{t('routines.editor.addExerciseToDayBtn')}</span>
