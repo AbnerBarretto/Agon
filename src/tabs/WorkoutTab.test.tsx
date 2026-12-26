@@ -69,12 +69,13 @@ describe('WorkoutTab', () => {
     const statusBanner = screen.getByRole('status');
     expect(statusBanner).toBeInTheDocument();
 
-    // CTA opens start confirmation modal
+    // Tap floating mascot to open compact speech bubble, then click CTA
+    fireEvent.click(screen.getByRole('button', { name: /pode acabar hoje/i }));
     fireEvent.click(screen.getByRole('button', { name: /Treinar agora/i }));
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
-    // Dismiss button hides banner
+    // Minimalist X button hides floating mascot
     fireEvent.click(screen.getByRole('button', { name: 'Dispensar aviso' }));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
