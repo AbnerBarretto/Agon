@@ -592,10 +592,30 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                     </div>
                   </div>
 
-                  {/* Linha 2: Meta de Séries, Reps, Carga Inicial e Descanso */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '8px' }}>
-                    <div>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '5px', textAlign: 'center' }}>
+                  {/* Linha 2: Meta de Séries, Reps, Carga Inicial e Descanso (alinhados no mesmo nível) */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                      gap: '8px',
+                      alignItems: 'end'
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          display: 'block',
+                          marginBottom: '5px',
+                          textAlign: 'center',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          lineHeight: 1.2
+                        }}
+                      >
                         {t('routines.editor.setsLabel')}
                       </span>
                       <input
@@ -605,12 +625,25 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) => handleUpdateExerciseField(exIdx, 'targetSets', Math.max(1, parseInt(e.target.value, 10) || 1))}
                         className="set-input"
-                        style={{ minHeight: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
+                        style={{ width: '100%', height: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
                       />
                     </div>
 
-                    <div>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '5px', textAlign: 'center' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          display: 'block',
+                          marginBottom: '5px',
+                          textAlign: 'center',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          lineHeight: 1.2
+                        }}
+                      >
                         {t('routines.editor.repsLabel')}
                       </span>
                       <input
@@ -620,12 +653,25 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) => handleUpdateExerciseField(exIdx, 'targetReps', Math.max(1, parseInt(e.target.value, 10) || 1))}
                         className="set-input"
-                        style={{ minHeight: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
+                        style={{ width: '100%', height: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
                       />
                     </div>
 
-                    <div>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '5px', textAlign: 'center' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          display: 'block',
+                          marginBottom: '5px',
+                          textAlign: 'center',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          lineHeight: 1.2
+                        }}
+                      >
                         {t('routines.editor.weightLabel')}
                       </span>
                       <input
@@ -643,12 +689,25 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                           )
                         }
                         className="set-input"
-                        style={{ minHeight: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
+                        style={{ width: '100%', height: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
                       />
                     </div>
 
-                    <div>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '5px', textAlign: 'center' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                          display: 'block',
+                          marginBottom: '5px',
+                          textAlign: 'center',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          lineHeight: 1.2
+                        }}
+                      >
                         {t('routines.editor.restLabel')}
                       </span>
                       <input
@@ -658,7 +717,7 @@ export const RoutineEditorPage: React.FC<RoutineEditorPageProps> = ({
                         onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) => handleUpdateExerciseField(exIdx, 'restSeconds', Math.max(10, parseInt(e.target.value, 10) || 60))}
                         className="set-input"
-                        style={{ minHeight: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
+                        style={{ width: '100%', height: '42px', padding: '8px 4px', fontSize: '0.94rem' }}
                       />
                     </div>
                   </div>
