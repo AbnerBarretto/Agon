@@ -71,6 +71,16 @@ export const CoachActivityView: React.FC<CoachActivityViewProps> = ({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <strong className="coach-student-name">{studentName}</strong>
                     <span className="coach-badge-emerald">Concluído</span>
+                    {session.effortFeedback && (
+                      <span className="coach-badge-muted">
+                        Esforço:{' '}
+                        {session.effortFeedback === 'easy'
+                          ? 'Fácil'
+                          : session.effortFeedback === 'hard'
+                            ? 'Pesado'
+                            : 'Ideal'}
+                      </span>
+                    )}
                   </div>
                   <span className="coach-student-routine">{session.dayName}</span>
                 </div>

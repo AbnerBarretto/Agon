@@ -1,4 +1,5 @@
 import type { Routine, WorkoutSession } from '../types';
+import type { PhysicalAssessment } from './assessmentEngine';
 
 function parseIsoDay(isoDate: string): Date {
   const [y, m, d] = isoDate.split('-').map(Number);
@@ -43,7 +44,37 @@ export interface CoachStudent {
   lastWorkoutDate?: string; // YYYY-MM-DD
   activeRoutine: Routine | null;
   recentSessions: WorkoutSession[];
+  assessments?: PhysicalAssessment[];
   joinedAt: string;
+}
+
+export interface CoachRoutineTemplate {
+  id: string;
+  name: string;
+  description?: string;
+  category?: string;
+  days: Routine['days'];
+  createdAt: string;
+}
+
+export interface CoachExerciseDefaults {
+  defaultNote?: string;
+  videoUrl?: string;
+}
+
+export interface ExerciseProgressionPoint {
+  date: string;
+  bestWeightKg: number;
+  estimated1RM: number;
+}
+
+export interface StudentExerciseProgression {
+  exerciseId: string;
+  exerciseName: string;
+  latestWeightKg: number;
+  latestEstimated1RM: number;
+  deltaWeightKg: number;
+  points: ExerciseProgressionPoint[];
 }
 
 /**
@@ -247,4 +278,64 @@ export function formatExerciseDisplayName(name: string): string {
     .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
+}
+
+/**
+ * Estimates 1RM via Epley formula for completed sets.
+ */
+export function estimateEpley1RM(weightKg: number, reps: number): number {
+  if (weightKg <= 0 || reps <= 0) return 0;
+  if (reps === 1) return Math.round(weightKg * 10) / 10;
+  return Math.round(weightKg * (1 + reps / 30) * 10) / 10;
+}
+
+/**
+ * Aggregates per-exercise load & 1RM progression across a student's completed sessions.
+ */
+export function computeStudentExerciseProgression(
+  sessions: WorkoutSession[]
+): StudentExerciseProgression[] {
+  const chronological = [...sessions].sort((a, b) => a.date.localeCompare(b.date));
+  const map = new Map<string, { name: string; points: ExerciseProgressionPoint[] }>();
+
+  for (const session of chronological) {
+    for (const ex of session.exercises) {
+      const completedSets = ex.sets.filter((s) => s.completed && s.weightKg > 0 && s.reps > 0);
+      if (completedSets.length === 0) continue;
+
+      let bestWeight = 0;
+      let best1RM = 0;
+      for (const s of completedSets) {
+        if (s.weightKg > bestWeight) bestWeight = s.weightKg;
+        const est = estimateEpley1RM(s.weightKg, s.reps);
+        if (est > best1RM) best1RM = est;
+      }
+
+      const existing = map.get(ex.exerciseId) || {
+        name: formatExerciseDisplayName(ex.exerciseName),
+        points: []
+      };
+      existing.points.push({
+        date: session.date,
+        bestWeightKg: bestWeight,
+        estimated1RM: best1RM
+      });
+      map.set(ex.exerciseId, existing);
+    }
+  }
+
+  return Array.from(map.entries())
+    .map(([exerciseId, entry]) => {
+      const latest = entry.points[entry.points.length - 1];
+      const first = entry.points[0];
+      return {
+        exerciseId,
+        exerciseName: entry.name,
+        latestWeightKg: latest.bestWeightKg,
+        latestEstimated1RM: latest.estimated1RM,
+        deltaWeightKg: Math.round((latest.bestWeightKg - first.bestWeightKg) * 10) / 10,
+        points: entry.points
+      };
+    })
+    .sort((a, b) => b.points.length - a.points.length || b.latestWeightKg - a.latestWeightKg);
 }

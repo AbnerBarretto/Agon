@@ -15,20 +15,28 @@ import type { Routine, UserProfile } from '../../types';
 import type { ThemeMode } from '../../services/storage';
 import {
   addCoachStudent,
+  addStudentAssessment,
   assignRoutineToStudent,
+  getCoachExerciseDefaults,
   getCoachProfileSettings,
   getCoachStudents,
+  getCoachTemplates,
   removeCoachStudent,
-  saveCoachProfileSettings
+  saveCoachExerciseDefaults,
+  saveCoachProfileSettings,
+  saveCoachTemplates
 } from '../../infra/coachRepo';
 import {
   computePlanUsagePercent,
   countActiveStudents,
   getStudentInitials,
+  type CoachExerciseDefaults,
   type CoachNavSection,
   type CoachProfileSettings,
+  type CoachRoutineTemplate,
   type CoachStudent
 } from '../../services/coachEngine';
+import type { PhysicalAssessment } from '../../services/assessmentEngine';
 import { formatDateKey } from '../../services/dateUtils';
 import { CoachStudentsView } from './CoachStudentsView';
 import { CoachStudentProfileView } from './CoachStudentProfileView';
@@ -36,6 +44,8 @@ import { CoachRoutineEditor } from './CoachRoutineEditor';
 import { CoachInviteModal } from './CoachInviteModal';
 import { CoachActivityView } from './CoachActivityView';
 import { CoachSettingsModal } from './CoachSettingsModal';
+import { CoachTemplatesView } from './CoachTemplatesView';
+import { CoachExercisesView } from './CoachExercisesView';
 import logoLight from '../../assets/logo-light.png';
 import logoDark from '../../assets/logo-dark.png';
 
@@ -65,6 +75,10 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
   const [students, setStudents] = useState<CoachStudent[]>(() => getCoachStudents(coachName));
   const [coachSettings, setCoachSettings] = useState<CoachProfileSettings>(() =>
     getCoachProfileSettings()
+  );
+  const [templates, setTemplates] = useState<CoachRoutineTemplate[]>(() => getCoachTemplates());
+  const [exerciseDefaults, setExerciseDefaults] = useState<Record<string, CoachExerciseDefaults>>(
+    () => getCoachExerciseDefaults()
   );
   const [activeNav, setActiveNav] = useState<CoachNavSection>('students');
   const [screen, setScreen] = useState<CoachScreen>('students');
@@ -102,9 +116,9 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
 
   const navItems: SidebarNavItem[] = [
     { id: 'students', label: 'Alunos', icon: <Users size={18} /> },
-    { id: 'templates', label: 'Modelos', icon: <ClipboardList size={18} />, comingSoon: true },
+    { id: 'templates', label: 'Modelos', icon: <ClipboardList size={18} /> },
     { id: 'activity', label: 'Atividade', icon: <Activity size={18} /> },
-    { id: 'exercises', label: 'Exercícios', icon: <Dumbbell size={18} />, comingSoon: true }
+    { id: 'exercises', label: 'Exercícios', icon: <Dumbbell size={18} /> }
   ];
 
   const handleSelectNav = (section: CoachNavSection) => {
@@ -143,6 +157,48 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
   const handleSaveSettings = (next: CoachProfileSettings) => {
     saveCoachProfileSettings(next);
     setCoachSettings(next);
+  };
+
+  const handleAddAssessment = (studentId: string, assessment: PhysicalAssessment) => {
+    setStudents((prev) => addStudentAssessment(prev, studentId, assessment));
+  };
+
+  const handleCreateTemplate = (tpl: CoachRoutineTemplate) => {
+    setTemplates((prev) => {
+      const updated = [tpl, ...prev];
+      saveCoachTemplates(updated);
+      return updated;
+    });
+  };
+
+  const handleDuplicateTemplate = (tpl: CoachRoutineTemplate) => {
+    const copy: CoachRoutineTemplate = {
+      ...JSON.parse(JSON.stringify(tpl)),
+      id: `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: `${tpl.name} (Cópia)`,
+      createdAt: formatDateKey(new Date())
+    };
+    handleCreateTemplate(copy);
+  };
+
+  const handleDeleteTemplate = (templateId: string) => {
+    setTemplates((prev) => {
+      const updated = prev.filter((t) => t.id !== templateId);
+      saveCoachTemplates(updated);
+      return updated;
+    });
+  };
+
+  const handleAssignTemplateToStudent = (studentId: string, routine: Routine) => {
+    setStudents((prev) => assignRoutineToStudent(prev, studentId, routine, coachName));
+  };
+
+  const handleSaveExerciseDefault = (exerciseId: string, meta: CoachExerciseDefaults) => {
+    setExerciseDefaults((prev) => {
+      const updated = { ...prev, [exerciseId]: meta };
+      saveCoachExerciseDefaults(updated);
+      return updated;
+    });
   };
 
   return (
@@ -355,6 +411,7 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
             }}
             onEditRoutine={() => setScreen('editor')}
             onRemoveStudent={handleRemoveStudent}
+            onAddAssessment={handleAddAssessment}
           />
         )}
 
@@ -362,6 +419,7 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
           <CoachRoutineEditor
             student={selectedStudent}
             coachName={coachName}
+            exerciseDefaults={exerciseDefaults}
             onSave={handleSaveStudentRoutine}
             onCancel={() => setScreen('profile')}
           />
@@ -375,51 +433,22 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
         )}
 
         {activeNav === 'templates' && (
-          <div className="coach-page">
-            <header className="coach-page-header">
-              <div>
-                <h1 className="coach-page-title">Modelos de Fichas</h1>
-                <p className="coach-page-subtitle">
-                  Biblioteca de rotinas reutilizáveis para prescrever em 1 clique.
-                </p>
-              </div>
-              <span className="coach-soon-badge">Em breve</span>
-            </header>
-            <div className="coach-empty-state">
-              <div className="coach-empty-icon" aria-hidden="true">
-                <ClipboardList size={24} />
-              </div>
-              <h3>Biblioteca de modelos em desenvolvimento</h3>
-              <p>
-                Em breve você poderá salvar seus templates favoritos (PPL, Upper/Lower, Full Body)
-                e atribuir a qualquer aluno com um clique.
-              </p>
-            </div>
-          </div>
+          <CoachTemplatesView
+            templates={templates}
+            students={students}
+            coachName={coachName}
+            onCreateTemplate={handleCreateTemplate}
+            onDuplicateTemplate={handleDuplicateTemplate}
+            onDeleteTemplate={handleDeleteTemplate}
+            onAssignTemplateToStudent={handleAssignTemplateToStudent}
+          />
         )}
 
         {activeNav === 'exercises' && (
-          <div className="coach-page">
-            <header className="coach-page-header">
-              <div>
-                <h1 className="coach-page-title">Biblioteca de Exercícios</h1>
-                <p className="coach-page-subtitle">
-                  Consulte e crie exercícios personalizados com suas notas padrão.
-                </p>
-              </div>
-              <span className="coach-soon-badge">Em breve</span>
-            </header>
-            <div className="coach-empty-state">
-              <div className="coach-empty-icon" aria-hidden="true">
-                <Dumbbell size={24} />
-              </div>
-              <h3>Gestão de exercícios do Personal em breve</h3>
-              <p>
-                Por enquanto, todo o catálogo do NoxarFit já está disponível direto no editor de ficha de
-                cada aluno.
-              </p>
-            </div>
-          </div>
+          <CoachExercisesView
+            exerciseDefaults={exerciseDefaults}
+            onSaveExerciseDefault={handleSaveExerciseDefault}
+          />
         )}
       </main>
 

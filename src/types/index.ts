@@ -140,6 +140,8 @@ export interface WorkoutCardioLog {
   completed: boolean;
 }
 
+export type WorkoutEffortFeedback = 'easy' | 'ideal' | 'hard';
+
 export interface WorkoutSession {
   id: string;
   userId: string;
@@ -155,6 +157,7 @@ export interface WorkoutSession {
   cardios: WorkoutCardioLog[];
   totalVolumeKg: number; // Volume Load: sum of (sets x reps x kg)
   userBodyweightKg?: number; // Pesagem diária opcional
+  effortFeedback?: WorkoutEffortFeedback;
   notes?: string;
 }
 
