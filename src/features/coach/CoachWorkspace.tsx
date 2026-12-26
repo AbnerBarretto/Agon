@@ -6,6 +6,7 @@ import {
   Dumbbell,
   Moon,
   Plus,
+  Search,
   Settings,
   Sun,
   Users
@@ -23,6 +24,7 @@ import {
 import {
   computePlanUsagePercent,
   countActiveStudents,
+  getStudentInitials,
   type CoachNavSection,
   type CoachProfileSettings,
   type CoachStudent
@@ -69,6 +71,19 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [sidebarSearch, setSidebarSearch] = useState('');
+
+  const sidebarSearchMatches = useMemo(() => {
+    const q = sidebarSearch.trim().toLowerCase();
+    if (!q) return [];
+    return students
+      .filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          (s.activeRoutine?.name.toLowerCase().includes(q) ?? false)
+      )
+      .slice(0, 6);
+  }, [students, sidebarSearch]);
 
   const todayIso = formatDateKey(new Date());
   const activeStudentsCount = useMemo(
@@ -104,6 +119,7 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
     setSelectedStudentId(studentId);
     setActiveNav('students');
     setScreen('profile');
+    setSidebarSearch('');
   };
 
   const handleAddManualStudent = (input: { name: string; phone?: string; email?: string }) => {
@@ -133,21 +149,58 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
     <div className="coach-shell">
       {/* Sidebar Desktop (flex-col h-screen justify-between) */}
       <aside className="coach-sidebar" aria-label="Navegação do Modo Personal">
-        {/* 1. Cabeçalho da Sidebar */}
+        {/* 1. Cabeçalho da Sidebar (contraste escuro estilo Hevy Coach) */}
         <div className="coach-sidebar-brand">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <img
-              src={theme === 'dark' ? logoDark : logoLight}
+              src={logoDark}
               alt="Agon"
               style={{ width: '32px', height: '32px', borderRadius: '8px', objectFit: 'cover' }}
             />
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span className="agon-brand-title" style={{ lineHeight: 1.1 }}>
+              <span className="coach-sidebar-title">
                 Agon
               </span>
               <span className="coach-sidebar-badge">Personal</span>
             </div>
           </div>
+        </div>
+
+        {/* Busca rápida de alunos direto na Sidebar (estilo Hevy Coach) */}
+        <div className="coach-sidebar-search-box">
+          <Search size={15} className="coach-sidebar-search-icon" aria-hidden="true" />
+          <input
+            type="search"
+            value={sidebarSearch}
+            onChange={(e) => setSidebarSearch(e.target.value)}
+            placeholder="Buscar aluno..."
+            aria-label="Busca rápida de alunos na barra lateral"
+            className="coach-sidebar-search-input"
+          />
+
+          {sidebarSearch.trim().length > 0 && (
+            <div className="coach-sidebar-search-dropdown" role="listbox" aria-label="Resultados da busca rápida">
+              {sidebarSearchMatches.length === 0 ? (
+                <span className="coach-sidebar-search-empty">Nenhum aluno encontrado</span>
+              ) : (
+                sidebarSearchMatches.map((student) => (
+                  <button
+                    key={student.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selectedStudentId === student.id}
+                    className="coach-sidebar-search-result"
+                    onClick={() => handleOpenStudent(student.id)}
+                  >
+                    <span className="coach-mini-avatar" aria-hidden="true">
+                      {getStudentInitials(student.name)}
+                    </span>
+                    <span className="coach-sidebar-search-name">{student.name}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
         </div>
 
         {/* 2. Navegação Principal (apenas abas de trabalho) */}
@@ -219,7 +272,7 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
               <button
                 type="button"
-                className="icon-btn"
+                className="coach-sidebar-icon-btn"
                 onClick={() => setIsSettingsOpen(true)}
                 aria-label="Configurações do perfil profissional"
                 title="Configurações do perfil profissional"
@@ -229,7 +282,7 @@ export const CoachWorkspace: React.FC<CoachWorkspaceProps> = ({
 
               <button
                 type="button"
-                className="icon-btn"
+                className="coach-sidebar-icon-btn"
                 onClick={onToggleTheme}
                 aria-label={theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'}
                 title={theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'}
