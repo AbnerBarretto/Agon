@@ -53,6 +53,8 @@ describe('notificationEngine', () => {
   it('evaluates whether a streak is still active', () => {
     expect(isStreakActive({ currentStreakDays: 4, missesThisWeek: 1 }, 2)).toBe(true);
     expect(isStreakActive({ currentStreakDays: 4, missesThisWeek: 2 }, 5)).toBe(true);
+    // Freshly trained today (daysSince === 0) keeps streak active even if earlier days in the week were missed
+    expect(isStreakActive({ currentStreakDays: 1, missesThisWeek: 3 }, 0)).toBe(true);
     expect(isStreakActive({ currentStreakDays: 0, missesThisWeek: 0 }, 1)).toBe(false);
     expect(isStreakActive({ currentStreakDays: 4, missesThisWeek: 3 }, 3)).toBe(false);
     expect(isStreakActive({ currentStreakDays: 4, missesThisWeek: 0 }, 6)).toBe(false);

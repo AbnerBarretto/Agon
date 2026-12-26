@@ -83,8 +83,9 @@ export function isStreakActive(
   daysSinceLastWorkout: number | null
 ): boolean {
   if (streakStatus.currentStreakDays <= 0) return false;
-  if (streakStatus.missesThisWeek > MAX_WEEKLY_MISSES) return false;
   if (daysSinceLastWorkout !== null && daysSinceLastWorkout > MAX_STREAK_GAP_DAYS) return false;
+  if (daysSinceLastWorkout === 0) return true;
+  if (streakStatus.missesThisWeek > MAX_WEEKLY_MISSES) return false;
   return true;
 }
 

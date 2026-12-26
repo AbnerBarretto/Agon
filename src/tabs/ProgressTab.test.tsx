@@ -197,4 +197,28 @@ describe('ProgressTab spreadsheet (CSV / Hevy) export & import', () => {
       if (confirmBtns.length > 0) fireEvent.click(confirmBtns[confirmBtns.length - 1]);
     }
   });
+
+  it('shows the on-fire Grok weight mascot in ProgressTab only when streak is active and up to date', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T12:00:00'));
+
+    const user = AgonStorageService.registerUser('Abner', 'abner@agon.app', '123456');
+    const onFireUser = {
+      ...user,
+      currentStreakDays: 5,
+      lastWorkoutDate: '2026-12-23'
+    };
+    AgonStorageService.setCurrentUser(onFireUser);
+
+    render(
+      <ProgressTab
+        currentUser={onFireUser}
+        onLogout={vi.fn()}
+        onDataChanged={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('progress-mascot-on-fire')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
 });

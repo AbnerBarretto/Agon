@@ -9,12 +9,15 @@ import {
   X
 } from 'lucide-react';
 import { AgonConfirmModal } from '../components/AgonConfirmModal';
+import { AgonStreakMascot } from '../components/AgonStreakMascot';
 import { SettingsPage } from '../components/SettingsPage';
 import { useProgressViewModel } from '../hooks/useProgressViewModel';
 import {
   formatChartBarVolume,
   formatVolumeDisplay
 } from '../utils/volumeFormat';
+import { getDaysSinceLastWorkout, isStreakActive } from '../services/notificationEngine';
+import { AgonStorageService } from '../services/storage';
 
 interface ProgressTabProps {
   currentUser: UserProfile;
@@ -66,14 +69,44 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({
     handleTranslateExercises
   } = useProgressViewModel({ theme, onChangeTheme, onLogout, onDataChanged });
 
+  const isStreakOnFire =
+    isStreakActive(streakStatus, getDaysSinceLastWorkout(currentUser, sessions)) &&
+    AgonStorageService.getInAppStreakAlert() === null;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
       {/* 1. Cabeçalho & Resumo Geral de Volume */}
       <section>
-        <h1 className="page-title">{t('body.progress.title')}</h1>
-        <p className="page-subtitle" style={{ marginBottom: '20px' }}>
-          {t('body.progress.subtitle')}
-        </p>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            marginBottom: '20px'
+          }}
+        >
+          <div>
+            <h1 className="page-title">{t('body.progress.title')}</h1>
+            <p className="page-subtitle" style={{ marginBottom: 0 }}>
+              {t('body.progress.subtitle')}
+            </p>
+          </div>
+
+          {isStreakOnFire && (
+            <div
+              data-testid="progress-mascot-on-fire"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                flexShrink: 0
+              }}
+            >
+              <AgonStreakMascot mood="on_fire" size={76} />
+            </div>
+          )}
+        </div>
 
         <div style={{
           display: 'grid',
